@@ -88,6 +88,7 @@ const SIMPLE_LAYERS: Layers = {
   plainLabels: true,
 };
 const NO_CANDLES: ReadonlySet<number> = new Set();
+const hm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
 
 const LAYER_LABEL: [keyof Layers, string][] = [
   ["levels", "Yesterday's POC / VAH / VAL"],
@@ -534,29 +535,51 @@ const OrderFlowPage: React.FC = () => {
                 </span>
               </div>
             )}
-            {!loadingInfo?.onScreen && replay === null && todayFrom && data && !gapNoteOff && (
-              <div className={guide.gapNote} role="status">
-                {data.gapCandles?.length ? (
-                  <>
-                    <b>Today 00:00–{todayFrom} UTC: candles only.</b> No tick data yet for those
-                    hours (the engine started at {todayFrom}), so they show {gapSource} candles
-                    without a footprint. Full detail arrives tomorrow.
-                    <button type="button" onClick={() => setGapNoteOff(true)} aria-label="Hide">
-                      ✕
-                    </button>
-                  </>
-                ) : data.gapPending ? (
-                  <>
-                    <b>Filling 00:00–{todayFrom} UTC</b> with exchange candles…
-                  </>
-                ) : (
-                  <>
-                    <b>No data 00:00–{todayFrom} UTC.</b> The engine started at {todayFrom}; the
-                    price jump is missing data, not a move. Full detail arrives tomorrow.
-                  </>
-                )}
-              </div>
-            )}
+            {!loadingInfo?.onScreen &&
+              replay === null &&
+              data &&
+              !gapNoteOff &&
+              (todayFrom || data.backfill?.state === "running") && (
+                <div className={guide.gapNote} role="status">
+                  {data.backfill?.state === "running" ? (
+                    <>
+                      <b>
+                        Downloading today's missing ticks from Binance:{" "}
+                        {Math.round(data.backfill.progress * 100)}%
+                      </b>{" "}
+                      ({hm(data.backfill.start)}–{hm(data.backfill.end)} UTC). Until then those
+                      hours show{" "}
+                      {data.gapCandles?.length
+                        ? `${gapSource} candles without a footprint`
+                        : "no data"}
+                      .
+                    </>
+                  ) : data.gapCandles?.length ? (
+                    <>
+                      <b>Today 00:00–{todayFrom} UTC: candles only.</b> No tick data for those hours
+                      {data.backfill?.state === "failed"
+                        ? " (Binance REST refused; retrying in 5 min)"
+                        : ""}
+                      , so they show {gapSource} candles without a footprint.
+                    </>
+                  ) : data.gapPending ? (
+                    <>
+                      <b>Filling 00:00–{todayFrom} UTC</b> with exchange candles…
+                    </>
+                  ) : (
+                    <>
+                      <b>No data 00:00–{todayFrom} UTC.</b> The price jump is missing data, not a
+                      move.
+                    </>
+                  )}{" "}
+                  <span className={styles.mute}>
+                    Tip: keep the engine running 24/7 (npm start) and there are no gaps.
+                  </span>
+                  <button type="button" onClick={() => setGapNoteOff(true)} aria-label="Hide">
+                    ✕
+                  </button>
+                </div>
+              )}
             {lesson && data && (
               <LearnCoach
                 lesson={lesson.c}

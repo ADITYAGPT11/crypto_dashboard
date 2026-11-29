@@ -21,6 +21,7 @@ from greenmtm.analysis.engine import OrderflowAnalysis, analyze_orderflow
 from greenmtm.analysis.orderflow import Params, imbalances
 from greenmtm.analysis.profile import Profile, SessionInfo
 from greenmtm.api.schemas import (
+    BackfillOut,
     BigTradeOut,
     ConfirmationOut,
     FlowSignalOut,
@@ -33,6 +34,7 @@ from greenmtm.api.schemas import (
     StackOut,
 )
 from greenmtm.marketdata.binance import SourceUnavailable
+from greenmtm.orderflow.backfill import TickBackfill
 from greenmtm.orderflow.footprint import BAR_MINUTES, BarType, Footprint, build
 from greenmtm.orderflow.gapfill import GapFiller, aggregate
 from greenmtm.orderflow.recorder import TradeRecorder
@@ -64,7 +66,10 @@ class OrderflowService:
         now: Callable[[], int] = lambda: int(time.time() * 1000),
         workers: int = 2,
         gaps: GapFiller | None = None,
+        backfill: TickBackfill | None = None,
     ) -> None:
+        #: Today's missing ticks from Binance REST into the recorder; None = off.
+        self.backfill = backfill
         #: Candles for tick-less hours (display only); None = no fill (tests, offline).
         self.gaps = gaps
         self.cache = DayCache(root, source)
@@ -131,6 +136,7 @@ class OrderflowService:
         now = self._now()
         today = datetime.fromtimestamp(now / 1000, UTC).date()
         recording = bool(self.recorder and self.recorder.ensure(symbol))
+        bf = self._backfill(symbol, today)
         wanted = [today - timedelta(days=k) for k in range(self.history_days, -1, -1)]
         loaded: list[DayData] = []
         pending: list[str] = []
@@ -148,7 +154,7 @@ class OrderflowService:
         with self._lock:
             hit = self._results.get(key)
         if hit is not None:
-            return self._fill(symbol, bar_type, hit[1], loaded, today, now, show_days)
+            return self._fill(symbol, bar_type, hit[1], loaded, today, now, show_days, bf)
         fp = build(loaded, bar_type, mult, bar_volume)
         a = analyze_orderflow(fp, loaded, params, INTENSITY.get(intensity, 99.9))
         out = self._convert(
@@ -158,7 +164,22 @@ class OrderflowService:
             self._results[key] = (time.monotonic(), out)
             while len(self._results) > 32:
                 self._results.popitem(last=False)
-        return self._fill(symbol, bar_type, out, loaded, today, now, show_days)
+        return self._fill(symbol, bar_type, out, loaded, today, now, show_days, bf)
+
+    def _backfill(self, symbol: str, today: date) -> BackfillOut | None:
+        if self.backfill is None or self.recorder is None:
+            return None
+        gap = self.recorder.gap(symbol, today)
+        job = self.backfill.ensure(symbol, *gap) if gap else self.backfill.jobs.get(symbol)
+        if job is None or _day_of(job.start) != today:
+            return None
+        return BackfillOut(
+            state=job.state,
+            progress=round(job.progress, 4),
+            start=job.start,
+            end=job.end,
+            error=job.error,
+        )
 
     # Gap candles -----------------------------------------------------------------------
 
@@ -171,9 +192,11 @@ class OrderflowService:
         today: date,
         now: int,
         show_days: int,
+        bf: BackfillOut | None = None,
     ) -> OrderflowOut:
         """Add candles for the tick-less hours after the last complete archive day (time bars
         only). Display only: the analysis above never sees them."""
+        out = out.model_copy(update={"backfill": bf}) if bf else out
         if self.gaps is None or bar_type not in BAR_MINUTES:
             return out
         bar_ms = BAR_MINUTES[bar_type] * 60_000
@@ -356,6 +379,10 @@ class OrderflowService:
             rows=[(_r(r * st, st), round(float(v), 6)) for r, v in zip(p.rows.tolist(), p.vol, strict=True) if v > 0]
             if with_rows else [],
         )  # fmt: skip
+
+
+def _day_of(ms: int) -> date:
+    return datetime.fromtimestamp(ms / 1000, UTC).date()
 
 
 def gap_spans(

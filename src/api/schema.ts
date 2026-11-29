@@ -17,6 +17,14 @@ export interface AnalysisOut {
   structure: StructureOut[];
 }
 
+export interface BackfillOut {
+  state: "running" | "done" | "failed";
+  progress: number;
+  start: number;
+  end: number;
+  error: string | null;
+}
+
 export interface BigTradeOut {
   t: number;
   price: number;
@@ -222,6 +230,7 @@ export interface OrderflowOut {
   gapCandles?: GapCandleOut[];
   gapSource?: "binance" | "okx" | null;
   gapPending?: boolean;
+  backfill?: BackfillOut | null;
 }
 
 export interface PatternOut {

@@ -652,3 +652,9 @@ only**: Binance klines first (taker buy volume gives the exact taker delta), els
 (price and volume; the sandbox's Binance REST is geo-blocked). Not paginated aggTrades: a BTC day
 is millions of prints, far beyond polite REST use. The candles never reach a detector, so the
 rule set is unchanged. All wording lives in `src/utils/orderflowGuide.ts`; no rule moved to TS.
+
+Same day (owner, via the planning session): also **backfill the real ticks** for those hours by
+paging `fapi/v1/aggTrades` by id (1000 per call, weight 20, one call a second = half the IP
+budget; SOL ≈ 2 min, BTC ≈ 20 min) into the recorder's day, so footprint and analysis fill in as
+it runs. These are the same ticks the archive publishes, so the analysis may use them. The
+candles stay as the instant view until then. Running the engine 24/7 avoids the gap entirely.

@@ -329,6 +329,17 @@ class GapCandleOut(Out):
     delta: float | None
 
 
+class BackfillOut(Out):
+    """Today's missing ticks downloading from Binance REST (before the recorder started)."""
+
+    state: Literal["running", "done", "failed"]
+    #: Share of [start, end) covered so far (0-1).
+    progress: float
+    start: int
+    end: int
+    error: str | None
+
+
 class OrderflowOut(Out):
     symbol: str
     bar_type: Literal["1m", "5m", "15m", "30m", "1h", "vol"]
@@ -357,3 +368,4 @@ class OrderflowOut(Out):
     gap_candles: list[GapCandleOut] = []
     gap_source: Literal["binance", "okx"] | None = None
     gap_pending: bool = False
+    backfill: BackfillOut | None = None

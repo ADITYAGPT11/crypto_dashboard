@@ -26,7 +26,7 @@ statistics, no execution.
 | `npm run check`     | ✅                                                                                 |
 | `npm test`          | ✅ 287 tests, 34 files                                                             |
 | `npm run build`     | ✅                                                                                 |
-| `npm run api:check` | ✅ 222 tests                                                                       |
+| `npm run api:check` | ✅ 226 tests                                                                       |
 | App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)             |
 | Order flow          | ✅ SOL 13 days: footprint, profiles, signals, model, tape, DOM in Chromium; replay |
 | Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                      |
@@ -94,6 +94,9 @@ statistics, no execution.
   always-visible legend + hover tips on lines / letters / 4/4 tags, Confirm tab shows 4/4 only by
   default. **Gap fill:** hours with no ticks yet show 1m candles (Binance klines with exact taker
   delta, else OKX price + volume), hatched and labelled "candles only, no footprint"; display only.
+  Meanwhile the engine downloads the real ticks for those hours (`fapi/v1/aggTrades`, 1 call/s,
+  progress shown) into today's recorder. Tip in the UI: run the engine 24/7 and there are no gaps.
+  ⚠️ Live Binance REST not verified in the sandbox (HTTP 451); tested with a fake source.
 
 - 2026-11-29 · **Order Flow module (M10)** built in one go: engine tick archive + live recorder,
   footprints, profiles and state, detectors, the confirmation model with its record, API, and

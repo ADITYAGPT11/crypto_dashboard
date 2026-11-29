@@ -57,8 +57,13 @@ class DayBuffer:
     built: DayData | None = None
     built_at: float = 0.0
     count: int = 0
+    #: First live trade's time, and the newest trade time filled in before it by REST.
+    first_live: int | None = None
+    filled_to: int | None = None
 
     def add(self, t: int, p: float, q: float, sell: bool) -> None:
+        if self.first_live is None:
+            self.first_live = t
         c = self.chunks[-1]
         c[0].append(t)
         c[1].append(p)
@@ -145,6 +150,46 @@ class TradeRecorder:
                 for old in sorted(days)[:-2]:
                     del days[old]
             buf.add(t, float(d["p"]), float(d["q"]), bool(d["m"]))
+
+    def gap(self, symbol: str, day: date) -> tuple[int, int] | None:
+        """[start, end) of ``day`` before the first live trade not yet filled by REST."""
+        with self._lock:
+            buf = self.days.get(symbol, {}).get(day)
+            if buf is None or buf.first_live is None:
+                return None
+            start = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()) * 1000
+            if buf.filled_to is not None:
+                start = buf.filled_to + 1
+            return (start, buf.first_live) if buf.first_live > start else None
+
+    def backfill(
+        self, symbol: str, rows: list[tuple[int, float, float, bool]], before: int
+    ) -> None:
+        """Add REST-fetched trades (ascending) that precede the first live trade."""
+        if not rows:
+            return
+        day = datetime.fromtimestamp(rows[0][0] / 1000, UTC).date()
+        with self._lock:
+            buf = self.days.get(symbol, {}).get(day)
+            if buf is None or buf.first_live is None:
+                return
+            end = min(before, buf.first_live)
+            after = buf.filled_to if buf.filled_to is not None else -1
+            keep = [r for r in rows if after < r[0] < end]
+            if not keep:
+                return
+            buf.chunks.insert(
+                0,
+                (
+                    [r[0] for r in keep],
+                    [r[1] for r in keep],
+                    [r[2] for r in keep],
+                    [r[3] for r in keep],
+                ),
+            )
+            buf.count += len(keep)
+            buf.filled_to = keep[-1][0]
+            buf.built = None
 
     def day(self, symbol: str, day: date) -> DayData | None:
         """The recorded part of ``day`` reduced (incomplete), or None when nothing recorded."""
