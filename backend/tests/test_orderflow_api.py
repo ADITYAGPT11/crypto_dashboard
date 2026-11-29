@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from greenmtm.analysis.orderflow import Params
 from greenmtm.api.app import create_app
 from greenmtm.api.orderflow_service import OrderflowService
 from greenmtm.config import Settings
@@ -60,3 +61,17 @@ def test_orderflow_rejects_bad_bars(tmp_path: Path) -> None:
     settings = Settings(db_path=tmp_path / "t.sqlite3", record_depth=False, record_trades=False)
     client = TestClient(create_app(settings, orderflow=flow))
     assert client.get("/api/v1/orderflow/AAA-USDT", params={"bars": "7m"}).status_code == 422
+
+
+def test_days_on_screen_download_first(tmp_path: Path) -> None:
+    ticks = FakeTicks()
+    # One download at a time, so the order is the submission order.
+    flow = OrderflowService(
+        tmp_path / "of", ticks, None, history_days=5, now=lambda: NOW, workers=1
+    )
+    flow.orderflow("AAA-USDT", "15m", 2, None, None, Params(), "strong")
+    deadline = time.time() + 30
+    while len(ticks.calls) < 5 and time.time() < deadline:
+        time.sleep(0.1)
+    assert ticks.calls[0] == date(2026, 11, 4)  # yesterday first
+    assert ticks.calls == sorted(ticks.calls, reverse=True)

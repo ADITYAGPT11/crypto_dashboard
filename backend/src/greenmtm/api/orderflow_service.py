@@ -60,12 +60,13 @@ class OrderflowService:
         recorder: TradeRecorder | None,
         history_days: int = 12,
         now: Callable[[], int] = lambda: int(time.time() * 1000),
+        workers: int = 2,
     ) -> None:
         self.cache = DayCache(root, source)
         self.recorder = recorder
         self.history_days = history_days
         self._now = now
-        self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ticks")
+        self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="ticks")
         self._pending: set[tuple[str, date]] = set()
         self._failed: dict[tuple[str, date], float] = {}
         self._unpublished: dict[tuple[str, date], float] = {}
@@ -128,12 +129,15 @@ class OrderflowService:
         wanted = [today - timedelta(days=k) for k in range(self.history_days, -1, -1)]
         loaded: list[DayData] = []
         pending: list[str] = []
-        for d in wanted:
+        # Newest first, so the days on screen download before the older ones (composite, record).
+        for d in reversed(wanted):
             data, is_pending = self._day(symbol, d, today)
             if data is not None:
                 loaded.append(data)
             elif is_pending:
                 pending.append(d.isoformat())
+        loaded.sort(key=lambda x: x.day)
+        pending.sort()
         key = (symbol, bar_type, show_days, mult, bar_volume, params, intensity,
                tuple((d.day, len(d.minute), d.complete) for d in loaded), tuple(pending))  # fmt: skip
         with self._lock:

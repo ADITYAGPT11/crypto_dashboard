@@ -67,7 +67,8 @@ statistics, no execution.
     level touch, its record against every touch), Signals, Tape (merged orders, size filter, speed),
     DOM (Binance + OKX + Delta resting liquidity, traded per band); replay (as known then). History
     from the Binance aggTrades archive (12 days, cached per day), today from the engine's live
-    recorder since it started (gaps are marked on the chart).
+    recorder since it started (gaps are marked on the chart). Yesterday downloads first, with a
+    progress card; **? How to use** explains the page in five steps.
 - **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth}` on :8000.
 - **Claude Code skills** (`.claude/skills/`): `visual-brief` (replies: visual + ≤ 5 bullets),
   `double-confirm` (crypto: pattern 4+/6, then a later close beyond the signal candle on 1.5×
