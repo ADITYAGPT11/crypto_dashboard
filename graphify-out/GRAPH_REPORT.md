@@ -1,17 +1,17 @@
 # Graph Report - crypto_dashboard  (2026-11-29)
 
 ## Corpus Check
-- 236 files · ~125,496 words
+- 236 files · ~125,793 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 16 file(s) not represented in the graph (top: .scss 11, (none) 3, .nix 1)
 
 ## Summary
-- 2186 nodes · 5477 edges · 119 communities (98 shown, 21 thin omitted)
+- 2187 nodes · 5480 edges · 111 communities (96 shown, 15 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 342 edges (avg confidence: 0.92)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `fb650a48`
+- Built from commit: `6f10ed99`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -24,7 +24,7 @@
 - test_candlesticks.py
 - Files
 - Series
-- OkxAdapter.ts
+- OkxAdapter
 - MarketType
 - PatternHit
 - PriceChart.tsx
@@ -36,9 +36,9 @@
 - DepthRecorder
 - react
 - overlaySettings.ts
-- MarketDataService
+- Candle
 - Store
-- OkxAdapter.ts
+- marketData.ts
 - ChartPage.tsx
 - indicatorRegistry.ts
 - BaseWebSocketClient
@@ -48,12 +48,12 @@
 - devDependencies
 - TickerStatsService.ts
 - footprint.ts
-- timeframeMapping.ts
+- CandleService
 - orderFlow.ts
 - history.py
 - math
 - DashboardPage
-- MarketOverviewService.ts
+- Liquidations.tsx
 - compilerOptions
 - test_depth.py
 - numpy
@@ -72,9 +72,9 @@
 - PatternRows.tsx
 - Phase 1 UX: setup scanner and chart workspace
 - candlesticks.py
-- DeltaExchangeAdapter
+- useDepthHistory.ts
 - test_api.py
-- MarketOverviewService
+- MarketMonitor.tsx
 - LiquidityService.ts
 - heatmapRender.ts
 - schema.ts
@@ -87,7 +87,7 @@
 - LiveMarketDataService
 - LocalBook
 - product/README.md
-- marketOverview.ts
+- Sentiment.tsx
 - TradeEvent
 - CLAUDE.md: start here
 - Roadmap: from live dashboard to trade confirmations
@@ -111,28 +111,21 @@
 - M5 · Forward test (paper ledger)
 - M6 · News impact
 - M7 · Risk manager
-- vite-plus
 - allowScripts
-- .okx
 - package.json
 - styles.d.ts
 - tsconfig.json
 - backend/README.md
 - greenmtm
-- TickerStatsService
 - LiquidityHistoryService
-- OrderBookService.ts
 - price
 - @vitejs/plugin-react
 - Project map
-- labelPlacement.ts
-- patternLabels.ts
-- makeStorage
 
 ## God Nodes (most connected - your core abstractions)
 1. `Series` - 98 edges
-2. `Decision log` - 66 edges
-3. `ChartPage()` - 55 edges
+2. `Decision log` - 67 edges
+3. `ChartPage()` - 56 edges
 4. `CandleInterval` - 45 edges
 5. `PatternHit` - 42 edges
 6. `BaseWebSocketClient` - 41 edges
@@ -142,33 +135,33 @@
 10. `path()` - 38 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `2026-11-01 · Phase 1a: analysis runs in the browser on Binance public history` --references--> `HistoryService`  [INFERRED]
-  docs/context/DECISIONS.md → src/services/HistoryService.ts
-- `Phase 1a · Dashboard + Chart workspace in the browser ✅ (2026-11-01)` --references--> `HistoryService`  [INFERRED]
-  docs/context/ROADMAP.md → src/services/HistoryService.ts
 - `2026-11-01 · Merged master's "AI code" into PR #1; master's code wins conflicts` --references--> `OrderBookService`  [INFERRED]
   docs/context/DECISIONS.md → src/services/OrderBookService.ts
 - `2026-11-11 · The Python service owns every rule; the TypeScript detectors are deleted` --references--> `analyze()`  [INFERRED]
   docs/context/DECISIONS.md → backend/src/greenmtm/analysis/engine.py
-- `2026-11-17 · Heatmap: per-snapshot columns, thermal palette, deep book from OKX REST` --references--> `farBook()`  [INFERRED]
-  docs/context/DECISIONS.md → src/utils/depthBook.ts
+- `Frontend (TypeScript), already: React 19, Vite+, react-router, eventemitter3, SCSS` --references--> `LiveMarketDataService`  [INFERRED]
+  docs/context/ARCHITECTURE.md → src/services/LiveMarketDataService.ts
+- `4. Rebuild order (free, crypto, measured)` --references--> `analyze()`  [INFERRED]
+  docs/product/COMPETITORS.md → backend/src/greenmtm/analysis/engine.py
+- `Chart patterns (in-house)` --references--> `formation_volume()`  [INFERRED]
+  docs/product/patterns.md → backend/src/greenmtm/analysis/checklist.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (119 total, 21 thin omitted)
+## Communities (111 total, 15 thin omitted)
 
 ### Community 0 - "Decision log"
 Cohesion: 0.03
-Nodes (63): 2026-11-01 · Backend in Python 3.12 + FastAPI, frontend stays React/TS (approved), 2026-11-01 · Backend prototype back under type-check and lint; started via a bundle (supersedes the exclusion above), 2026-11-01 · Context lives in `CLAUDE.md` + `docs/context/`, 2026-11-01 · Frozen `src/backend` excluded from the app's type-check and lint, 2026-11-01 · Merged master's "AI code" into PR #1; master's code wins conflicts, 2026-11-01 · Mind map as Mermaid in Markdown, 2026-11-01 · "Never claim an edge" guardrail reconciled with the mission, 2026-11-01 · One backend process with an in-process event bus; monorepo layout (+55 more)
+Nodes (62): 2026-11-01 · Backend in Python 3.12 + FastAPI, frontend stays React/TS (approved), 2026-11-01 · Backend prototype back under type-check and lint; started via a bundle (supersedes the exclusion above), 2026-11-01 · Context lives in `CLAUDE.md` + `docs/context/`, 2026-11-01 · Frozen `src/backend` excluded from the app's type-check and lint, 2026-11-01 · Merged master's "AI code" into PR #1; master's code wins conflicts, 2026-11-01 · Mind map as Mermaid in Markdown, 2026-11-01 · "Never claim an edge" guardrail reconciled with the mission, 2026-11-01 · One backend process with an in-process event bus; monorepo layout (+54 more)
 
 ### Community 1 - "path"
 Cohesion: 0.08
 Nodes (24): path(), falling_into(), of(), pole_and_pause(), TestBullFlag, TestCupWithHandle, TestDoubleBottom, TestInverseHeadShoulders (+16 more)
 
 ### Community 2 - "symbolSearch.ts"
-Cohesion: 0.06
-Nodes (37): EX_LABEL, loadRecent(), Props, saveRecent(), SymbolSearch(), onKey(), pick(), Ticker() (+29 more)
+Cohesion: 0.07
+Nodes (35): EX_LABEL, loadRecent(), Props, saveRecent(), SymbolSearch(), onKey(), pick(), Ticker() (+27 more)
 
 ### Community 3 - "app.py"
 Cohesion: 0.16
@@ -176,7 +169,7 @@ Nodes (9): AnalysisOut, CandlesOut, ScannerItemOut, ScannerOut, BadRequest, now_
 
 ### Community 4 - "marketData.ts"
 Cohesion: 0.10
-Nodes (26): eventemitter3, BINANCE_STREAM_TAIL, BinanceBookTickerMsg, BinanceMarket, BinancePartialDepth, BinanceStreamKind, CombinedStreamMsg, FundingRateEvent (+18 more)
+Nodes (23): eventemitter3, BINANCE_STREAM_TAIL, BinanceBookTickerMsg, BinanceMarket, BinancePartialDepth, BinanceStreamKind, CombinedStreamMsg, FundingRateEvent (+15 more)
 
 ### Community 5 - "test_candlesticks.py"
 Cohesion: 0.16
@@ -184,35 +177,35 @@ Nodes (16): confirm_up(), decline(), engulfing(), flip(), found(), hammer(), har
 
 ### Community 6 - "Files"
 Cohesion: 0.09
-Nodes (27): API_BASE, ApiError, apiGet(), apiUrl(), Fetcher, OFFLINE_HINT, Query, AnalysisOut (+19 more)
+Nodes (28): API_BASE, ApiError, apiGet(), apiUrl(), Fetcher, OFFLINE_HINT, Query, AnalysisOut (+20 more)
 
 ### Community 7 - "Series"
 Cohesion: 0.09
 Nodes (17): Series, random_walk(), real_eth_4h(), test_bearish_hits_are_the_bullish_rule_on_the_mirrored_series(), snapshot(), test_matches_golden_snapshot(), key(), sample() (+9 more)
 
-### Community 8 - "OkxAdapter.ts"
-Cohesion: 0.12
-Nodes (10): fetchOkxCandlePage(), fetchOkxHistory(), OkxAdapter, OkxMessage, OkxTickerRow, toOkxBar(), formatCanonicalSymbol(), parseOkxSymbol() (+2 more)
+### Community 8 - "OkxAdapter"
+Cohesion: 0.11
+Nodes (5): OkxAdapter, toOkxBar(), CandleSources, MarketDataService, onStatus()
 
 ### Community 9 - "MarketType"
-Cohesion: 0.25
-Nodes (4): CandleService, OrderBookService, ExchangeName, MarketType
+Cohesion: 0.30
+Nodes (3): OrderBookService, ExchangeName, MarketType
 
 ### Community 10 - "PatternHit"
 Cohesion: 0.10
 Nodes (30): bull_flags(), _bullish(), cups_with_handle(), detect_chart_patterns(), double_bottoms(), _finite(), _fit_line(), inverse_head_shoulders() (+22 more)
 
 ### Community 11 - "PriceChart.tsx"
-Cohesion: 0.12
-Nodes (25): drawBigTrades(), drawFootprint(), clearHeatmap(), drawDepthProfile(), drawHeatmap(), labelLayer(), C, fixed() (+17 more)
+Cohesion: 0.10
+Nodes (28): Props, clearHeatmap(), drawDepthProfile(), drawHeatmap(), labelLayer(), C, ChartHandle, fixed() (+20 more)
 
 ### Community 12 - "Candle"
 Cohesion: 0.10
 Nodes (8): Candle, to_exchange_symbol(), BinanceKlines, _client(), _row(), SourceUnavailable, FakeSource, test_rest_and_archive_rows_parse_taker_buy()
 
 ### Community 13 - "Candle"
-Cohesion: 0.12
-Nodes (17): EMPTY, LOADING, TfHistory, useHistories(), BACKEND_TFS, BinanceKlineRow, DEFAULT_FALLBACKS, Fallback (+9 more)
+Cohesion: 0.11
+Nodes (18): 2026-11-01 · Phase 1a: analysis runs in the browser on Binance public history, Phase 1a · Dashboard + Chart workspace in the browser ✅ (2026-11-01), EMPTY, LOADING, TfHistory, BACKEND_TFS, BinanceKlineRow, DEFAULT_FALLBACKS (+10 more)
 
 ### Community 14 - "config.py"
 Cohesion: 0.14
@@ -223,40 +216,44 @@ Cohesion: 0.12
 Nodes (28): CatalogOut, PatternOut, Check(), DetectionSettings(), count(), detectionSummary(), Dropdown(), KINDS (+20 more)
 
 ### Community 16 - "drawPattern.ts"
-Cohesion: 0.11
-Nodes (23): Align, drawPattern(), label(), LabelLayer, pillRect(), softPill(), XFn, YFn (+15 more)
+Cohesion: 0.07
+Nodes (35): CheckOut, OccurrenceOut, Align, drawPattern(), label(), LabelLayer, pillRect(), softPill() (+27 more)
 
 ### Community 17 - "DepthRecorder"
 Cohesion: 0.16
 Nodes (3): DepthRecorder, Feed, SymbolBooks
 
 ### Community 18 - "react"
-Cohesion: 0.13
-Nodes (21): Files, react, formatAge(), formatFundingTime(), formatInterval(), PriceCell(), Props, PriceRow() (+13 more)
+Cohesion: 0.14
+Nodes (19): Files, react, formatAge(), formatFundingTime(), formatInterval(), PriceCell(), Props, PriceRow() (+11 more)
 
 ### Community 19 - "overlaySettings.ts"
-Cohesion: 0.12
-Nodes (23): FILTERS, Flag, SHOW, FairValueGap, OrderBlock, Zone, Band, dedupe() (+15 more)
-
-### Community 20 - "MarketDataService"
 Cohesion: 0.11
-Nodes (9): LiveCandle, NONE, useLiveCandle(), MarketDataService, onStatus(), ConnectionStatusPayload, LIVE_STALE_MS, LiveSource (+1 more)
+Nodes (25): FILTERS, Flag, SHOW, FairValueGap, OrderBlock, SetupLocation, VolumeProfile, Zone (+17 more)
+
+### Community 20 - "Candle"
+Cohesion: 0.24
+Nodes (7): LiveCandle, NONE, useLiveCandle(), Candle, LIVE_STALE_MS, LiveSource, pickLive()
 
 ### Community 21 - "Store"
 Cohesion: 0.13
 Nodes (6): _migrate(), Store, test_store_keeps_only_the_retention_window(), test_old_store_gains_the_column_and_refetches_candles(), test_short_row_has_unknown_taker_buy(), test_store_round_trips_known_and_unknown_taker_buy()
 
-### Community 22 - "OkxAdapter.ts"
-Cohesion: 0.19
-Nodes (11): CandleListener, CandleSources, CandleData, candleKey(), INTERVAL_TO_MS, MAX_CANDLE_BUFFER, mergeCandle(), normalizeHistory() (+3 more)
+### Community 22 - "marketData.ts"
+Cohesion: 0.10
+Nodes (21): vite-plus, fetchOkxCandlePage(), fetchOkxHistory(), OkxMessage, OkxTickerRow, CandleListener, CANDLE_INTERVALS, CandleData (+13 more)
 
 ### Community 23 - "ChartPage.tsx"
-Cohesion: 0.13
-Nodes (14): ChartPage(), addIndicator(), onIndicator(), patchPrefs(), setConfig(), setIndicators(), setOverlays(), setViewTf() (+6 more)
+Cohesion: 0.10
+Nodes (19): ChartPage(), addIndicator(), onIndicator(), patchPrefs(), setConfig(), setIndicators(), setOverlays(), setViewTf() (+11 more)
 
 ### Community 24 - "indicatorRegistry.ts"
-Cohesion: 0.09
-Nodes (30): lightweight-charts-drawing@0.6.3, lightweight-charts-drawing, DrawingToolbar(), TOOLS, Icon(), P, CATEGORIES, IndicatorsDialog() (+22 more)
+Cohesion: 0.10
+Nodes (27): lightweight-charts-drawing@0.6.3, lightweight-charts-drawing, DrawingToolbar(), TOOLS, Icon(), P, CATEGORIES, IndicatorsDialog() (+19 more)
+
+### Community 25 - "BaseWebSocketClient"
+Cohesion: 0.05
+Nodes (33): 2026-11-11 · Liquidity heatmap in the browser from Binance + OKX full depth, DeltaExchangeAdapter, normalizeDeltaSymbol(), getSnapshot(), subscribe(), useMarketOverview(), EVERY, Fetcher (+25 more)
 
 ### Community 26 - "engine.py"
 Cohesion: 0.17
@@ -275,20 +272,16 @@ Cohesion: 0.17
 Nodes (12): devDependencies, sass-embedded@^1.92.1, @types/react@^19.1.10, @types/react-dom@^19.1.7, typescript@^7.0.2, vite@npm:@voidzero-dev/vite-plus-core@1.3.0, vite-plus@1.3.0, sass-embedded (+4 more)
 
 ### Community 30 - "TickerStatsService.ts"
-Cohesion: 0.16
-Nodes (17): Bucket, Listener, REST_24H_REFRESH_MS, REST_24H_URLS, toWireSymbol(), TickerStats, formatCompact(), formatCompactQty() (+9 more)
+Cohesion: 0.12
+Nodes (19): Bucket, Listener, REST_24H_REFRESH_MS, REST_24H_URLS, TickerStatsService, toWireSymbol(), TickerStats, tickerStatsKey() (+11 more)
 
 ### Community 31 - "footprint.ts"
-Cohesion: 0.15
-Nodes (18): Footprint, NONE, raw, useFootprint(), MAX_TRADES_PER_KEY, TradeBucket, Candle, TradeEvent (+10 more)
-
-### Community 32 - "timeframeMapping.ts"
-Cohesion: 0.12
-Nodes (23): CheckOut, OccurrenceOut, Props, Props, Direction, PatternId, CandleInterval, ChartType (+15 more)
+Cohesion: 0.17
+Nodes (15): drawFootprint(), Footprint, NONE, raw, useFootprint(), autoStep(), barOpen(), compactVolume() (+7 more)
 
 ### Community 33 - "orderFlow.ts"
 Cohesion: 0.14
-Nodes (13): BigTrades, NONE, useBigTrades(), BIG_TRADE_DEFAULTS, BigTrade, BigTradeDetector, BigTradeOptions, bubbleRadius() (+5 more)
+Nodes (14): drawBigTrades(), BigTrades, NONE, useBigTrades(), BIG_TRADE_DEFAULTS, BigTrade, BigTradeDetector, BigTradeOptions (+6 more)
 
 ### Community 34 - "history.py"
 Cohesion: 0.16
@@ -302,9 +295,9 @@ Nodes (8): _add(), bucket_for_books(), Column, mid_of(), MinuteSampler, nice_ste
 Cohesion: 0.18
 Nodes (7): react-router-dom, App(), ChartPage, RealTimeClock(), LINKS, TopNav(), container
 
-### Community 37 - "MarketOverviewService.ts"
-Cohesion: 0.15
-Nodes (13): getSnapshot(), subscribe(), useMarketOverview(), EVERY, Fetcher, MarketOverview, Source, source() (+5 more)
+### Community 37 - "Liquidations.tsx"
+Cohesion: 0.38
+Nodes (8): DataHealth(), DOT, ago(), clock(), usdCompact(), Liquidations(), WINDOWS, useConnectionSummary()
 
 ### Community 38 - "compilerOptions"
 Cohesion: 0.10
@@ -319,24 +312,24 @@ Cohesion: 0.14
 Nodes (7): _Side, ema(), rolling_vwap(), rsi(), sma(), supertrend(), test_supertrend_flips_with_the_trend_and_vwap_weights_volume()
 
 ### Community 41 - "MarketOverview.tsx"
-Cohesion: 0.13
-Nodes (30): BubbleMap(), Period, CoinSearch(), Correlation(), DataHealth(), DOT, ago(), clock() (+22 more)
+Cohesion: 0.19
+Nodes (15): BubbleMap(), Period, CoinSearch(), Connections(), DOT, EXCHANGES, Correlation(), signed() (+7 more)
 
 ### Community 42 - "types.py"
 Cohesion: 0.12
 Nodes (18): _intact(), locate(), detect_structure(), _order_block(), _track_block(), FairValueGap, OrderBlock, StructureBreak (+10 more)
 
 ### Community 43 - "ChartToolbar.tsx"
-Cohesion: 0.15
-Nodes (21): ChartToolbar(), LayerFlag, LAYERS, LiveBadge(), usePopover(), Props, RangeBar(), utc() (+13 more)
+Cohesion: 0.13
+Nodes (24): ChartToolbar(), LayerFlag, LAYERS, LiveBadge(), usePopover(), Props, RangeBar(), utc() (+16 more)
 
 ### Community 44 - "LiquidityService.ts"
-Cohesion: 0.21
-Nodes (11): pollDeep(), BinanceDiff, Level, OkxBookMsg, parseBinanceDiff(), levels(), parseLevels(), parseOkxBook() (+3 more)
+Cohesion: 0.20
+Nodes (12): pollDeep(), BinanceDiff, Level, OkxBookMsg, parseBinanceDiff(), parseDeltaL2(), levels(), parseLevels() (+4 more)
 
 ### Community 45 - "liquidityHeatmap.ts"
-Cohesion: 0.21
-Nodes (17): farBook(), bucketBook(), bucketForBooks(), BUCKETS_ACROSS_BOOK, bucketSize(), columnsToSamples(), HEAT_WINDOW, liquidityPools() (+9 more)
+Cohesion: 0.20
+Nodes (18): 2026-11-17 · Heatmap: per-snapshot columns, thermal palette, deep book from OKX REST, farBook(), bucketBook(), bucketForBooks(), BUCKETS_ACROSS_BOOK, bucketSize(), columnsToSamples(), HEAT_WINDOW (+10 more)
 
 ### Community 46 - "mirror"
 Cohesion: 0.29
@@ -349,10 +342,6 @@ Nodes (15): BinanceDiff, far_book(), _num(), OkxBookMsg, parse_binance_diff(), p
 ### Community 48 - "BinanceAdapter"
 Cohesion: 0.19
 Nodes (7): 2026-11-17 · Exchange sockets on port 443, Binance futures split by path, BinanceAdapter, binanceSocketFor(), buildSnapshot(), fromWireSymbol(), nextRequestId(), toWireSymbol()
-
-### Community 49 - "LiquidityService"
-Cohesion: 0.15
-Nodes (3): LiquidityService, resnapshot(), parseDeltaL2()
 
 ### Community 50 - "BinanceBookSync"
 Cohesion: 0.16
@@ -367,8 +356,8 @@ Cohesion: 0.15
 Nodes (11): env, findUv(), missingUv(), pipe(), running, services, stopAll(), tint() (+3 more)
 
 ### Community 53 - "PatternRows.tsx"
-Cohesion: 0.18
-Nodes (14): CheckTags(), Found, PatternRows(), Props, TAG, whenText(), SetupCheck, SetupOccurrence (+6 more)
+Cohesion: 0.14
+Nodes (16): CheckTags(), Found, PatternRows(), Props, TAG, whenText(), SetupCheck, SetupOccurrence (+8 more)
 
 ### Community 54 - "Phase 1 UX: setup scanner and chart workspace"
 Cohesion: 0.12
@@ -378,21 +367,21 @@ Nodes (13): Acceptance criteria, M9 · Dashboard UI, Phase 1 UX, Rules, Screens,
 Cohesion: 0.16
 Nodes (8): _Bars, _bullish(), _downtrend(), _engulfing(), _hammer(), _harami(), _inverted_hammer(), _morning_star()
 
-### Community 56 - "DeltaExchangeAdapter"
+### Community 56 - "useDepthHistory.ts"
 Cohesion: 0.25
-Nodes (3): DeltaExchangeAdapter, normalizeDeltaSymbol(), wrapper()
+Nodes (6): DepthOut, DEPTH_HISTORY_MINUTES, IDLE, LOADING, useDepthHistory(), useLiquidity()
 
 ### Community 57 - "test_api.py"
 Cohesion: 0.18
 Nodes (9): Settings, client(), settings(), test_candles_carry_taker_buy_volume(), test_chart_analysis_carries_each_patterns_checklist(), test_no_statistics_endpoints_remain(), test_patterns_are_found_on_15m_too(), test_rejects_bad_input() (+1 more)
 
-### Community 58 - "MarketOverviewService"
-Cohesion: 0.20
-Nodes (3): MarketOverviewService, setState(), per()
+### Community 58 - "MarketMonitor.tsx"
+Cohesion: 0.36
+Nodes (6): tone(), cls(), COLS, Key, MarketMonitor(), Trend()
 
 ### Community 59 - "LiquidityService.ts"
-Cohesion: 0.13
-Nodes (13): DepthOut, DEPTH_HISTORY_MINUTES, IDLE, LOADING, useDepthHistory(), IDLE, useLiquidity(), DepthExchange (+5 more)
+Cohesion: 0.24
+Nodes (7): IDLE, DepthExchange, emptyFeeds(), FeedState, FetchJson, LiquiditySnapshot, SAMPLE_MS
 
 ### Community 60 - "heatmapRender.ts"
 Cohesion: 0.18
@@ -400,7 +389,7 @@ Nodes (11): DepthHistory, CONTRAST_QUANTILE, contrastCut(), heatIndex(), heatPal
 
 ### Community 61 - "schema.ts"
 Cohesion: 0.15
-Nodes (14): CandlesOut, CoverageOut, DepthColumnOut, DepthFeedOut, FvgOut, HealthOut, LineOut, OrderBlockOut (+6 more)
+Nodes (12): CandlesOut, CoverageOut, DepthColumnOut, DepthFeedOut, FvgOut, HealthOut, LineOut, OrderBlockOut (+4 more)
 
 ### Community 62 - "LiquidityPanel.tsx"
 Cohesion: 0.27
@@ -423,32 +412,36 @@ Cohesion: 0.15
 Nodes (13): scripts, api, api:check, api:types, build, check, dev, graph (+5 more)
 
 ### Community 67 - "marketStats.ts"
-Cohesion: 0.14
-Nodes (23): LABEL, Regime(), ROWS, buildCoinRows(), dailyCloses(), aboveEma(), atrPct(), Bubble (+15 more)
+Cohesion: 0.15
+Nodes (22): LABEL, Regime(), ROWS, buildCoinRows(), dailyCloses(), aboveEma(), atrPct(), Bubble (+14 more)
 
 ### Community 68 - "LiveMarketDataService"
 Cohesion: 0.18
 Nodes (5): (earlier) · Per-cell pub/sub store instead of React state for prices, FundingRateSnapshot, Listener, LiveMarketDataService, PriceKey
 
 ### Community 69 - "LocalBook"
-Cohesion: 0.25
-Nodes (4): Feed, BinanceBookSync, LocalBook, book()
+Cohesion: 0.14
+Nodes (5): Feed, BinanceBookSync, LocalBook, OkxBookSync, book()
 
 ### Community 70 - "product/README.md"
 Cohesion: 0.22
 Nodes (5): Mind map, Attribution, GreenMTM, Project context, Quick start
 
-### Community 71 - "marketOverview.ts"
-Cohesion: 0.40
-Nodes (12): num(), parseBtcDominance(), parseFearGreed(), at(), parseForceOrder(), parseFuturesTickers(), parseLongShortRatio(), parseOpenInterestChange() (+4 more)
+### Community 71 - "Sentiment.tsx"
+Cohesion: 0.48
+Nodes (6): ARC, fgTone(), Gauge(), point(), Sentiment(), meanOf()
+
+### Community 72 - "TradeEvent"
+Cohesion: 0.33
+Nodes (4): MAX_TRADES_PER_KEY, TradeBucket, TradeService, TradeEvent
 
 ### Community 73 - "CLAUDE.md: start here"
 Cohesion: 0.20
 Nodes (9): CLAUDE.md: start here, Commands (Vite+ `vp` is the toolchain, not plain Vite), Context hygiene (how we keep this fast), Context map: read in this order, only as deep as the task needs, Conventions (follow the existing code), Find code fast, graphify, Guardrails (non-negotiable) (+1 more)
 
 ### Community 74 - "Roadmap: from live dashboard to trade confirmations"
-Cohesion: 0.20
-Nodes (10): Parking lot (ideas, not scheduled), Phase 0 · Stabilise the browser app (current), Phase 1 · Backend + history (M1, M2), Phase 1a · Dashboard + Chart workspace in the browser ✅ (2026-11-01), Phase 2 · Research + backtest (M3), Phase 3 · Signal engine (M4) + UI, Phase 4 · Forward test (M5), Phase 5 · News impact (M6), can run in parallel after P1 (+2 more)
+Cohesion: 0.22
+Nodes (9): Parking lot (ideas, not scheduled), Phase 0 · Stabilise the browser app (current), Phase 1 · Backend + history (M1, M2), Phase 2 · Research + backtest (M3), Phase 3 · Signal engine (M4) + UI, Phase 4 · Forward test (M5), Phase 5 · News impact (M6), can run in parallel after P1, Phase 6 · Risk + confirmations (M7, M8) (+1 more)
 
 ### Community 75 - "1. Who sells what"
 Cohesion: 0.20
@@ -463,12 +456,12 @@ Cohesion: 0.20
 Nodes (10): dependencies, eventemitter3@^5.0.4, indicatorts@2.2.2, lightweight-charts@^5.2.1, react@^19.1.1, react-dom@^19.1.1, react-router-dom@^7.12.0, indicatorts (+2 more)
 
 ### Community 78 - "MarketTable.tsx"
-Cohesion: 0.20
-Nodes (8): ConnectionStatus(), Connections(), DOT, EXCHANGES, EXCHANGES, MarketTable(), TYPES, useConnectionSummary()
+Cohesion: 0.22
+Nodes (6): ConnectionStatus(), ConnectionStatusProps, LABELS, EXCHANGES, MarketTable(), TYPES
 
 ### Community 79 - "DashboardPage.tsx"
-Cohesion: 0.12
-Nodes (16): Band(), CHECK_SHORT, DashboardPage(), INTERVAL, NO_CANDLES, researchUniverse(), UniverseCandles, useUniverseCandles() (+8 more)
+Cohesion: 0.10
+Nodes (22): setWatchlist(), Band(), CHECK_SHORT, DashboardPage(), INTERVAL, Spark(), Tile(), useHistories() (+14 more)
 
 ### Community 81 - "ts_types.py"
 Cohesion: 0.22
@@ -531,43 +524,35 @@ Cohesion: 0.22
 Nodes (8): @types/node@^26.6.5, name, overrides, vite, private, type, version, @types/node
 
 ### Community 110 - "LiquidityHistoryService"
-Cohesion: 0.19
-Nodes (5): LIQUIDITY_RECORD_INTERVAL_MS, LiquidityFrame, LiquidityHistoryService, LiquidityLevel, MAX_LIQUIDITY_FRAMES
-
-### Community 111 - "OrderBookService.ts"
-Cohesion: 0.33
-Nodes (5): Bbo, BboListener, Bucket, Listener, Snapshot
+Cohesion: 0.12
+Nodes (12): LIQUIDITY_RECORD_INTERVAL_MS, LiquidityFrame, LiquidityHistoryService, LiquidityLevel, MAX_LIQUIDITY_FRAMES, Bbo, BboListener, Bucket (+4 more)
 
 ### Community 112 - "price"
 Cohesion: 0.30
-Nodes (9): dayChange(), Row(), WatchlistPanel(), Spark(), Tile(), MONTHS, price(), shortDate() (+1 more)
+Nodes (9): dayChange(), Row(), WatchlistPanel(), monthDay(), MONTHS, price(), shortDate(), signedPct() (+1 more)
 
 ### Community 114 - "Project map"
 Cohesion: 0.40
 Nodes (4): Browser data flow, Endpoints used, Pages, Project map
 
-### Community 117 - "patternLabels.ts"
-Cohesion: 0.67
-Nodes (3): humanize(), labels, patternLabel()
-
 ## Knowledge Gaps
 - **1 isolated node(s):** `greenmtm`
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 750 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **21 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `analyze()` connect `engine.py` to `Decision log`, `app.py`, `Series`, `CLAUDE.md: start here`, `types.py`, `PatternHit`, `1. Who sells what`, `mirror`, `formation_volume`?**
-  _High betweenness centrality (0.340) - this node is a cross-community bridge._
+  _High betweenness centrality (0.339) - this node is a cross-community bridge._
 - **Are the 68 inferred relationships involving `Series` (e.g. with `_Bars` and `_bullish()`) actually correct?**
   _`Series` has 68 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `greenmtm` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Decision log` be split into smaller, more focused modules?**
-  _Cohesion score 0.031746031746031744 - nodes in this community are weakly interconnected._
-- **Why does `BaseWebSocketClient` connect `BaseWebSocketClient` to `marketData.ts`, `MarketOverviewService.ts`, `OkxAdapter.ts`, `CLAUDE.md: start here`, `BinanceAdapter`, `LiquidityService`, `.connectExchanges`, `DeltaExchangeAdapter`, `MarketOverviewService`, `LiquidityService.ts`?**
-  _High betweenness centrality (0.274) - this node is a cross-community bridge._
+  _Cohesion score 0.03225806451612903 - nodes in this community are weakly interconnected._
+- **Why does `BaseWebSocketClient` connect `BaseWebSocketClient` to `marketData.ts`, `OkxAdapter`, `CLAUDE.md: start here`, `BinanceAdapter`, `LiquidityService`, `marketData.ts`, `LiquidityService.ts`?**
+  _High betweenness centrality (0.286) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `ChartPage()` (e.g. with `parseChartPrefs()` and `parseInstances()`) actually correct?**
   _`ChartPage()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `path` be split into smaller, more focused modules?**

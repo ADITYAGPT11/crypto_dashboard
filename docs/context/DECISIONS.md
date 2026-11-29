@@ -615,3 +615,10 @@ precision read from the exchange's own prices (the most decimals seen = the tick
 fitted once per coin × interval × range (refreshes never jump it), and history falling back
 to OKX perp then spot with the source shown in the legend. Patterns still come from the engine
 (Binance data), so an OKX-only coin charts but has no patterns.
+
+### 2026-11-29 · Patterns as a sheet, chart always full window
+
+Owner: two scrollbars (page + bottom panel) felt wrong. The chart workspace now fits the window
+exactly (the top bar's height is measured, so no page scroll), and the last 10 patterns open as
+a sheet over the chart from the bottom bar's **Patterns** button, like the symbol search;
+picking a row closes it and draws that pattern. The bottom panel and its saved setting are gone.

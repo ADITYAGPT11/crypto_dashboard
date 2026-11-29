@@ -14,8 +14,9 @@ interface Props {
   onReset: () => void;
   sidebar: boolean;
   onSidebar: () => void;
-  bottomPanel: boolean;
-  onBottomPanel: () => void;
+  /** Patterns listed (shown on the button) and the action that opens the list. */
+  patternCount: number;
+  onPatterns: () => void;
 }
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(11, 19);
@@ -70,11 +71,13 @@ const RangeBar: React.FC<Props> = (p) => {
       <span className={styles.sep} aria-hidden="true" />
       <button
         type="button"
-        aria-pressed={p.bottomPanel}
-        onClick={p.onBottomPanel}
-        title="Patterns panel"
+        className={styles.patternsBtn}
+        onClick={p.onPatterns}
+        title="Last 10 patterns on this chart"
+        aria-haspopup="dialog"
       >
         Patterns
+        {p.patternCount > 0 && <b>{p.patternCount}</b>}
       </button>
       <button type="button" aria-pressed={p.sidebar} onClick={p.onSidebar} title="Watchlist panel">
         Watchlist

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DrawingKind } from "lightweight-charts-drawing";
 import { useNavigate, useParams } from "react-router-dom";
 import type { CandleInterval } from "../../types/marketData";
@@ -31,6 +31,7 @@ import {
   type OverlaySettings,
 } from "../../utils/overlaySettings";
 import LiquidityPanel from "./LiquidityPanel";
+import { Modal } from "./Modal";
 import { useLiveCandle } from "../../custom-hooks/useLiveCandle";
 import { useLiquidity } from "../../custom-hooks/useLiquidity";
 import { useBigTrades } from "../../custom-hooks/useBigTrades";
@@ -159,6 +160,21 @@ const ChartPage: React.FC = () => {
     saveWatchlist(next);
   };
   const [adding, setAdding] = useState(false);
+  // The patterns list (and liquidity pools) open over the chart, like the search.
+  const [sheet, setSheet] = useState<"patterns" | "liquidity" | null>(null);
+  // The workspace fills the window below the top bar exactly (no page scrollbar).
+  const tvRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = document.querySelector("header");
+    const fit = () => {
+      const top = nav ? nav.getBoundingClientRect().height : 0;
+      tvRef.current?.style.setProperty("--nav-h", `${Math.round(top)}px`);
+    };
+    fit();
+    const ro = nav ? new ResizeObserver(fit) : null;
+    if (nav) ro?.observe(nav);
+    return () => ro?.disconnect();
+  }, []);
   const watchCandles = useUniverseCandles(watchlist, "1h").candles;
 
   // The open pattern row (`pattern|direction`); its newest detection is drawn.
@@ -268,7 +284,7 @@ const ChartPage: React.FC = () => {
     (analyses.get(f.tf)?.coverage.last ?? 0) - f.occ.time < 3 * TF_MS[f.tf];
 
   return (
-    <main className={`${styles.tv} ${prefs.bottomPanel ? styles.tvPanelOpen : ""}`}>
+    <main className={styles.tv} ref={tvRef}>
       <div className={styles.chartCard} ref={chartCardRef}>
         <ChartToolbar
           symbol={symbol}
@@ -377,94 +393,121 @@ const ChartPage: React.FC = () => {
           onReset={() => chartHandle.current?.reset()}
           sidebar={prefs.sidebar}
           onSidebar={() => patchPrefs({ sidebar: !prefs.sidebar })}
-          bottomPanel={prefs.bottomPanel}
-          onBottomPanel={() => patchPrefs({ bottomPanel: !prefs.bottomPanel })}
+          patternCount={recent.length}
+          onPatterns={() => setSheet("patterns")}
         />
       </div>
 
-      {prefs.bottomPanel && (
-        <div className={styles.bottomPanel}>
-          <div className={styles.legend} aria-hidden="true">
-            <span>
-              <i style={{ background: "rgba(86,211,100,.35)" }} />
-              Demand zone
-            </span>
-            <span>
-              <i style={{ background: "rgba(244,112,103,.35)" }} />
-              Supply zone
-            </span>
-            <span>
-              <i style={{ border: "1px dashed #4C9AFF" }} />
-              Order block
-            </span>
-            <span>
-              <i style={{ background: "rgba(76,154,255,.5)" }} />
-              Volume by price
-            </span>
-            {layers.heatmap && (
-              <span title="Resting limit orders on Binance + OKX + Delta perpetuals added together (±2% of the price), one column per snapshot; brightest = the largest few percent on screen (Display settings → heatmap contrast). Bars at the right edge: the current book, bids green, asks red.">
-                <i
-                  style={{
-                    background:
-                      "linear-gradient(90deg,#0c1648,#1634a0,#008cd2,#00c8aa,#5ad746,#f5e132,#fa8c1e,#eb3223,#fff5e6)",
-                  }}
-                />
-                Resting liquidity (order book), thin → thick
+      {sheet && (
+        <Modal
+          title={`${sheet === "patterns" ? "Last 10 patterns" : "Liquidity pools"} · ${symbol}`}
+          onClose={() => setSheet(null)}
+          width={860}
+          footer={
+            <div className={styles.legend} aria-hidden="true">
+              <span>
+                <i style={{ background: "rgba(86,211,100,.35)" }} />
+                Demand zone
               </span>
-            )}
-            {layers.footprint && (
-              <span title="Volume by price inside each candle from Binance perpetual trades since this page opened: aggressive sells (left) × aggressive buys (right). Zoom in for numbers. Coloured edge or text = 3× diagonal imbalance; amber box = most traded row.">
-                <i
-                  style={{
-                    background: "linear-gradient(90deg,rgba(244,112,103,.6),rgba(86,211,100,.6))",
-                  }}
-                />
-                Footprint: sells × buys per {price(footprintStep)} row
-                {footprint.trades === 0 ? " (waiting for trades…)" : ""}
+              <span>
+                <i style={{ background: "rgba(244,112,103,.35)" }} />
+                Supply zone
               </span>
-            )}
-            {layers.bigTrades && (
-              <span title="Binance perpetual taker orders in the top 1% by size of recent prints, since this page opened. One order split across many fills counts once.">
-                <i style={{ background: "rgba(86,211,100,.5)", borderRadius: "50%" }} />
-                <i style={{ background: "rgba(244,112,103,.5)", borderRadius: "50%" }} />
-                {bigTrades.threshold
-                  ? `Big trades ≥ ${formatCompactUsd(bigTrades.threshold)} (bought / sold)`
-                  : "Big trades: measuring typical size…"}
+              <span>
+                <i style={{ border: "1px dashed #4C9AFF" }} />
+                Order block
               </span>
-            )}
-          </div>
-
+              <span>
+                <i style={{ background: "rgba(76,154,255,.5)" }} />
+                Volume by price
+              </span>
+              {layers.heatmap && (
+                <span title="Resting limit orders on Binance + OKX + Delta perpetuals added together (±2% of the price), one column per snapshot; brightest = the largest few percent on screen (Display settings → heatmap contrast). Bars at the right edge: the current book, bids green, asks red.">
+                  <i
+                    style={{
+                      background:
+                        "linear-gradient(90deg,#0c1648,#1634a0,#008cd2,#00c8aa,#5ad746,#f5e132,#fa8c1e,#eb3223,#fff5e6)",
+                    }}
+                  />
+                  Resting liquidity (order book), thin → thick
+                </span>
+              )}
+              {layers.footprint && (
+                <span title="Volume by price inside each candle from Binance perpetual trades since this page opened: aggressive sells (left) × aggressive buys (right). Zoom in for numbers. Coloured edge or text = 3× diagonal imbalance; amber box = most traded row.">
+                  <i
+                    style={{
+                      background: "linear-gradient(90deg,rgba(244,112,103,.6),rgba(86,211,100,.6))",
+                    }}
+                  />
+                  Footprint: sells × buys per {price(footprintStep)} row
+                  {footprint.trades === 0 ? " (waiting for trades…)" : ""}
+                </span>
+              )}
+              {layers.bigTrades && (
+                <span title="Binance perpetual taker orders in the top 1% by size of recent prints, since this page opened. One order split across many fills counts once.">
+                  <i style={{ background: "rgba(86,211,100,.5)", borderRadius: "50%" }} />
+                  <i style={{ background: "rgba(244,112,103,.5)", borderRadius: "50%" }} />
+                  {bigTrades.threshold
+                    ? `Big trades ≥ ${formatCompactUsd(bigTrades.threshold)} (bought / sold)`
+                    : "Big trades: measuring typical size…"}
+                </span>
+              )}
+            </div>
+          }
+        >
           {layers.heatmap && (
+            <div className={styles.sheetTabs} role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sheet === "patterns"}
+                onClick={() => setSheet("patterns")}
+              >
+                Patterns
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sheet === "liquidity"}
+                onClick={() => setSheet("liquidity")}
+              >
+                Liquidity
+              </button>
+            </div>
+          )}
+          {sheet === "liquidity" && layers.heatmap ? (
             <LiquidityPanel
               liquidity={liquidity}
               pools={pools}
               history={depthHistory}
               since={depthSamples[0]?.time}
             />
+          ) : (
+            <PatternRows
+              bare
+              symbol={symbol}
+              items={recent}
+              idOf={foundId}
+              openId={selected ? foundId(selected) : null}
+              onOpen={(f) => {
+                // A pattern from a lower timeframe than the chart's: show it on its own timeframe
+                // (once, on this click; the user can switch back).
+                setViewTf(viewTfFor(f.tf, viewTf, TF_MS));
+                setOpenId(foundId(f));
+                setFocus((p) => ({ id: foundId(f), n: (p?.n ?? 0) + 1 }));
+                setSheet(null);
+              }}
+              isNow={isNow}
+              ruleset={catalog?.ruleset ?? null}
+              loading={analysisLoading && analyses.size === 0}
+              empty={
+                catalog && patternTfs.length === 0
+                  ? "No timeframe picked: open Patterns in the chart toolbar."
+                  : `No pattern with ${MIN_CHECKS} or more of 6 checks on the picked timeframes in this history.`
+              }
+            />
           )}
-
-          <PatternRows
-            symbol={symbol}
-            items={recent}
-            idOf={foundId}
-            openId={selected ? foundId(selected) : null}
-            onOpen={(f) => {
-              // A pattern from a lower timeframe than the chart's: show it on its own timeframe
-              // (once, on this click; the user can switch back).
-              setViewTf(viewTfFor(f.tf, viewTf, TF_MS));
-              setOpenId(foundId(f));
-              setFocus((p) => ({ id: foundId(f), n: (p?.n ?? 0) + 1 }));
-            }}
-            isNow={isNow}
-            ruleset={catalog?.ruleset ?? null}
-            loading={analysisLoading && analyses.size === 0}
-            empty={
-              catalog && patternTfs.length === 0
-                ? "No timeframe picked: open Patterns in the chart toolbar."
-                : `No pattern with ${MIN_CHECKS} or more of 6 checks on the picked timeframes in this history.`
-            }
-          />
-        </div>
+        </Modal>
       )}
       {adding && (
         <SymbolSearch
