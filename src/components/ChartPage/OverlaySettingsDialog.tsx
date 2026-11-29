@@ -14,7 +14,6 @@ type Flag = {
 
 const SHOW: [Flag, string][] = [
   ["pattern", "Patterns"],
-  ["showOtherPatterns", "Other listed patterns in view (faint)"],
   ["zones", "Demand / supply zones"],
   ["orderBlocks", "Order blocks"],
   ["fvg", "Fair value gaps"],

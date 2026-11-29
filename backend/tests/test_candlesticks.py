@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from tcs.analysis.candlesticks import detect_candlesticks
-from tcs.analysis.types import PatternHit
-from tcs.common.series import Series, mirror
+from greenmtm.analysis.candlesticks import detect_candlesticks
+from greenmtm.analysis.types import PatternHit
+from greenmtm.common.series import Series, mirror
 
 from .helpers import candles
 

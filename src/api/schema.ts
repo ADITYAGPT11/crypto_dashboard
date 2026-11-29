@@ -1,6 +1,6 @@
 /**
  * GENERATED from the backend's OpenAPI schemas by `npm run api:types`. Do not edit.
- * Source: backend/src/tcs/api/schemas.py
+ * Source: backend/src/greenmtm/api/schemas.py
  */
 
 export interface AnalysisOut {

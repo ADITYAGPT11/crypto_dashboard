@@ -3,7 +3,7 @@
 The **target** system: what we're building towards and the chosen stack. For what exists in code
 _today_, see `PROJECT_MAP.md`. For module behaviour, see `docs/product/modules/`.
 
-> **Built so far (2026-11-17):** `backend/` exists with `tcs/{common,analysis,marketdata,depth,store,jobs,api}`
+> **Built so far (2026-11-17):** `backend/` exists with `greenmtm/{common,analysis,marketdata,depth,store,jobs,api}`
 > as below, but on **SQLite** (QuestDB arrives with the collector) and as **one API process plus a
 > worker process** for the statistics job. The frontend is still at the repo root (`src/`), not
 > `apps/web/`. See DECISIONS 2026-11-11.
@@ -79,7 +79,7 @@ flowchart TB
 
 ### Event contracts
 
-- Defined once as **Pydantic v2 models** in `backend/src/tcs/common/events.py`. They are the
+- Defined once as **Pydantic v2 models** in `backend/src/greenmtm/common/events.py`. They are the
   only shared interface between modules.
 - FastAPI publishes them in its OpenAPI schema; the frontend **generates TypeScript types** from
   it (`openapi-typescript`), so Python and TS never drift.
@@ -120,7 +120,7 @@ crypto_dashboard/
 │        └─ …                    # existing adapters/services stay until the API replaces them
 ├─ backend/                      # Python, managed by uv
 │  ├─ pyproject.toml
-│  ├─ src/tcs/                   # tcs = trade confirmation system
+│  ├─ src/greenmtm/                   # greenmtm = the GreenMTM engine
 │  │  ├─ common/                 # config, logging, time, symbols, events.py (contracts), bus.py
 │  │  ├─ marketdata/             # M1  adapters/, collector.py, health.py
 │  │  ├─ depth/                  # order-book recorder for the heatmap (books, sampler, recorder)
@@ -133,8 +133,8 @@ crypto_dashboard/
 │  │  ├─ confirm/                # M8  confidence.py, composer.py, alerts.py
 │  │  ├─ api/                    # FastAPI app, routes/, ws.py
 │  │  ├─ app.py                  # wires bus + modules, starts the process
-│  │  └─ cli.py                  # `tcs collect | backfill | backtest | report | gate`
-│  └─ tests/                     # mirrors src/tcs/; fixtures/ holds recorded exchange messages
+│  │  └─ cli.py                  # `greenmtm collect | backfill | backtest | report | gate`
+│  └─ tests/                     # mirrors src/greenmtm/; fixtures/ holds recorded exchange messages
 ├─ research/                     # notebooks (marimo), journal.md, exported reports/
 ├─ infra/
 │  ├─ docker-compose.yml         # questdb, backend, web
@@ -145,7 +145,7 @@ crypto_dashboard/
 
 Rules:
 
-- `research/` code that proves useful **graduates** into `backend/src/tcs/research/` with tests;
+- `research/` code that proves useful **graduates** into `backend/src/greenmtm/research/` with tests;
   notebooks never import from each other.
 - The **same strategy class** runs in backtest (M3), live signals (M4) and paper (M5).
 - Module folders map 1:1 to `docs/product/modules/M*.md`.
@@ -169,7 +169,7 @@ in the lockfile.
 | HTTP / retries | httpx, tenacity                                                                                         | Non-ccxt sources (news), retry with backoff          | P1    |
 | QuestDB        | **questdb** (official ingest client), **psycopg** 3                                                     | Fast ingest (ILP) + SQL queries                      | P1    |
 | Logging        | structlog                                                                                               | JSON logs with context (exchange, symbol)            | P1    |
-| CLI            | typer                                                                                                   | `tcs …` commands                                     | P1    |
+| CLI            | typer                                                                                                   | `greenmtm …` commands                                | P1    |
 | Dataframes     | **polars**, numpy                                                                                       | Features and analytics                               | P2    |
 | Indicators     | **TA-Lib** ✅ adopted (0.8.3)                                                                           | ATR/EMA/SMA for the rule set (candlesticks in-house) | P1    |
 | Backtesting    | **vectorbt** (screening); own event-driven engine _or_ NautilusTrader (validation, decided at P2 start) | Fast idea screening, then realistic validation       | P2    |
@@ -185,7 +185,7 @@ in the lockfile.
 | Package                                                                     | Why                                                                                                                                                   | Phase  |
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | **vitest** (via Vite+) ✅ adopted (191 tests)                               | Tests                                                                                                                                                 | done   |
-| `tcs ts-types` ✅ (openapi-typescript rejected: needs TS 5)                 | Types generated from the backend schema into `src/api/schema.ts`                                                                                      | done   |
+| `greenmtm ts-types` ✅ (openapi-typescript rejected: needs TS 5)            | Types generated from the backend schema into `src/api/schema.ts`                                                                                      | done   |
 | @tanstack/react-query                                                       | Request/response data (reports, history, candles): caching, refetch, retries. _Not_ for live ticks; those stay on WebSocket + `LiveMarketDataService` | P3     |
 | **lightweight-charts** (TradingView) ✅ adopted (5.2, attribution required) | Candles + indicators                                                                                                                                  | done   |
 | express, `@electric-sql/pglite`                                             | Backend prototype only; pglite unused. Removed when the Python backend lands                                                                          | remove |
@@ -206,7 +206,7 @@ in the lockfile.
 ## 6 · Migration path from today
 
 1. **P0:** fix the broken build/runtime and data bugs, add CI. Frontend stays at the repo root.
-   The TS backend prototype (`src/backend/`: Express, `node:sqlite`, Telegram) is frozen.
+   The TS backend prototype (Express, Telegram) was removed 2026-11-29.
 2. **P1 start:** `backend/` is scaffolded (2026-11-04: uv, FastAPI, pattern library on
    in-memory Binance history). Still to do: `git mv` the frontend to `apps/web/`; add
    `infra/docker-compose.yml` with QuestDB; collector writes candles/funding. Port the Telegram

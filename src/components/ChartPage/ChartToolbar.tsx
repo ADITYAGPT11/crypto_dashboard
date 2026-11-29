@@ -54,8 +54,8 @@ const LAYERS: [LayerFlag, string][] = [
 
 interface Props {
   symbol: string;
-  symbols: string[];
-  onSymbol: (s: string) => void;
+  /** Opens the symbol search. */
+  onSearch: () => void;
   lastPrice: string | null;
   /** Where the forming candle comes from, and its last tick (null: none yet). */
   liveSource: LiveSource | null;
@@ -113,21 +113,19 @@ const ChartToolbar: React.FC<Props> = (p) => {
 
   return (
     <div className={styles.tvBar} role="toolbar" aria-label="Chart controls">
-      <label className="sr-only" htmlFor="chart-symbol">
-        Symbol
-      </label>
-      <select
-        id="chart-symbol"
+      <button
+        type="button"
         className={styles.symbol}
-        value={p.symbol}
-        onChange={(e) => p.onSymbol(e.target.value)}
+        onClick={p.onSearch}
+        title="Search coins (or just start typing)"
+        aria-label={`Symbol ${p.symbol}: search`}
       >
-        {p.symbols.map((s) => (
-          <option key={s} value={s}>
-            {s}
-          </option>
-        ))}
-      </select>
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M20 20l-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+        {p.symbol}
+      </button>
       {p.lastPrice && <span className={styles.lastPx}>{p.lastPrice}</span>}
       <LiveBadge source={p.liveSource} at={p.liveAt} />
       <span className={styles.sep} aria-hidden="true" />

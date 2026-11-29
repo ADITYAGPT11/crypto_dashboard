@@ -1,17 +1,14 @@
 # GreenMTM
 
-<img src="public/greenmtm.svg" width="72" alt="GreenMTM logo" />
-
 Building an intelligent, research-driven trading system that generates **high-confidence trade
 confirmations** from deep research, historical backtesting, forward testing, mathematical edge,
 statistical probability, technical analysis, news impact and risk management.
 
-**Current stage:** a React app over exchange public APIs (Binance, OKX, Delta Exchange India) and
-a Python analysis service that detects chart and candlestick patterns, demand/supply zones and
-order blocks, and measures how every setup has performed over one to two years. Live prices,
-TradingView-style charts with a liquidity heatmap, pattern detection with a setup checklist, risk sizing and alerts.
-Analysis only; no trade execution. See
-[`docs/context/STATUS.md`](docs/context/STATUS.md) for what currently works and what's broken.
+**Current stage:** two pages over public exchange APIs (Binance, OKX, Delta Exchange India):
+a **Dashboard** market table and a TradingView-style **Chart** with a smart symbol search. The
+**GreenMTM engine** (Python, `backend/`) detects chart and candlestick patterns, zones and order
+blocks and scores each pattern on a six-item checklist; the chart draws one pattern at a time.
+Analysis only; no trade execution. See [`docs/context/STATUS.md`](docs/context/STATUS.md).
 
 ## Quick start
 
@@ -19,23 +16,22 @@ Requires Node 22.5+ and [uv](https://docs.astral.sh/uv/) (it installs Python 3.1
 
 ```bash
 npm ci
-npm start          # everything: web app, analysis service, Telegram prototype → http://localhost:3000
+npm start          # web app + GreenMTM engine → http://localhost:3000
 ```
 
-The first start downloads two years of history and measures every setup in the background
-(about 15 minutes); the pages say "not measured yet" until then. Ctrl+C stops everything.
+Ctrl+C stops everything.
 
-| Script              | What it does                                                                                     |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| `npm start`         | Web app + analysis service + Telegram prototype in one terminal (`--no-telegram` skips Telegram) |
-| `npm run dev`       | Vite+ dev server on <http://localhost:3000>                                                      |
-| `npm test`          | Unit tests (Vitest)                                                                              |
-| `npm run check`     | Format + lint + type-check                                                                       |
-| `npm run build`     | Type-check + production build into `dist/`                                                       |
-| `npm run preview`   | Serve the production build                                                                       |
-| `npm run backend`   | Bundle and start the backend prototype (Express + SQLite) on port 3001                           |
-| `npm run api`       | Python analysis service (FastAPI) on port 8000                                                   |
-| `npm run api:check` | Python format, lint, strict types and tests                                                      |
+| Script              | What it does                                      |
+| ------------------- | ------------------------------------------------- |
+| `npm start`         | Web app + GreenMTM engine in one terminal         |
+| `npm run dev`       | Vite+ dev server on <http://localhost:3000>       |
+| `npm test`          | Unit tests (Vitest)                               |
+| `npm run check`     | Format + lint + type-check                        |
+| `npm run build`     | Type-check + production build into `dist/`        |
+| `npm run preview`   | Serve the production build                        |
+| `npm run api`       | GreenMTM engine (FastAPI) on port 8000            |
+| `npm run graph`     | Rebuild the Graphify code graph (`graphify-out/`) |
+| `npm run api:check` | Python format, lint, strict types and tests       |
 
 No API keys or `.env` are needed for the dashboard; only public exchange endpoints are used.
 

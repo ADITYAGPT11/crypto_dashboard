@@ -1,8 +1,7 @@
 /**
  * The chart page's pattern list: the newest detections on the picked timeframes that meet at
- * least `MIN_CHECKS` of the setup checklist, at most `LIST_SIZE` rows. Detections confirmed on
- * the same candle, timeframe and side are one breakout, so they share one row: the one with the
- * most checks leads and the others are listed in `also`.
+ * least `MIN_CHECKS` of the setup checklist, at most `LIST_SIZE` rows, one pattern per row.
+ * Only the selected row is drawn on the chart.
  */
 
 /** Fewest checklist checks a detection needs to be listed or drawn (of 6). */
@@ -14,31 +13,19 @@ export const LIST_SIZE = 10;
 export interface Listed {
   /** Close time of the confirmation candle, ms. */
   closeTime: number;
-  tf: string;
-  direction: string;
   occ: { score: number };
 }
 
-/** A row: the leading detection plus the others confirmed on the same breakout. */
-export type Grouped<T> = T & { also: T[] };
-
-/** Detections meeting `min` checks, newest first, one row per breakout, at most `size` rows. */
+/** Detections meeting `min` checks, newest first (most checks first on a tie), at most `size`. */
 export function latestPatterns<T extends Listed>(
   found: readonly T[],
   min = MIN_CHECKS,
   size = LIST_SIZE,
-): Grouped<T>[] {
-  const sorted = found
+): T[] {
+  return found
     .filter((f) => f.occ.score >= min)
-    .sort((a, b) => b.closeTime - a.closeTime || b.occ.score - a.occ.score);
-  const rows = new Map<string, Grouped<T>>();
-  for (const f of sorted) {
-    const key = `${f.closeTime}|${f.tf}|${f.direction}`;
-    const row = rows.get(key);
-    if (row) row.also.push(f);
-    else rows.set(key, { ...f, also: [] });
-  }
-  return [...rows.values()].slice(0, size);
+    .sort((a, b) => b.closeTime - a.closeTime || b.occ.score - a.occ.score)
+    .slice(0, size);
 }
 
 /**

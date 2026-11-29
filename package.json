@@ -10,16 +10,15 @@
     "lint": "vp lint .",
     "lint:fix": "vp lint . --fix",
     "preview": "vp preview",
-    "backend": "vp build --ssr src/backend/index.ts --outDir dist-backend && node dist-backend/index.js",
     "check": "vp check",
     "test": "vp test",
-    "api": "cd backend && uv run tcs serve",
-    "api:types": "cd backend && uv run tcs ts-types > ../src/api/schema.ts && cd .. && vp fmt src/api/schema.ts",
-    "api:check": "cd backend && uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest"
+    "api": "cd backend && uv run greenmtm serve",
+    "api:types": "cd backend && uv run greenmtm ts-types > ../src/api/schema.ts && cd .. && vp fmt src/api/schema.ts",
+    "api:check": "cd backend && uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest",
+    "graph": "uvx --from graphifyy==0.9.123 graphify update ."
   },
   "dependencies": {
     "eventemitter3": "^5.0.4",
-    "express": "^4.18.2",
     "indicatorts": "2.2.2",
     "lightweight-charts": "^5.2.1",
     "lightweight-charts-drawing": "0.6.3",
@@ -28,7 +27,6 @@
     "react-router-dom": "^7.12.0"
   },
   "devDependencies": {
-    "@types/express": "^5.0.6",
     "@types/node": "^26.6.5",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",

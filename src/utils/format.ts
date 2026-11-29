@@ -1,17 +1,8 @@
 /** Display formatting shared by the analysis screens. */
 
-export function pct(value: number, digits = 0): string {
-  return `${(value * 100).toFixed(digits)}%`;
-}
-
 export function signedPct(value: number, digits = 1): string {
   const s = value.toFixed(digits);
   return value > 0 ? `+${s}%` : `${s.replace("-", "−")}%`;
-}
-
-export function signedR(value: number): string {
-  const s = value.toFixed(2);
-  return value > 0 ? `+${s}R` : `${s.replace("-", "−")}R`;
 }
 
 /** Price with sensible precision for its magnitude. */

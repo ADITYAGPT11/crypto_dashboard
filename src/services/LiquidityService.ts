@@ -30,7 +30,6 @@ import {
 } from "../utils/liquidityHeatmap";
 
 export type DepthExchange = "BINANCE" | "OKX" | "DELTA";
-export const DEPTH_EXCHANGES: readonly DepthExchange[] = ["BINANCE", "OKX", "DELTA"];
 export type FeedState = "connecting" | "live" | "down";
 
 export interface LiquiditySnapshot {

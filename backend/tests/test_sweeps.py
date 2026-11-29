@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from tcs.analysis.sweeps import detect_sweeps
-from tcs.analysis.types import PatternHit
-from tcs.common.series import Series, mirror
+from greenmtm.analysis.sweeps import detect_sweeps
+from greenmtm.analysis.types import PatternHit
+from greenmtm.common.series import Series, mirror
 
 from .helpers import candles, path
 

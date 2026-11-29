@@ -8,8 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
-from tcs.common.series import Candle, Series
-from tcs.common.timeframes import TF_MS, Timeframe
+from greenmtm.common.series import Candle, Series
+from greenmtm.common.timeframes import TF_MS, Timeframe
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

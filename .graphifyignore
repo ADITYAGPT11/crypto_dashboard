@@ -1,0 +1,6 @@
+# Keep the graph to our own code and docs.
+.claude/
+graphify-out/
+backend/.venv/
+backend/uv.lock
+package-lock.json

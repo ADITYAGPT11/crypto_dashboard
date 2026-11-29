@@ -121,7 +121,7 @@ const MarketOverview: React.FC<{ candles: ReadonlyMap<string, Candle[]> }> = ({ 
       </div>
 
       <div className={styles.searchRow}>
-        <CoinSearch fallback={symbols} />
+        <CoinSearch />
         <Connections />
       </div>
 

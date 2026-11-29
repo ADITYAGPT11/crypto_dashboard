@@ -79,6 +79,43 @@ wheels = [
 ]
 
 [[package]]
+name = "greenmtm"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "numpy" },
+    { name = "ta-lib" },
+    { name = "uvicorn" },
+    { name = "websockets" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "numpy", specifier = ">=2.0" },
+    { name = "ta-lib", specifier = ">=0.6.5" },
+    { name = "uvicorn", specifier = ">=0.30" },
+    { name = "websockets", specifier = ">=14" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pyright", specifier = ">=1.1.390" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "ruff", specifier = ">=0.8" },
+]
+
+[[package]]
 name = "h11"
 version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -368,43 +405,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/31/7a/c0f994c31118302eeb092d7aaf0a340ff279347cc2c9a6034b77af707d84/ta_lib-0.8.3-cp313-cp313-win32.whl", hash = "sha256:b0ddd4f9f092ce5a06d319c70057b05eb9b351dd04806325d4ce3b1191c16fa8", size = 3159143, upload-time = "2026-10-28T22:44:10.568Z" },
     { url = "https://files.pythonhosted.org/packages/69/5c/657998de113bb28463afcee1bd83b7543c62b6b7189b93481b4d251dac53/ta_lib-0.8.3-cp313-cp313-win_amd64.whl", hash = "sha256:fb95f081853533327493bf074e6d852ec815e8ebd4ede06d46b42aeada795e1c", size = 3712668, upload-time = "2026-10-28T22:44:05.675Z" },
     { url = "https://files.pythonhosted.org/packages/80/6d/a985aaa011852f3aa62d5ca3cd3c0913811763d0bfe2feec7695b5f65f11/ta_lib-0.8.3-cp313-cp313-win_arm64.whl", hash = "sha256:c284f26fba1d81507a99ff2a367712b2f366c4269506d0aafafe292114aba6a0", size = 3245221, upload-time = "2026-10-28T22:44:07.819Z" },
-]
-
-[[package]]
-name = "tcs"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "numpy" },
-    { name = "ta-lib" },
-    { name = "uvicorn" },
-    { name = "websockets" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pyright" },
-    { name = "pytest" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "fastapi", specifier = ">=0.115" },
-    { name = "httpx", specifier = ">=0.27" },
-    { name = "numpy", specifier = ">=2.0" },
-    { name = "ta-lib", specifier = ">=0.6.5" },
-    { name = "uvicorn", specifier = ">=0.30" },
-    { name = "websockets", specifier = ">=14" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pyright", specifier = ">=1.1.390" },
-    { name = "pytest", specifier = ">=8" },
-    { name = "ruff", specifier = ">=0.8" },
 ]
 
 [[package]]

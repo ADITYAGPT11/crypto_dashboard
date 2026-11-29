@@ -6,21 +6,6 @@
  * without depending on the host's locale configuration.
  */
 
-/** Format a price to 2 decimal places. Statically typed, no runtime surprises. */
-export function formatPrice(price: number): string {
-  if (!Number.isFinite(price)) return "—";
-  return price.toFixed(2);
-}
-
-/** Format a quantity to 4 decimal places, trimming trailing zeros. */
-export function formatQty(qty: number): string {
-  if (!Number.isFinite(qty) || qty <= 0) return "—";
-  const s = qty.toFixed(4);
-  // Trim trailing zeros but keep at least one digit after the decimal point.
-  const trimmed = s.replace(/0+$/, "").replace(/\.$/, ".0");
-  return trimmed;
-}
-
 /**
  * Compact magnitude formatting for dashboard display: 87_478_912_932 → "87.48B",
  * 109_026.76 → "109.03K", 523.4 → "523.40", negatives keep their sign.

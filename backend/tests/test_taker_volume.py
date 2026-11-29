@@ -8,9 +8,9 @@ from pathlib import Path
 
 import numpy as np
 
-from tcs.common.series import Candle, Series, mirror
-from tcs.marketdata.binance import _row  # pyright: ignore[reportPrivateUsage]
-from tcs.store.sqlite import Store
+from greenmtm.common.series import Candle, Series, mirror
+from greenmtm.marketdata.binance import _row  # pyright: ignore[reportPrivateUsage]
+from greenmtm.store.sqlite import Store
 
 # Binance kline: open time, o, h, l, c, volume, close time, quote volume, trades,
 # taker buy base volume, taker buy quote volume, ignore.

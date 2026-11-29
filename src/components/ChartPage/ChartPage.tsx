@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DrawingKind } from "lightweight-charts-drawing";
 import { useNavigate, useParams } from "react-router-dom";
 import type { CandleInterval } from "../../types/marketData";
@@ -56,6 +56,7 @@ import {
 import DetectionSettings, { detectionSummary } from "./DetectionSettings";
 import PatternRows, { type Found } from "./PatternRows";
 import WatchlistStrip from "./WatchlistStrip";
+import SymbolSearch from "../../common-components/SymbolSearch";
 import styles from "./ChartPage.module.scss";
 
 const foundId = (f: Found) => `${f.tf}-${f.occ.pattern}-${f.occ.direction}-${f.occ.time}`;
@@ -65,10 +66,20 @@ const ChartPage: React.FC = () => {
   const navigate = useNavigate();
   const universe = useMemo(() => researchUniverse(), []);
   const symbol = (params.symbol ?? universe[0] ?? "BTC-USDT").toUpperCase();
-  const symbols = useMemo(
-    () => (universe.includes(symbol) ? universe : [...universe, symbol]),
-    [universe, symbol],
-  );
+  // Symbol search: null closed, else the text it opens with (a key typed on the page).
+  const [search, setSearch] = useState<string | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || !/[a-z0-9]/i.test(e.key))
+        return;
+      if (t?.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      e.preventDefault();
+      setSearch(e.key);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   const [viewTf, setViewTf] = useState<CandleInterval>("4h");
   const [config, setConfigState] = useState<DetectionConfig>(() => loadDetection());
@@ -197,15 +208,6 @@ const ChartPage: React.FC = () => {
       selected && candles.length ? toViewPattern(selected.occ, selected.tf, candles, viewTf) : null,
     [selected, candles, viewTf],
   );
-  const viewOthers = useMemo(
-    () =>
-      candles.length
-        ? recent
-            .filter((f) => f !== selected)
-            .map((f) => toViewPattern(f.occ, f.tf, candles, viewTf))
-        : [],
-    [recent, selected, candles, viewTf],
-  );
   const levelTf = (selAnalysis?.zoneTf ?? selZoneTf) as CandleInterval;
   // Only the key levels are drawn (Overlays → Display settings); every level still
   // counts for the setups' locations.
@@ -287,8 +289,7 @@ const ChartPage: React.FC = () => {
         <div className={styles.chartCard} ref={chartCardRef}>
           <ChartToolbar
             symbol={symbol}
-            symbols={symbols}
-            onSymbol={(sym) => navigate(`/chart/${sym}`)}
+            onSearch={() => setSearch("")}
             lastPrice={live ? price(live.close) : last ? price(last.close) : null}
             liveSource={liveFeed.source}
             liveAt={liveFeed.at}
@@ -359,7 +360,6 @@ const ChartPage: React.FC = () => {
               footprint={layers.footprint ? footprint : null}
               selected={viewSelected}
               focusKey={focus ? `${focus.id}#${focus.n}` : null}
-              others={viewOthers}
               layers={layers}
               tool={tool}
               onToolChange={setTool}
@@ -450,6 +450,14 @@ const ChartPage: React.FC = () => {
           }
         />
       </div>
+      {search !== null && (
+        <SymbolSearch
+          title="Search coins"
+          initial={search}
+          onPick={(sym) => navigate(`/chart/${sym}`)}
+          onClose={() => setSearch(null)}
+        />
+      )}
       {dialog?.kind === "overlays" && (
         <OverlaySettingsDialog
           value={overlays}

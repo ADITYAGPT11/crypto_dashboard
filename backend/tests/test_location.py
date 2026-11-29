@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from tcs.analysis.location import locate
-from tcs.analysis.types import OrderBlock, PatternHit, Zone
+from greenmtm.analysis.location import locate
+from greenmtm.analysis.types import OrderBlock, PatternHit, Zone
 
 from .helpers import candles
 

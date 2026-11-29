@@ -2,7 +2,6 @@ import EventEmitter from "eventemitter3";
 import { BinanceAdapter } from "../adapters/BinanceAdapter";
 import { OkxAdapter } from "../adapters/OkxAdapter";
 import { LiveMarketDataService } from "./LiveMarketDataService";
-import { ArbitrageService } from "./ArbitrageService";
 import { CandleService } from "./CandleService";
 import { DeltaExchangeAdapter } from "../adapters/DeltaExchangeAdapter";
 import type { ConnectionState, ConnectionStatusPayload } from "../types/connection";
@@ -31,7 +30,6 @@ export class MarketDataService extends EventEmitter {
   private binance = new BinanceAdapter();
   private okx = new OkxAdapter();
   private delta = new DeltaExchangeAdapter();
-  private arbitrage = new ArbitrageService();
   private orderBookService = OrderBookService.getInstance();
   private tradeService = TradeService.getInstance();
   private liquidityHistory = LiquidityHistoryService.getInstance();
@@ -120,12 +118,8 @@ export class MarketDataService extends EventEmitter {
 
     const onMarketData = (msg: GenericMarketData) => {
       liveService.update(msg.exchange, msg.symbol, msg.type, msg.currentPrice, msg.timeStamp);
-      this.arbitrage.onPriceUpdate(msg);
       this.emit("marketData", msg);
     };
-
-    // Bubble indicative cross-exchange spreads up to the UI.
-    this.arbitrage.on("arbitrage", (opportunity) => this.emit("arbitrage", opportunity));
 
     const onFundingRate = (fr: FundingRateEvent) => {
       liveService.updateFundingRate(fr.exchange, fr.symbol, {
@@ -157,8 +151,7 @@ export class MarketDataService extends EventEmitter {
   /**
    * Called by the UI when a symbol is dropped from the watchlist. Unsubscribes its
    * price, book and funding streams on every exchange (chart candle streams are
-   * refcounted separately by CandleService), clears its stored book/trade data and
-   * stops the arbitrage engine tracking it so no stale spread row survives removal.
+   * refcounted separately by CandleService), and clears its stored book/trade data.
    */
   removeSymbol(symbol: string) {
     this.binance.unsubscribe(symbol, ["aggTrade", "depth", "bookTicker"]);
@@ -172,7 +165,6 @@ export class MarketDataService extends EventEmitter {
       this.tradeService.removeSymbol("BINANCE", type, symbol);
       this.liquidityHistory.removeSymbol("BINANCE", type, symbol);
     }
-    this.arbitrage.forgetSymbol(symbol);
     this.emit("symbolRemoved", symbol);
   }
 

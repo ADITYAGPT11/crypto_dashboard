@@ -24,29 +24,9 @@ describe("latestPatterns", () => {
     expect(out[9].closeTime).toBe(15);
   });
 
-  it("puts detections on one breakout (candle, timeframe, side) in one row, most checks first", () => {
-    const out = latestPatterns([
-      d(5, 3, "4h", "short", "doubleTop"),
-      d(5, 5, "4h", "short", "headShoulders"),
-      d(5, 4, "4h", "long", "hammer"),
-      d(5, 4, "1h", "short", "bearFlag"),
-      d(4, 4),
-    ]);
-    expect(out.map((f) => [f.pattern, f.also.map((a) => a.pattern)])).toEqual([
-      ["headShoulders", ["doubleTop"]],
-      ["hammer", []],
-      ["bearFlag", []],
-      ["x", []],
-    ]);
-  });
-
-  it("counts a shared breakout as one of the 10 rows", () => {
-    const many = Array.from({ length: 12 }, (_, i) =>
-      d(Math.floor(i / 2), 4, "4h", "long", `p${i}`),
-    );
-    const out = latestPatterns(many);
-    expect(out).toHaveLength(6);
-    expect(out.every((f) => f.also.length === 1)).toBe(true);
+  it("one row per pattern, most checks first on the same candle", () => {
+    const out = latestPatterns([d(5, 3, "4h", "short", "doubleTop"), d(5, 5, "4h", "short", "hs")]);
+    expect(out.map((f) => f.pattern)).toEqual(["hs", "doubleTop"]);
   });
 
   it("is empty when nothing meets the minimum", () => {

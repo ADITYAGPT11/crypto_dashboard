@@ -1,6 +1,5 @@
 import { LiveMarketDataService } from "../../services/LiveMarketDataService";
 import { useConnectionSummary } from "../../custom-hooks/useConnectionSummary";
-import { useSetupAlerts } from "../../custom-hooks/useSetupAlerts";
 import type { ConnectionState } from "../../types/connection";
 import { ago, clock } from "./format";
 import styles from "./MarketOverview.module.scss";
@@ -10,13 +9,6 @@ const DOT: Record<ConnectionState, string> = {
   connecting: styles.dotConnecting,
   down: styles.dotDown,
 };
-
-const TELEGRAM = {
-  unknown: "checking",
-  configured: "Telegram ok",
-  notConfigured: "Telegram not set up",
-  offline: "backend offline",
-} as const;
 
 /** Is every feed fresh, and how much history is the analysis using? */
 const DataHealth: React.FC<{
@@ -28,9 +20,7 @@ const DataHealth: React.FC<{
   overviewUpdatedAt: number | null;
 }> = ({ now, coins, universe, days, lastCandle, overviewUpdatedAt }) => {
   const states = useConnectionSummary();
-  const alerts = useSetupAlerts();
   const live = LiveMarketDataService.getInstance();
-  const active = alerts.rules.filter((r) => !r.paused).length;
   const feeds = [
     ["BINANCE", "Binance feed"],
     ["OKX", "OKX feed"],
@@ -75,14 +65,6 @@ const DataHealth: React.FC<{
             <b>Market data</b>
             <span className={`${styles.num} ${styles.mute}`}>
               updated {ago(overviewUpdatedAt, now)}
-            </span>
-          </span>
-        </li>
-        <li>
-          <span className={styles.item}>
-            <b>Alerts</b>
-            <span className={`${styles.num} ${styles.mute}`}>
-              {active} active · {TELEGRAM[alerts.telegram]}
             </span>
           </span>
         </li>

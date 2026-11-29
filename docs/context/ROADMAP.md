@@ -20,7 +20,7 @@ flowchart LR
 - [x] Fix the remaining type errors (missing imports in `AlertService`/`AlertEngine`,
       `CandleService.fetchCandles` in `ChartPanel`)
 - [x] Delete dead files and the unused `@electric-sql/pglite` dependency
-- [x] Backend prototype starts (`npm run backend` bundles it) and passes type-check + lint
+- [x] Backend prototype starts and passes type-check + lint (prototype removed 2026-11-29)
 - [x] Test runner: Vitest via Vite+, 191 tests (master, 2026-10-25)
 - [x] CI: GitHub Action (`.github/workflows/ci.yml`) runs check, tests, build and the backend bundle on each PR
 - [x] Fix symbol filter dropping JUP/SUPER etc. (`toCanonicalSymbols` in `symbolUtils`)
@@ -45,7 +45,7 @@ flowchart LR
 - [x] Pattern stats, Risk calculator, Alerts screens (designs in `docs/product/ux/reference/`)
 - [x] Dashboard v2 market overview (bubbles, sentiment, monitor, correlation, liquidations,
       volatility regime, sessions, movers, data health)
-- [x] Product name + logo: GreenMTM (`src/brand.ts`, `public/greenmtm.svg`)
+- [x] Product name: GreenMTM (logo removed 2026-11-29)
 - [x] Chart detection settings (simplified 2026-11-21 to one timeframe choice for chart patterns), multi-timeframe overlay,
       background stats per context
 - [x] Level source applied to Dashboard and Pattern stats (Alerts use same-timeframe levels)
@@ -66,7 +66,7 @@ flowchart LR
 - [ ] Backfill job: 2 years of the top 20 USDT pairs
 - [ ] Data quality report (gaps, dupes, outliers)
 - [x] Detectors (deterministic, versioned, unit-tested): candlestick and chart patterns,
-      demand/supply zones, order blocks, FVG, BOS/CHoCH (`backend/src/tcs/analysis`)
+      demand/supply zones, order blocks, FVG, BOS/CHoCH (`backend/src/greenmtm/analysis`)
 - [x] Setup history engine: pattern × direction × location → outcome, n, Wilson 95% range,
       break-even, expectancy; per coin and pooled (background job, 1–2 years)
 - [ ] Random-entry baseline per setup (same stop/target distances)
@@ -75,7 +75,7 @@ flowchart LR
 - [ ] Phase 1 UI per `docs/product/ux/PHASE1_UX.md`, in priority order: **Dashboard** (setup
       scanner), **Chart workspace** (Lightweight Charts + indicators, patterns, zones, volume
       levels, setup card), Pattern stats, Risk calculator, Alerts, Research data
-- [ ] Server-side setup alerts + Telegram delivery (port from `src/backend/telegramService.ts`)
+- [ ] Server-side setup alerts + Telegram delivery (Node prototype removed 2026-11-29; build in Python)
 
 **Exit:** 7 days of unattended collection; < 0.1 % gaps after backfill; Phase 1 UI acceptance
 criteria met.
@@ -124,7 +124,7 @@ criteria met.
 
 ## Parking lot (ideas, not scheduled)
 
-- Research harness in the repo (`backend/src/tcs/research/`): the filter and exit studies of
+- Research harness in the repo (`backend/src/greenmtm/research/`): the filter and exit studies of
   2026-11-18 (momentum / volume / trend filters, 11 exits, random-entry control, year split) as
   a CLI, so any rule change can be re-measured the same way.
 - Owner decision (rule change, new `RULESET_VERSION`): skip setups whose reward / risk is under

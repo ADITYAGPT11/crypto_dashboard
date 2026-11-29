@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from tcs.analysis.smc import detect_fvgs, detect_structure
-from tcs.analysis.zones import detect_zones
+from greenmtm.analysis.smc import detect_fvgs, detect_structure
+from greenmtm.analysis.zones import detect_zones
 
 from .helpers import candles, path
 

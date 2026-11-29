@@ -1,11 +1,7 @@
 # Phase 1 UX: setup scanner and chart workspace
 
-**Prototype:** [`phase1-prototype.html`](phase1-prototype.html). Open it in a browser; it is
-self-contained and uses sample data. Every screen, the chart layer toggles, the pattern
-switcher, search (Ctrl/⌘ K), the explainer drawer, the risk calculator and alert previews work.
-
 **Reference designs:** [`reference/`](reference/README.md) holds images of the next planned
-screens (Pattern stats, Risk calculator, Alerts), rendered from the design canvas where the owner
+screens, rendered from the design canvas where the owner
 adds ideas. Build against those images; update them when the canvas changes.
 
 ## What the owner wants first
@@ -32,28 +28,21 @@ adds ideas. Build against those images; update them when the canvas changes.
 - Phase 1 numbers are **gross** (before fees). Phase 2 re-tests edge candidates with fees,
   slippage and out-of-sample data before anything can become a confirmation.
 
-## Screens
+## Screens (simplified 2026-11-29)
 
-| Screen            | What it shows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Backend it needs                                                                                      |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Dashboard**     | Scanner headline + KPIs; **setups detected now** (symbol, TF, setup, past n, win rate with range, avg move, verdict, open chart); pipeline from pattern to confirmation; watchlist cards                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `/scanner/now`, `/prices` (WS), `/pipeline`                                                           |
-| **Chart**         | Candles + volume; toggles for EMA 50, Bollinger, zones, volume profile, pattern; detected pattern drawn on the chart with entry/stop/target; full width, with the watchlist as chips above it and a **Patterns** toolbar button (popover: multi-select timeframes, and patterns per direction); under it **patterns on this chart**, one expandable row per pattern and direction with this coin's record on every picked timeframe (n, win rate, range, break-even, average after costs) and the plan; with Volume profile on, light dashed POC, VAH and VAL lines across the chart (no level cards below it; zones and order blocks via Overlays) | `/candles`, `/indicators`, `/patterns?symbol&tf`, `/zones`, `/volume-profile`, `/setups/{id}/history` |
-| **Pattern stats** | Library of every chart pattern × direction: n, win rate, range, avg win/loss, expectancy after costs, verdict; how a setup becomes a confirmation; guards against overfitting                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `/setups`                                                                                             |
-| **Risk**          | Position-size calculator pre-filled from the selected setup                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | none (pure maths)                                                                                     |
-| **Alerts**        | "Tell me when [coin] prints a [setup] on [TF]" with the setup's record shown before saving; Telegram delivery                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `/alerts`, Telegram worker                                                                            |
-| **Data**          | Coverage, quality checks, backfill queue                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `/coverage`, `/quality`, `/backfill`                                                                  |
+| Screen        | What it shows                                                                                        | Backend it needs                 |
+| ------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------- |
+| **Dashboard** | Market overview; market table (coins × exchanges, spot + perp, **+ Add coin**); scanner; watchlist   | WebSockets, `/api/v1/scanner`    |
+| **Chart**     | Chart, zones, order blocks, heatmap; **one** pattern drawn (selected row); last 10 patterns + checks | `/api/v1/{candles,analysis,...}` |
 
-## Screen flow
+Symbol search (both screens): type a ticker, `BTCUSDT.P`, `okx:sol` or a name; filter by
+exchange and Perp / Spot; each row shows where the coin trades.
 
 ```mermaid
 flowchart LR
-  D["Dashboard<br/>setups detected now"] -- "Chart" --> C["Chart workspace<br/>patterns · zones · volume levels"]
-  C -- "setup card" --> H["Pattern history<br/>n · win rate · avg move"]
-  C -- "Size this trade" --> R["Risk calculator"]
-  C -- "Alert me next time" --> A["Alerts"]
-  D --> S["Pattern stats library"]
-  S -- "edge candidate" --> BT["Costed backtest (Phase 2)"]
-  D --> DATA["Research data"]
+  D["Dashboard<br/>overview · table · scanner"] -- "click coin" --> C["Chart<br/>one pattern"]
+  D -- "+ Add coin" --> S["Symbol search"]
+  C -- "type / click symbol" --> S
 ```
 
 ## Detection scope for Phase 1

@@ -5,7 +5,7 @@ import { MarketDataService } from "../../services/MarketDataService";
 import { useUniverseCandles } from "../../custom-hooks/useUniverseCandles";
 import { useCatalog, useScanner } from "../../custom-hooks/useAnalysisApi";
 import { useLivePrice } from "../../custom-hooks/useLivePrice";
-import { loadWatchlist } from "../../utils/watchlistStorage";
+import { loadWatchlist, saveWatchlist } from "../../utils/watchlistStorage";
 import { patternLabel } from "../../utils/patternLabels";
 import { loadDetection, pickedKeys, pickKey } from "../../utils/detectionConfig";
 import { price, signedPct } from "../../utils/format";
@@ -13,6 +13,7 @@ import type { Candle } from "../../types/marketData";
 import type { SetupOccurrence } from "../../types/analysis";
 import { Chip, Explain } from "../../common-components/Evidence";
 import MarketOverview from "../MarketOverview";
+import MarketTable from "../MarketTable";
 import styles from "./DashboardPage.module.scss";
 
 const INTERVAL = "4h" as const;
@@ -130,7 +131,14 @@ function Tile({ symbol, candles }: { symbol: string; candles: Candle[] }) {
 }
 
 const DashboardPage: React.FC = () => {
-  const watchlist = useMemo(() => loadWatchlist(), []);
+  // One watchlist for the market table and the cards (saved per browser).
+  const [watchlist, setWatchlist] = useState<string[]>(() => loadWatchlist());
+  const addCoin = (symbol: string) =>
+    setWatchlist((prev) => (prev.includes(symbol) ? prev : [...prev, symbol]));
+  const removeCoin = (symbol: string) => {
+    setWatchlist((prev) => prev.filter((s) => s !== symbol));
+    MarketDataService.getInstance().removeSymbol(symbol);
+  };
   const universe = useMemo(() => [...new Set([...watchlist, ...RESEARCH_UNIVERSE])], [watchlist]);
   const [attempt, setAttempt] = useState(0);
   const { candles, failed } = useUniverseCandles(universe, INTERVAL, attempt);
@@ -142,7 +150,8 @@ const DashboardPage: React.FC = () => {
   const serviceError = scanner.error;
 
   useEffect(() => {
-    MarketDataService.getInstance().startMarketData(watchlist);
+    saveWatchlist(watchlist);
+    if (watchlist.length) MarketDataService.getInstance().startMarketData(watchlist);
   }, [watchlist]);
 
   // The patterns picked in the chart's Patterns panel (chart patterns by default).
@@ -169,6 +178,8 @@ const DashboardPage: React.FC = () => {
       </div>
 
       <MarketOverview candles={candles} />
+
+      <MarketTable symbols={watchlist} onAdd={addCoin} onRemove={removeCoin} />
 
       <Band>
         <span className={styles.lbl}>

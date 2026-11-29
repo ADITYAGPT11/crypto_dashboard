@@ -1,0 +1,30 @@
+@use "../../styles/page" as *;
+
+.card {
+  @include card;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  p {
+    margin: 4px 0 0;
+    color: var(--t-muted);
+    font-size: 13px;
+  }
+}
+.btn {
+  @include btn;
+  border-color: var(--t-signal);
+  color: var(--t-signal);
+}
