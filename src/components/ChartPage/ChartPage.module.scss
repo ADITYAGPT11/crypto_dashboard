@@ -7,27 +7,6 @@
     border-color: var(--t-signal);
   }
 }
-.patPop {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 4px);
-  left: 0;
-  width: 320px;
-  max-width: calc(100vw - 32px);
-  padding: 14px;
-  border: 1px solid var(--t-line-2);
-  border-radius: 10px;
-  background: var(--t-surface);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
-  .note {
-    margin: 0;
-  }
-}
-.popTitle {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-}
 
 /* pattern rows under the chart */
 .rowsHead {
@@ -1076,22 +1055,22 @@
   --t-down: #f23645;
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 65px);
-  min-height: 520px;
+  /* --nav-h is the top bar's measured height: the workspace fills the window exactly */
+  height: calc(100dvh - var(--nav-h, 65px));
+  min-height: 420px;
+  overflow: hidden;
   background: var(--tv-bg);
   color: var(--tv-text);
   font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
   font-size: 13px;
   @media (max-width: 760px) {
     height: auto;
+    overflow: visible;
     .chartCard {
       height: 560px;
       flex: none;
     }
   }
-}
-.tvPanelOpen .chartCard {
-  flex: 1 1 66%;
 }
 .tvBody {
   display: flex;
@@ -1345,21 +1324,49 @@
   font-size: 12px;
 }
 
-/* bottom panel: patterns, liquidity */
-.bottomPanel {
-  flex: 0 1 34%;
-  min-height: 160px;
-  overflow-y: auto;
+/* patterns sheet (opens over the chart) */
+.badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--t-signal);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+/* in the sheet, the settings' menus open in place instead of floating (no clipping) */
+.modalBody .pickMenu {
+  position: static;
+  margin-top: 4px;
+}
+.sheetTabs {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-  background: var(--tv-bg);
-  @media (max-width: 760px) {
-    flex: none;
+  gap: 4px;
+  margin-bottom: 12px;
+  button {
+    min-height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--t-line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--t-muted);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    &[aria-selected="true"] {
+      border-color: var(--t-signal);
+      background: var(--t-info-bg);
+      color: var(--t-fg);
+    }
   }
-  .card {
-    background: var(--tv-panel);
-    border-color: var(--tv-line);
-  }
+}
+.rowsOne {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  grid-auto-flow: row;
+}
+.modalFoot .legend {
+  padding: 0;
+  border-top: 0;
 }

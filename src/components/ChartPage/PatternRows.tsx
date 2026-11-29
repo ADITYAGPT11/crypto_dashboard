@@ -31,6 +31,8 @@ interface Props {
   loading: boolean;
   /** Empty-state text when nothing is listed and nothing is loading. */
   empty: string;
+  /** Inside a dialog that already has the title: no card, the heading for screen readers only. */
+  bare?: boolean;
 }
 
 /** Short tag per check, in checklist order. */
@@ -87,9 +89,9 @@ function CheckTags({ checks, volume }: { checks: SetupCheck[]; volume?: string |
 const PatternRows: React.FC<Props> = (p) => {
   const sel = p.items.find((f) => p.idOf(f) === p.openId) ?? null;
   return (
-    <section className={styles.card} aria-labelledby="rows-title">
+    <section className={p.bare ? undefined : styles.card} aria-labelledby="rows-title">
       <div className={styles.rowsHead}>
-        <h2 id="rows-title">
+        <h2 id="rows-title" className={p.bare ? "sr-only" : undefined}>
           Last {LIST_SIZE} patterns · {p.symbol}
         </h2>
         <span className={styles.lbl}>
@@ -109,7 +111,7 @@ const PatternRows: React.FC<Props> = (p) => {
       </div>
       {/* Newest first down the left column, then the right one. */}
       <ul
-        className={styles.rows}
+        className={p.bare ? `${styles.rows} ${styles.rowsOne}` : styles.rows}
         style={{ "--rows": Math.max(1, Math.ceil(p.items.length / 2)) } as React.CSSProperties}
       >
         {p.items.map((f) => {

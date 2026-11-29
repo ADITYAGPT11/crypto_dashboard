@@ -67,9 +67,8 @@ export interface ChartPrefs {
   scale: ScaleMode;
   /** Last viewed interval, kept across coins and reloads (as TradingView does). */
   viewTf: CandleInterval;
-  /** Right-hand watchlist panel and bottom patterns panel open. */
+  /** Right-hand watchlist panel open. */
   sidebar: boolean;
-  bottomPanel: boolean;
 }
 
 export const DEFAULT_CHART_PREFS: ChartPrefs = {
@@ -78,7 +77,6 @@ export const DEFAULT_CHART_PREFS: ChartPrefs = {
   scale: "normal",
   viewTf: "4h",
   sidebar: true,
-  bottomPanel: true,
 };
 
 export const CHART_PREFS_STORAGE_KEY = "chart:prefs";
@@ -94,7 +92,6 @@ export function parseChartPrefs(value: unknown): ChartPrefs {
     scale: (["normal", "log", "percent"] as const).find((m) => m === v.scale) ?? "normal",
     viewTf: CANDLE_INTERVALS.find((tf) => tf === v.viewTf) ?? DEFAULT_CHART_PREFS.viewTf,
     sidebar: typeof v.sidebar === "boolean" ? v.sidebar : true,
-    bottomPanel: typeof v.bottomPanel === "boolean" ? v.bottomPanel : true,
   };
 }
 

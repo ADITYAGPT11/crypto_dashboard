@@ -91,7 +91,6 @@ describe("chart prefs", () => {
     expect(parseChartPrefs({ viewTf: "1h", sidebar: false })).toMatchObject({
       viewTf: "1h",
       sidebar: false,
-      bottomPanel: true,
     });
     expect(parseChartPrefs({ viewTf: "7x" }).viewTf).toBe("4h");
   });

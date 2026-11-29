@@ -14,8 +14,6 @@ interface Props {
   onReset: () => void;
   sidebar: boolean;
   onSidebar: () => void;
-  bottomPanel: boolean;
-  onBottomPanel: () => void;
 }
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(11, 19);
@@ -68,14 +66,6 @@ const RangeBar: React.FC<Props> = (p) => {
         auto
       </button>
       <span className={styles.sep} aria-hidden="true" />
-      <button
-        type="button"
-        aria-pressed={p.bottomPanel}
-        onClick={p.onBottomPanel}
-        title="Patterns panel"
-      >
-        Patterns
-      </button>
       <button type="button" aria-pressed={p.sidebar} onClick={p.onSidebar} title="Watchlist panel">
         Watchlist
       </button>
