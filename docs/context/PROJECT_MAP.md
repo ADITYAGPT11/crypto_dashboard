@@ -37,7 +37,7 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   `schemas.py`, `convert.py`, `ts_types.py` (generates `src/api/schema.ts`)
 - `orderflow/` (M10): `ticks.py` (aggTrades archive → `DayData`: 1-minute × tick footprint, minute
   OHLC, big-order groups; `.npz` cache in `data/orderflow/`), `footprint.py` (roll-up to time or
-  volume bars at any row size; `mirror`), `recorder.py` (live aggTrade recorder for today),
+  volume bars at any row size; `mirror`), `recorder.py` (live aggTrade recorder for today; minute chunks in `data/trades/`, `holes()`),
   `backfill.py` (today's missing ticks from `fapi/v1/aggTrades`, 1 call/s, into the recorder),
   `gapfill.py` (display-only 1m candles for tick-less hours: Binance klines, else OKX; never analysed)
 - `analysis/profile.py` (sessions, value area, nodes, IB, singles, state), `analysis/orderflow.py`

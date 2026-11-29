@@ -65,7 +65,11 @@ def create_app(
         depth = DepthRecorder(svc.store, settings.depth_symbols, retention_days=settings.depth_days)
     flow = orderflow
     if flow is None:
-        trades = TradeRecorder(settings.depth_symbols) if settings.record_trades else None
+        trades = (
+            TradeRecorder(settings.depth_symbols, store=settings.db_path.parent / "trades")
+            if settings.record_trades
+            else None
+        )
         backfill = TickBackfill(trades) if trades else None
         flow = OrderflowService(
             settings.db_path.parent / "orderflow",

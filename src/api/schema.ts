@@ -231,6 +231,7 @@ export interface OrderflowOut {
   gapSource?: "binance" | "okx" | null;
   gapPending?: boolean;
   backfill?: BackfillOut | null;
+  asOf?: number;
 }
 
 export interface PatternOut {

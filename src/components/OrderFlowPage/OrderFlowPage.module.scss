@@ -73,7 +73,7 @@
 }
 .symbol {
   @extend %btn;
-  min-width: 130px;
+  min-width: 110px;
   text-align: left;
   font-weight: 700;
   background: var(--panel) !important;
@@ -609,4 +609,36 @@
   font-size: 12px;
   line-height: 1.4;
   pointer-events: none;
+}
+.heat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0.85;
+}
+.feeds {
+  display: inline-flex;
+  gap: 10px;
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: help;
+  }
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+.feed_live {
+  color: var(--up);
+}
+.feed_connecting {
+  color: #f0a35e;
+}
+.feed_down {
+  color: var(--down);
 }

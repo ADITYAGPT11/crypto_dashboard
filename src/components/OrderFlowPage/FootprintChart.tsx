@@ -14,6 +14,8 @@ import {
 } from "lightweight-charts";
 import type { ConfirmationOut, FpBarOut, OrderflowOut } from "../../api/schema";
 import { bigCvd, clusterStats, compact, cvdCandles } from "../../utils/orderflowView";
+import type { BookSample } from "../../utils/liquidityHeatmap";
+import { clearHeatmap, drawDepthProfile, drawHeatmap } from "../ChartPage/drawHeatmap";
 import {
   drawBigTrades,
   drawCandleOnly,
@@ -54,6 +56,8 @@ interface Props {
   /** Bar times filled from exchange candles (no ticks yet) and where they came from. */
   candleOnly: ReadonlySet<number>;
   gapSource: string;
+  /** Resting-order samples (Binance + OKX + Delta books) for the heatmap; null = off. */
+  heat: readonly BookSample[] | null;
   /** Learn mode: the bar to centre on (engine bar index into `bars`). */
   centerOn?: number | null;
 }
@@ -71,6 +75,9 @@ const FootprintChart: React.FC<Props> = (p) => {
   const fittedRef = useRef("");
   const [hover, setHover] = useState<number | null>(null);
   const hitsRef = useRef<Hit[]>([]);
+  const heatRef = useRef<HTMLCanvasElement>(null);
+  const prevBarsRef = useRef<readonly FpBarOut[]>([]);
+  const cellsRef = useRef<boolean | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
 
   const decimals = useMemo(
@@ -113,6 +120,20 @@ const FootprintChart: React.FC<Props> = (p) => {
       wickUpColor: UPC,
       wickDownColor: DOWNC,
       borderVisible: false,
+    });
+    // Paint the overlay in the chart's own update cycle, so it never lags a rescale.
+    let painting = false;
+    mainRef.current.attachPrimitive({
+      updateAllViews: () => {
+        if (painting) return;
+        painting = true;
+        try {
+          drawRef.current();
+        } finally {
+          painting = false;
+        }
+      },
+      paneViews: () => [],
     });
     // Panes are built once (the page remounts the chart when they are switched on or off).
     let pane = 1;
@@ -192,22 +213,42 @@ const FootprintChart: React.FC<Props> = (p) => {
 
   function setData() {
     const bars = p.bars;
+    const prev = prevBarsRef.current;
+    prevBarsRef.current = bars;
     mainRef.current?.applyOptions({
       priceFormat: { type: "price", precision: decimals, minMove: 10 ** -decimals },
     });
+    const cvd = cvdCandles(bars);
+    const big = bigCvd(bars);
+    const cv = (k: number) => ({
+      time: t(cvd[k].t),
+      open: cvd[k].open,
+      high: cvd[k].high,
+      low: cvd[k].low,
+      close: cvd[k].close,
+    });
+    // Tick updates touch only the tail: update those bars instead of resetting the chart.
+    let from = -1;
+    if (prev.length && bars.length >= prev.length && bars[0] === prev[0]) {
+      from = prev.length - 1;
+      while (from > 0 && bars[from - 1] !== prev[from - 1]) from--;
+      if (from < prev.length - 3) from = -1;
+    }
+    if (from >= 0) {
+      for (let k = from; k < bars.length; k++) {
+        const b = bars[k];
+        mainRef.current?.update({ time: t(b.t), open: b.o, high: b.h, low: b.l, close: b.c });
+        cvdRef.current?.update(cv(k));
+        bigRef.current?.update({ time: t(big[k].t), value: big[k].value });
+        statsRef.current?.update({ time: t(b.t), value: 0 });
+      }
+      return;
+    }
     mainRef.current?.setData(
       bars.map((b) => ({ time: t(b.t), open: b.o, high: b.h, low: b.l, close: b.c })),
     );
-    cvdRef.current?.setData(
-      cvdCandles(bars).map((c) => ({
-        time: t(c.t),
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      })),
-    );
-    bigRef.current?.setData(bigCvd(bars).map((c) => ({ time: t(c.t), value: c.value })));
+    cvdRef.current?.setData(cvd.map((_, k) => cv(k)));
+    bigRef.current?.setData(big.map((c) => ({ time: t(c.t), value: c.value })));
     statsRef.current?.setData(bars.map((b) => ({ time: t(b.t), value: 0 })));
   }
 
@@ -289,25 +330,51 @@ const FootprintChart: React.FC<Props> = (p) => {
     g.beginPath();
     g.rect(0, 0, plotW, mainH);
     g.clip();
+    const heat = p.heat && p.heat.length ? p.heat : null;
+    if (heat && heatRef.current) {
+      const bars = p.bars;
+      const xAt = (time: number) => {
+        if (!bars.length || time < bars[0].t) return null;
+        let lo = 0;
+        let hi = bars.length - 1;
+        while (lo < hi) {
+          const m = (lo + hi + 1) >> 1;
+          if (bars[m].t <= time) lo = m;
+          else hi = m - 1;
+        }
+        const b = bars[lo];
+        const f = Math.min(1, (time - b.t) / Math.max(1, b.end - b.t));
+        const l = lo - 0.5 + f;
+        const i0 = Math.floor(l);
+        const a = ts.logicalToCoordinate(i0 as Logical);
+        const c = ts.logicalToCoordinate((i0 + 1) as Logical);
+        return a === null ? null : c === null ? a : a + (c - a) * (l - i0);
+      };
+      drawHeatmap(heatRef.current, heat, xAt, geo.y, plotW, mainH, "normal");
+    } else clearHeatmap(heatRef.current);
     drawCandleOnly(geo, p.bars, p.candleOnly, p.gapSource);
     if (p.layers.stacks) drawStacks(geo, p.data, barIndex);
     const cells = drawCells(geo, p.bars, p.mode);
     // Candles step back while the cells carry the price.
-    main.applyOptions(
-      cells
-        ? {
-            upColor: "rgba(0,0,0,0)",
-            downColor: "rgba(0,0,0,0)",
-            wickUpColor: "rgba(0,0,0,0)",
-            wickDownColor: "rgba(0,0,0,0)",
-          }
-        : { upColor: UPC, downColor: DOWNC, wickUpColor: UPC, wickDownColor: DOWNC },
-    );
+    if (cellsRef.current !== cells) {
+      cellsRef.current = cells;
+      main.applyOptions(
+        cells
+          ? {
+              upColor: "rgba(0,0,0,0)",
+              downColor: "rgba(0,0,0,0)",
+              wickUpColor: "rgba(0,0,0,0)",
+              wickDownColor: "rgba(0,0,0,0)",
+            }
+          : { upColor: UPC, downColor: DOWNC, wickUpColor: UPC, wickDownColor: DOWNC },
+      );
+    }
     if (p.layers.levels) drawLevels(geo, p.data, p.bars, p.layers);
     if (p.layers.profile) drawProfile(geo, p.data.sessions[p.data.sessions.length - 1]);
     if (p.layers.bigTrades) drawBigTrades(geo, p.data, p.bars, barIndex);
     if (p.layers.signals) drawSignals(geo, p.data.signals, barIndex, p.bars, p.focusT);
     if (p.layers.model) drawModel(geo, p.data.confirmations, barIndex, p.selected);
+    if (heat) drawDepthProfile(g, heat[heat.length - 1], geo.y, plotW, mainH);
     // Time bars: any hole longer than a bar; volume bars: ten minutes with no trade at all.
     drawGaps(
       geo,
@@ -329,7 +396,7 @@ const FootprintChart: React.FC<Props> = (p) => {
   });
   useEffect(() => {
     requestAnimationFrame(() => drawRef.current());
-  }, [p.mode, p.layers, p.selected, p.focusT, p.data, p.candleOnly]);
+  }, [p.mode, p.layers, p.selected, p.focusT, p.data, p.candleOnly, p.heat]);
 
   const n = p.bars.length;
   const i = hover !== null && hover >= 0 && hover < n ? hover : n - 1;
@@ -338,6 +405,7 @@ const FootprintChart: React.FC<Props> = (p) => {
   const fmt = (v: number) => v.toFixed(decimals);
   return (
     <div className={styles.chartArea}>
+      <canvas ref={heatRef} className={styles.heat} aria-hidden="true" />
       <div ref={boxRef} className={styles.chartBox} />
       <canvas ref={canvasRef} className={styles.overlay} aria-hidden="true" />
       {tip && (

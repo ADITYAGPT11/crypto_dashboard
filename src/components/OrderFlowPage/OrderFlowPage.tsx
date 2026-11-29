@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ConfirmationOut, FpBarOut } from "../../api/schema";
 import { useOrderflow, type OrderflowQuery } from "../../custom-hooks/useAnalysisApi";
-import { useFootprint } from "../../custom-hooks/useFootprint";
-import { useLiveCandle } from "../../custom-hooks/useLiveCandle";
+import { useLiveTrades } from "../../custom-hooks/useLiveTrades";
+import { useLiquidity } from "../../custom-hooks/useLiquidity";
+import { useDepthHistory } from "../../custom-hooks/useDepthHistory";
+import { mergeSamples } from "../../utils/liquidityHeatmap";
 import { loadJson, saveJson } from "../../utils/chartDisplay";
-import { liveBar, replaySlice } from "../../utils/orderflowView";
+import { mergeLiveTrades, replaySlice } from "../../utils/orderflowView";
 import {
   lessonSteps,
   pickLesson,
@@ -42,6 +44,8 @@ interface Prefs {
   layers: Layers;
   cvd: boolean;
   stats: boolean;
+  /** Resting-order heatmap (Binance + OKX + Delta books) behind the bars. */
+  heat: boolean;
   tab: SideTab;
 }
 
@@ -62,6 +66,7 @@ const DEFAULT: Prefs = {
   },
   cvd: true,
   stats: true,
+  heat: true,
   tab: "confirm",
 };
 
@@ -135,28 +140,23 @@ const OrderFlowPage: React.FC = () => {
   const res = useOrderflow(symbol, q);
   const data = res.data && res.data.symbol === symbol ? res.data : null;
 
-  // Live forming bar (time bars only) from the browser's own Binance trade stream.
+  // Tick by tick: the browser's own Binance trades after the engine's newest one (time bars).
   const intervalMs = BAR_MS[q.bars] ?? 0;
-  const liveFp = useFootprint(
-    data && intervalMs ? symbol : null,
-    intervalMs || 60_000,
-    data?.step ?? 1,
+  const asOf = data?.asOf ?? 0;
+  // Resting orders: recorded history from the engine, then this tab's live book samples. The
+  // books stay connected for the DOM tab and the status strip even with the heatmap off.
+  const depthHistory = useDepthHistory(prefs.heat ? symbol : null);
+  const liquidity = useLiquidity(symbol);
+  const heat = useMemo(
+    () => (prefs.heat ? mergeSamples(depthHistory.samples, liquidity.samples) : null),
+    [prefs.heat, depthHistory.samples, liquidity.samples],
   );
-  const liveCandle = useLiveCandle(symbol, (q.bars === "vol" ? "1m" : q.bars) as "1m").candle;
+  const liveTrades = useLiveTrades(data && intervalMs && replay === null ? symbol : null, asOf);
   const bars: FpBarOut[] = useMemo(() => {
     if (!data) return [];
     if (!intervalMs || replay !== null) return data.bars;
-    const lb = liveFp.bars[liveFp.bars.length - 1];
-    const lc = liveCandle && lb && liveCandle.openTime === lb.openTime ? liveCandle : null;
-    const extra = liveBar(
-      lb,
-      data.bars[data.bars.length - 1],
-      data.step,
-      intervalMs,
-      lc ? { o: lc.open, h: lc.high, l: lc.low, c: lc.close } : null,
-    );
-    return extra ? [...data.bars, extra] : data.bars;
-  }, [data, liveFp.bars, liveCandle, intervalMs, replay]);
+    return mergeLiveTrades(data.bars, liveTrades, asOf, data.step, intervalMs);
+  }, [data, liveTrades, asOf, intervalMs, replay]);
 
   // Replay: everything as it was known at the close of bar `replay`.
   const view = useMemo(
@@ -474,6 +474,14 @@ const OrderFlowPage: React.FC = () => {
         )}
         <button
           type="button"
+          aria-pressed={prefs.heat}
+          onClick={() => patch({ heat: !prefs.heat })}
+          title="Resting-order heatmap: limit orders waiting in the Binance + OKX + Delta books (brighter = more). Orders can be pulled or spoofed."
+        >
+          ▦ Heat
+        </button>
+        <button
+          type="button"
           aria-pressed={lesson !== null}
           disabled={!lessonPick}
           onClick={() => (lesson ? endLearn() : startLearn())}
@@ -512,6 +520,7 @@ const OrderFlowPage: React.FC = () => {
                 showCvd={pro && prefs.cvd}
                 showStats={pro && prefs.stats}
                 candleOnly={shown.candleOnly}
+                heat={replay === null ? heat : null}
                 gapSource={gapSource}
                 centerOn={lesson ? lesson.steps[lesson.k].bar : null}
                 selected={selected}
@@ -720,6 +729,21 @@ const OrderFlowPage: React.FC = () => {
                 {data.ruleset}
               </span>
             )}
+            <span className={styles.feeds} aria-label="Exchange connections">
+              {(["BINANCE", "OKX", "DELTA"] as const).map((ex) => {
+                const f = liquidity.feeds[ex];
+                return (
+                  <span
+                    key={ex}
+                    className={styles[`feed_${f.state}`]}
+                    title={`${ex} order book: ${f.state}${f.error ? ` (${f.error})` : ""}${f.levels ? ` · ${f.levels} levels` : ""}. Footprint, tape and history come from Binance perpetual trades.`}
+                  >
+                    <i />
+                    {ex === "BINANCE" ? "Binance" : ex === "OKX" ? "OKX" : "Delta"}
+                  </span>
+                );
+              })}
+            </span>
             <span className={styles.grow} />
             {data && (
               <span

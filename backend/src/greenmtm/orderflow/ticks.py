@@ -117,6 +117,8 @@ class DayData:
     g_p99: float
     #: True once the full day is in (archive), False for a day still being recorded.
     complete: bool = True
+    #: Time of the newest trade reduced into this day (ms; 0 when unknown, e.g. from cache).
+    last_time: int = 0
 
     @property
     def start(self) -> int:
@@ -204,6 +206,7 @@ def build_day(
         g_high=gh[keep],
         g_p99=p99,
         complete=complete,
+        last_time=int(t.time[-1]) if len(t) else 0,
     )
 
 

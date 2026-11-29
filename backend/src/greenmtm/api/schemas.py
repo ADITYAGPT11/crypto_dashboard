@@ -369,3 +369,5 @@ class OrderflowOut(Out):
     gap_source: Literal["binance", "okx"] | None = None
     gap_pending: bool = False
     backfill: BackfillOut | None = None
+    #: Newest trade in this response (ms): the page adds its own live trades after it.
+    as_of: int = 0
