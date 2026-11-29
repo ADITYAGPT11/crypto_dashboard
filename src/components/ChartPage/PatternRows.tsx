@@ -1,10 +1,8 @@
-import { Link } from "react-router-dom";
 import type { CandleInterval } from "../../types/marketData";
 import type { SetupCheck, SetupOccurrence } from "../../types/analysis";
 import { Explain } from "../../common-components/Evidence";
-import { LIST_SIZE, MIN_CHECKS, type Grouped } from "../../utils/patternList";
+import { LIST_SIZE, MIN_CHECKS } from "../../utils/patternList";
 import { patternLabel } from "../../utils/patternLabels";
-import { setupKey } from "../../utils/setupKeys";
 import { monthDay } from "../../utils/format";
 import { TfBadge } from "./TfBadge";
 import styles from "./ChartPage.module.scss";
@@ -22,8 +20,8 @@ export interface Found {
 
 interface Props {
   symbol: string;
-  /** The listed rows, newest first: one per breakout, other patterns on it in `also`. */
-  items: Grouped<Found>[];
+  /** The listed rows, newest first, one pattern each. */
+  items: Found[];
   idOf: (f: Found) => string;
   /** Selected row; its detection is the one drawn. */
   openId: string | null;
@@ -103,9 +101,8 @@ const PatternRows: React.FC<Props> = (p) => {
             the 20-candle average; close above VWAP(20) (below for shorts); ATR(14) at or above its
             50-candle average; Supertrend(10, 3) pointing the pattern&apos;s way. Hover a tag for
             what was observed. VOL↓ (not a check) marks a flag, triangle or wedge whose volume fell
-            while it formed. Patterns confirmed on the same candle share one row. The score counts
-            the checks met. It describes the context; it is not measured against outcomes and is not
-            a prediction
+            while it formed. The score counts the checks met. It describes the context; it is not
+            measured against outcomes and is not a prediction
             {p.ruleset ? ` (rules ${p.ruleset})` : ""}.
           </Explain>
         </span>
@@ -133,15 +130,6 @@ const PatternRows: React.FC<Props> = (p) => {
                     <span className="sr-only">{long ? " Long" : " Short"}</span>
                   </span>{" "}
                   {patternLabel(f.pattern)}
-                  {f.also.length > 0 && (
-                    <span
-                      className={styles.also}
-                      title="Confirmed on the same candle: one breakout, several pattern names"
-                    >
-                      {" + "}
-                      {f.also.map((a) => patternLabel(a.pattern)).join(" + ")}
-                    </span>
-                  )}
                 </b>
                 <TfBadge tf={f.tf} />
                 <span className={styles.rowWhen}>{whenText(f, p.isNow(f))}</span>
@@ -165,21 +153,9 @@ const PatternRows: React.FC<Props> = (p) => {
         <div className={styles.rowFoot}>
           <span>
             Drawn: <b>{patternLabel(sel.pattern)}</b> on {sel.tf}, {sel.occ.score} of{" "}
-            {sel.occ.checks.length} checks
-            {sel.also.length > 0 &&
-              ` (same breakout as ${sel.also.map((a) => patternLabel(a.pattern)).join(", ")})`}
-            . A checklist of where it formed, not a probability: you decide the trade.
+            {sel.occ.checks.length} checks . A checklist of where it formed, not a probability: you
+            decide the trade.
           </span>
-          <Link
-            className={styles.btn}
-            to={`/alerts?${new URLSearchParams({
-              symbol: sel.occ.symbol,
-              setup: setupKey(sel.occ.pattern, sel.occ.direction, "*"),
-              tf: sel.tf,
-            }).toString()}`}
-          >
-            Alert me
-          </Link>
         </div>
       )}
     </section>

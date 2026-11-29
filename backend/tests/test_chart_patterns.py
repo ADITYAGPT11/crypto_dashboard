@@ -7,12 +7,12 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from tcs.analysis import chart_patterns
-from tcs.analysis.chart_patterns import detect_chart_patterns, double_bottoms
-from tcs.analysis.indicators import atr
-from tcs.analysis.swings import SWING_BARS, swing_lows
-from tcs.analysis.types import PatternHit
-from tcs.common.series import Series, mirror
+from greenmtm.analysis import chart_patterns
+from greenmtm.analysis.chart_patterns import detect_chart_patterns, double_bottoms
+from greenmtm.analysis.indicators import atr
+from greenmtm.analysis.swings import SWING_BARS, swing_lows
+from greenmtm.analysis.types import PatternHit
+from greenmtm.common.series import Series, mirror
 
 from .helpers import candles, path
 

@@ -4,18 +4,13 @@ import react from "@vitejs/plugin-react";
 // https://vite.dev/config/
 export default defineConfig({
   // backend/ is Python: formatted by ruff (npm run api:check), not oxfmt.
-  fmt: { ignorePatterns: ["backend/**"] },
+  fmt: { ignorePatterns: ["backend/**", ".claude/**", "graphify-out/**"] },
   plugins: lazyPlugins(() => [react()]),
   server: {
     port: 3000,
-    // Dev only, same origin for the browser: /api/v1 is the Python analysis service
-    // (:8000, `npm run api`); the rest of /api is the Node prototype (:3001, `npm run backend`).
+    // Dev only, same origin for the browser: /api/v1 is the GreenMTM engine (:8000, `npm run api`).
     proxy: {
       "/api/v1": { target: "http://localhost:8000" },
-      "/api": {
-        target: "http://localhost:3001",
-        rewrite: (path: string) => path.replace(/^\/api/, ""),
-      },
     },
   },
   lint: {
@@ -25,7 +20,7 @@ export default defineConfig({
       browser: true,
       es2026: true,
     },
-    ignorePatterns: ["node_modules", "dist", "dist-backend", "build", "backend"],
+    ignorePatterns: ["node_modules", "dist", "build", "backend", ".claude", "graphify-out"],
     categories: {
       correctness: "warn",
     },

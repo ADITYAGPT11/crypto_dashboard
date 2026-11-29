@@ -4,11 +4,20 @@
 > confirmations** backed by deep research, historical backtesting, forward testing, mathematical
 > edge, statistical probability, technical analysis, news impact and risk management.
 >
-> **Today it is:** a React app plus a **Python analysis service** (`backend/`) that owns every
-> rule: chart and candlestick patterns, demand/supply zones, order blocks, and a six-item setup
-> checklist (level, RSI, volume, VWAP, ATR, Supertrend) shown as "4/6". No trade plan and no
-> win-rate statistics (removed 2026-11-22, owner). Dashboard, Chart (with a liquidity heatmap),
-> Risk, Alerts. Read `docs/context/STATUS.md` first.
+> **Today it is:** a React app with two pages, **Dashboard** (market table) and **Chart** (one
+> pattern at a time, smart symbol search), plus the **GreenMTM engine** (`backend/`, Python) that
+> owns every rule: patterns, zones, order blocks and a six-item checklist shown as "4/6". No
+> trade plan, no win-rate statistics. Read `docs/context/STATUS.md` first.
+
+## How to reply (owner's rule)
+
+Use the `visual-brief` skill for **every** change request: a small visual (mockup, before/after
+or diagram) and at most 5 one-line bullets. No long paragraphs. Screenshot UI changes.
+
+## Find code fast
+
+Query the code graph before grepping: `graphify query "<question>"`, `graphify explain "X"`,
+`graphify path "A" "B"`. Rebuild after code changes: `npm run graph`.
 
 ## Context map: read in this order, only as deep as the task needs
 
@@ -20,7 +29,6 @@
 | `docs/context/ROADMAP.md`      | planning new work                                   | a phase starts, finishes or changes scope             |
 | `docs/context/DECISIONS.md`    | "why is it like this?"                              | a non-obvious choice is made (append, never rewrite)  |
 | `docs/context/MINDMAP.md`      | onboarding / big picture                            | modules or roadmap phases change                      |
-| `TechOverviewPage/maps.ts`     | the clickable architecture map at `/tech-overview`  | modules, files or data flows are added or moved       |
 | `docs/product/README.md`       | product questions, principles                       | product principles or module list change              |
 | `docs/product/COMPETITORS.md`  | deciding what to build next vs paid tools           | a competitor, price or rebuild priority changes       |
 | `docs/product/modules/M*.md`   | working on that module (load only the one you need) | its scope, status or acceptance criteria change       |
@@ -35,16 +43,20 @@ wins: fix the file in the same change.
 
 ```bash
 npm ci              # install (Node 22.5+, needed for node:sqlite in the backend)
-npm start           # all of it: web :3000 + Python api :8000 + Node prototype :3001 (scripts/start.mjs)
+npm start           # all of it: web :3000 + GreenMTM engine :8000 (scripts/start.mjs)
 npm run dev         # dev server on http://localhost:3000
 npm test            # Vitest unit tests (vp test)
 npm run check       # format + lint + typecheck (vp check); `npx vp check --fix` to fix
-npm run build       # tsc -b (app, node, backend) + production build
-npm run backend     # bundles and starts the Node prototype on :3001 (Telegram; Python replaces it)
-npm run api         # Python analysis service on :8000 (uv; downloads candles on demand)
+npm run build       # tsc -b + production build
+npm run api         # GreenMTM engine on :8000 (uv; downloads candles on demand)
 npm run api:check   # ruff format + lint, pyright strict, pytest (backend/)
-npm run api:types   # regenerate src/api/schema.ts after changing backend/src/tcs/api/schemas.py
+npm run api:types   # regenerate src/api/schema.ts after changing backend/src/greenmtm/api/schemas.py
+npm run graph       # rebuild the Graphify code graph (graphify-out/)
 ```
+
+Skills (`.claude/skills/`): `visual-brief` (reply style), `double-confirm` (crypto: pattern
+4+/6, then a close beyond the signal candle on 1.5× volume), `trader-scanner` / `trader-entry`
+(vendored from day-trader-skill, MIT, US stocks only).
 
 **Done means:** `npm run check` clean, `npm test` green, `npm run build` passes,
 `npm run api:check` green, and STATUS updated.
@@ -74,11 +86,12 @@ npm run api:types   # regenerate src/api/schema.ts after changing backend/src/tc
   `subscribe()` returning an unsubscribe fn + a small hook in `custom-hooks/`
   (pattern: `useLivePrice.ts`). Don't push tick data through parent React state.
 - New pure logic goes in `src/utils/<name>.ts` with tests in `src/utils/__tests__/`.
-- **Every pattern, level and checklist rule lives in `backend/src/tcs/analysis/`** (Python),
-  called through `engine.analyze` by the chart API and the scanner. Never re-implement a detector
+- **Every pattern, level and checklist rule lives in `backend/src/greenmtm/analysis/`** (Python),
+  called through `engine.analyze` by the chart API. Never re-implement a detector
   in TypeScript. New detectors: thresholds in ATR, swings only after `known_at`, bullish rule +
   mirrored twin, and they must pass `tests/test_invariants.py`. Bump `RULESET_VERSION` on any
   rule change and regenerate the golden snapshot.
+- The chart draws **one pattern at a time** (the selected row). Don't add multi-pattern overlays.
 - Analysis must never look ahead: detectors confirm a pattern only with candles that existed at
   that time. The checklist score is an observation, never shown as a probability; any future
   statistic must show n, a Wilson 95% range and a break-even comparison.
@@ -95,3 +108,15 @@ npm run api:types   # regenerate src/api/schema.ts after changing backend/src/tc
 3. Every PR that changes behaviour updates `STATUS.md` (and `PROJECT_MAP.md` if structure moved).
 4. Unscheduled ideas go in `ROADMAP.md → Parking lot`, not in code comments.
 5. One context system only: this file + `docs/`. Don't create parallel agent docs.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.

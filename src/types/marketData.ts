@@ -25,29 +25,6 @@ export interface CanonicalSymbol {
   base: string;
   quote: string;
 }
-export interface ArbitrageSide {
-  exchange: string;
-  price: number;
-}
-
-/**
- * Cross-exchange last-price spread for one symbol.
- *
- * NOTE (data honesty): public WebSocket feeds give us last traded prices, not
- * executable bid/ask. `lowest`/`highest` are *reference* prices, and the
- * spread is indicative only — it may not be executable.
- */
-export interface ArbitrageOpportunity {
-  symbol: string;
-  marketType: MarketType;
-  /** (highest - lowest) / lowest * 100 */
-  spreadPercent: number;
-  lowest: ArbitrageSide;
-  highest: ArbitrageSide;
-  /** Epoch ms of the most recent underlying price update. */
-  updatedAt: number;
-}
-
 // ---------------------------------------------------------------------------
 // Candles (Module 4 — charting)
 // ---------------------------------------------------------------------------
@@ -238,10 +215,6 @@ export interface TickerStats {
 // ---------------------------------------------------------------------------
 
 /** Stable key for order-book snapshot/bbo tracking. */
-export function orderBookKey(exchange: ExchangeName, type: MarketType, symbol: string): string {
-  return `${exchange}|${type}|${symbol}`;
-}
-
 /** Stable key for 24h ticker-stats tracking. */
 export function tickerStatsKey(exchange: ExchangeName, type: MarketType, symbol: string): string {
   return `${exchange}|${type}|${symbol}`;

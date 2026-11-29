@@ -1,149 +1,140 @@
-import { toCanonicalSymbols } from "../utils/symbolUtils";
+import { isLeveragedToken } from "../utils/symbolUtils";
+import { QUOTE, type Listing, type SearchExchange } from "../utils/symbolSearch";
+import type { MarketType } from "../types/marketData";
 
 /**
- * Service to fetch real-time symbol data from exchanges
+ * Every USDT instrument on Binance, OKX and Delta (spot and perpetual), for the symbol search.
+ * Public REST lists only, fetched once per page load. Each source fails on its own: one
+ * exchange being unreachable never hides the others.
  */
-interface BinanceSymbol {
-  status: string;
-  symbol: string;
-  baseAsset: string;
-  quoteAsset: string;
-}
-
-interface OkxInstrument {
-  state: string;
-  quoteCcy: string;
-  instId: string;
-  baseCcy: string;
-}
+type Source = { exchange: SearchExchange; market: MarketType; fetch: () => Promise<string[]> };
 
 const FETCH_TIMEOUT_MS = 10_000;
 
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+interface BinanceInfo {
+  symbols: { status: string; baseAsset: string; quoteAsset: string; contractType?: string }[];
+}
+interface OkxInstruments {
+  data: { state: string; baseCcy?: string; quoteCcy?: string; settleCcy?: string; uly?: string }[];
+}
+interface DeltaProducts {
+  result: { state: string; contract_type: string; underlying_asset?: { symbol: string } }[];
+}
+
+const binance = (url: string, perp: boolean) => async () =>
+  (await getJson<BinanceInfo>(url)).symbols
+    .filter(
+      (s) =>
+        s.status === "TRADING" &&
+        s.quoteAsset === QUOTE &&
+        (!perp || s.contractType === "PERPETUAL"),
+    )
+    .map((s) => s.baseAsset);
+
+const SOURCES: Source[] = [
+  {
+    exchange: "BINANCE",
+    market: "FUT",
+    fetch: binance("https://fapi.binance.com/fapi/v1/exchangeInfo", true),
+  },
+  {
+    exchange: "BINANCE",
+    market: "SPOT",
+    fetch: binance("https://api.binance.com/api/v3/exchangeInfo", false),
+  },
+  {
+    exchange: "OKX",
+    market: "FUT",
+    fetch: async () =>
+      (
+        await getJson<OkxInstruments>("https://www.okx.com/api/v5/public/instruments?instType=SWAP")
+      ).data
+        .filter((i) => i.state === "live" && i.settleCcy === QUOTE && i.uly)
+        .map((i) => i.uly!.split("-")[0]),
+  },
+  {
+    exchange: "OKX",
+    market: "SPOT",
+    fetch: async () =>
+      (
+        await getJson<OkxInstruments>("https://www.okx.com/api/v5/public/instruments?instType=SPOT")
+      ).data
+        .filter((i) => i.state === "live" && i.quoteCcy === QUOTE && i.baseCcy)
+        .map((i) => i.baseCcy!),
+  },
+  {
+    // Delta's USD-quoted perps are BASE-USDT in this app (see DeltaExchangeAdapter).
+    exchange: "DELTA",
+    market: "FUT",
+    fetch: async () =>
+      (
+        await getJson<DeltaProducts>(
+          "https://api.india.delta.exchange/v2/products?contract_types=perpetual_futures",
+        )
+      ).result
+        .filter((p) => p.state === "live" && p.contract_type === "perpetual_futures")
+        .flatMap((p) => (p.underlying_asset ? [p.underlying_asset.symbol] : [])),
+  },
+];
+
+export type SourceState = "loading" | "ok" | "failed";
+
 export class SymbolService {
   private static instance: SymbolService | null = null;
-  private binanceSymbols: string[] = [];
-  private okxSymbols: string[] = [];
-  private allSymbols: string[] = [];
-
-  private constructor() {}
+  private listings: Listing[] = [];
+  private states = new Map<string, SourceState>();
+  private listeners = new Set<() => void>();
+  private started = false;
 
   static getInstance(): SymbolService {
-    if (!SymbolService.instance) {
-      SymbolService.instance = new SymbolService();
-    }
+    SymbolService.instance ??= new SymbolService();
     return SymbolService.instance;
   }
 
-  async fetchBinanceSymbols(): Promise<string[]> {
-    try {
-      const response = await fetch("https://api.binance.com/api/v3/exchangeInfo", {
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-      if (!response.ok) {
-        throw new Error(`Binance exchangeInfo HTTP ${response.status}`);
-      }
-      const data = await response.json();
+  static resetInstance(): void {
+    SymbolService.instance = null;
+  }
 
-      const symbols: BinanceSymbol[] = data.symbols;
-      const bases = symbols
-        .filter((symbol) => symbol.status === "TRADING" && symbol.quoteAsset === "USDT")
-        .map((symbol) => symbol.baseAsset);
-      this.binanceSymbols = toCanonicalSymbols(bases, "USDT");
+  /** Listen for list updates (one per source as it lands). Returns the unsubscribe fn. */
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    this.load();
+    return () => this.listeners.delete(fn);
+  }
 
-      this.updateAllSymbols();
-      return this.binanceSymbols;
-    } catch (error) {
-      console.error("Error fetching Binance symbols:", error);
-      return [];
+  getListings(): readonly Listing[] {
+    return this.listings;
+  }
+
+  /** `BINANCE FUT` → state, for the "couldn't load" note. */
+  getStates(): ReadonlyMap<string, SourceState> {
+    return this.states;
+  }
+
+  private load() {
+    if (this.started) return;
+    this.started = true;
+    for (const src of SOURCES) {
+      const key = `${src.exchange} ${src.market}`;
+      this.states.set(key, "loading");
+      src
+        .fetch()
+        .then((bases) => {
+          const set = new Set(bases);
+          const added: Listing[] = [...set]
+            .filter((b) => /^[A-Z0-9]+$/.test(b) && !isLeveragedToken(b, set))
+            .map((b) => ({ symbol: `${b}-${QUOTE}`, exchange: src.exchange, market: src.market }));
+          this.listings = [...this.listings, ...added];
+          this.states.set(key, "ok");
+        })
+        .catch(() => this.states.set(key, "failed"))
+        .finally(() => this.listeners.forEach((fn) => fn()));
     }
-  }
-
-  async fetchOKXSymbols(): Promise<string[]> {
-    try {
-      const response = await fetch("https://www.okx.com/api/v5/public/instruments?instType=SPOT", {
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-      if (!response.ok) {
-        throw new Error(`OKX instruments HTTP ${response.status}`);
-      }
-      const data = await response.json();
-
-      const instruments: OkxInstrument[] = data.data;
-      const bases = instruments
-        .filter((instrument) => instrument.state === "live" && instrument.quoteCcy === "USDT")
-        .map((instrument) => instrument.baseCcy);
-      this.okxSymbols = toCanonicalSymbols(bases, "USDT");
-
-      this.updateAllSymbols();
-      return this.okxSymbols;
-    } catch (error) {
-      console.error("Error fetching OKX symbols:", error);
-      return [];
-    }
-  }
-
-  async fetchAllSymbols(): Promise<string[]> {
-    try {
-      await Promise.all([this.fetchBinanceSymbols(), this.fetchOKXSymbols()]);
-      return this.allSymbols;
-    } catch (error) {
-      console.error("Error fetching all symbols:", error);
-      return [];
-    }
-  }
-
-  private updateAllSymbols() {
-    const combined = [...new Set([...this.binanceSymbols, ...this.okxSymbols])];
-    this.allSymbols = combined.sort();
-  }
-
-  getPopularSymbols(): string[] {
-    return [
-      "BTC-USDT",
-      "ETH-USDT",
-      "BNB-USDT",
-      "ADA-USDT",
-      "SOL-USDT",
-      "XRP-USDT",
-      "DOT-USDT",
-      "AVAX-USDT",
-      "POL-USDT",
-      "LINK-USDT",
-      "UNI-USDT",
-      "LTC-USDT",
-      "ATOM-USDT",
-      "NEAR-USDT",
-      "S-USDT",
-      "ALGO-USDT",
-      "VET-USDT",
-      "ICP-USDT",
-      "FIL-USDT",
-      "TRX-USDT",
-      "ETC-USDT",
-      "XLM-USDT",
-      "HBAR-USDT",
-      "DOGE-USDT",
-      "SHIB-USDT",
-      "PEPE-USDT",
-      "WIF-USDT",
-      "BONK-USDT",
-      "FLOKI-USDT",
-    ];
-  }
-
-  searchSymbols(query: string): string[] {
-    const searchTerm = query.toLowerCase();
-    return this.allSymbols
-      .filter((symbol) => symbol.toLowerCase().includes(searchTerm))
-      .slice(0, 20); // Limit to 20 results
-  }
-
-  /** Exchanges whose spot list includes the symbol (empty until lists are fetched). */
-  listedOn(symbol: string): { binance: boolean; okx: boolean } {
-    return { binance: this.binanceSymbols.includes(symbol), okx: this.okxSymbols.includes(symbol) };
-  }
-
-  getAllSymbols(): string[] {
-    return this.allSymbols;
   }
 }

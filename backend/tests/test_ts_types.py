@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tcs.api.app import create_app
-from tcs.api.ts_types import generate
-from tcs.config import Settings
+from greenmtm.api.app import create_app
+from greenmtm.api.ts_types import generate
+from greenmtm.config import Settings
 
 SCHEMA_TS = Path(__file__).parents[2] / "src" / "api" / "schema.ts"
 

@@ -1,0 +1,43 @@
+"""Settings from environment variables (no secrets here: market data is public)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from greenmtm.common.universe import RESEARCH_UNIVERSE, is_canonical
+
+
+def _universe() -> tuple[str, ...]:
+    raw = os.environ.get("GREENMTM_UNIVERSE", "")
+    picked = tuple(s.strip().upper() for s in raw.split(",") if s.strip())
+    return tuple(s for s in picked if is_canonical(s)) or RESEARCH_UNIVERSE
+
+
+def _depth_symbols() -> tuple[str, ...]:
+    raw = os.environ.get("GREENMTM_DEPTH_SYMBOLS", "BTC-USDT,ETH-USDT")
+    picked = tuple(s.strip().upper() for s in raw.split(",") if s.strip())
+    return tuple(s for s in picked if is_canonical(s))
+
+
+@dataclass(frozen=True, slots=True)
+class Settings:
+    db_path: Path = field(
+        default_factory=lambda: Path(os.environ.get("GREENMTM_DB", "data/greenmtm.sqlite3"))
+    )
+    #: Days of history ``greenmtm backfill`` downloads.
+    history_days: int = field(
+        default_factory=lambda: int(os.environ.get("GREENMTM_HISTORY_DAYS", "730"))
+    )
+    universe: tuple[str, ...] = field(default_factory=_universe)
+    #: Record order-book depth (heatmap history) inside the API process.
+    record_depth: bool = field(
+        default_factory=lambda: os.environ.get("GREENMTM_DEPTH_RECORD", "1") != "0"
+    )
+    #: Symbols recorded from the start (the chart can add a few more while it runs).
+    depth_symbols: tuple[str, ...] = field(default_factory=_depth_symbols)
+    #: Days of depth history kept.
+    depth_days: int = field(default_factory=lambda: int(os.environ.get("GREENMTM_DEPTH_DAYS", "7")))
+    host: str = field(default_factory=lambda: os.environ.get("GREENMTM_HOST", "127.0.0.1"))
+    port: int = field(default_factory=lambda: int(os.environ.get("GREENMTM_PORT", "8000")))

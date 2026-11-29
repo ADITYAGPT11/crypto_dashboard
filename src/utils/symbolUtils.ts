@@ -1,21 +1,5 @@
 import type { CanonicalSymbol } from "../types/marketData";
 
-// List of known quote assets for parsing
-const KNOWN_QUOTES = ["USDT", "BTC", "ETH", "BUSD", "USD", "EUR", "TRY", "BNB"];
-
-// Parse Binance symbol (e.g., BTCUSDT)
-export function parseBinanceSymbol(symbol: string): CanonicalSymbol {
-  for (const quote of KNOWN_QUOTES) {
-    if (symbol.endsWith(quote)) {
-      return {
-        base: symbol.slice(0, -quote.length),
-        quote,
-      };
-    }
-  }
-  throw new Error(`Unknown Binance symbol format: ${symbol}`);
-}
-
 // Parse OKX symbol (e.g., BTC-USDT)
 export function parseOkxSymbol(symbol: string): CanonicalSymbol {
   const [base, quote] = symbol.split("-");
@@ -40,16 +24,6 @@ export function isLeveragedToken(base: string, listedBases: ReadonlySet<string>)
     if (!base.endsWith(suffix) || base.length === suffix.length) return false;
     return listedBases.has(base.slice(0, -suffix.length));
   });
-}
-
-/**
- * Canonical `BASE-QUOTE` symbols for the given bases, leveraged tokens removed,
- * de-duplicated and sorted.
- */
-export function toCanonicalSymbols(bases: readonly string[], quote: string): string[] {
-  const listed = new Set(bases);
-  const kept = [...listed].filter((base) => !isLeveragedToken(base, listed));
-  return kept.map((base) => `${base}-${quote}`).sort();
 }
 
 /**

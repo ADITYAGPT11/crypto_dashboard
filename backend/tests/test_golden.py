@@ -10,8 +10,8 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from tcs.analysis.catalog import RULESET_VERSION
-from tcs.analysis.engine import analyze
+from greenmtm.analysis.catalog import RULESET_VERSION
+from greenmtm.analysis.engine import analyze
 
 from .helpers import real_eth_4h
 

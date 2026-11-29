@@ -1,6 +1,6 @@
 # Pattern, zone and order-block rules (rule set `2026.11-r13`)
 
-The written rules behind `backend/src/tcs/analysis/`. Code and this page must agree; when they
+The written rules behind `backend/src/greenmtm/analysis/`. Code and this page must agree; when they
 don't, the code wins and this page is fixed in the same change. Any change to a threshold or rule
 is a **new rule-set version** (`RULESET_VERSION`), measured from scratch.
 

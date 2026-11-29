@@ -29,9 +29,6 @@ export function toCanonicalInterval(raw: string): CandleInterval | null {
   return (CANDLE_INTERVALS as readonly string[]).includes(norm) ? (norm as CandleInterval) : null;
 }
 
-/** Guard: at least a few full candles should exist before indicators run. */
-export const MIN_CANDLES_FOR_INDICATORS = 5;
-
 /** Sane cap for a client-side candle buffer (deep-history pages included). */
 export const MAX_CANDLE_BUFFER = 5000;
 

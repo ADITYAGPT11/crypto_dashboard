@@ -35,8 +35,6 @@ export function parseWatchlist(value: unknown): string[] {
   return result;
 }
 
-export type WatchlistReadResult = { ok: true; symbols: string[] } | { ok: false };
-
 /**
  * Parse the raw stored JSON value into a watchlist.
  * Exported for tests / manual inspection of stored values.

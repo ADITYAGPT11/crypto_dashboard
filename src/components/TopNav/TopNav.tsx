@@ -1,17 +1,11 @@
 import { NavLink } from "react-router-dom";
 import RealTimeClock from "../../common-components/RealTimeClock";
 import { useConnectionSummary } from "../../custom-hooks/useConnectionSummary";
-import { BRAND } from "../../brand";
 import styles from "./TopNav.module.scss";
 
 const LINKS = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/chart", label: "Chart", end: false },
-  { to: "/risk", label: "Risk", end: false },
-  { to: "/alerts", label: "Alerts", end: false },
-  { to: "/markets", label: "Markets", end: false },
-  { to: "/tech-overview", label: "Tech overview", end: false },
-  { to: "/about", label: "About", end: false },
 ];
 
 const TopNav: React.FC = () => {
@@ -20,11 +14,9 @@ const TopNav: React.FC = () => {
   return (
     <header className={styles.top}>
       <div className={styles.left}>
-        <NavLink to="/" className={styles.brand} aria-label={`${BRAND.name} home`}>
-          <img src={BRAND.logo} width="28" height="28" alt="" />
+        <NavLink to="/" className={styles.brand}>
           <b>
-            <span className={styles.lead}>{BRAND.lead}</span>
-            {BRAND.rest}
+            <span className={styles.lead}>Green</span>MTM
           </b>
         </NavLink>
         <nav className={styles.nav} aria-label="Main">

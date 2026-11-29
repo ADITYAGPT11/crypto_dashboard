@@ -25,8 +25,7 @@ flowchart LR
 Dashboard (setup scanner) and chart workspace first (indicators, pattern detection, zones,
 volume levels, setup history), plus the visual language (first canvas's terminal style with
 modern detailing) are in
-[`../ux/PHASE1_UX.md`](../ux/PHASE1_UX.md), with a clickable prototype in
-[`../ux/phase1-prototype.html`](../ux/phase1-prototype.html).
+[`../ux/PHASE1_UX.md`](../ux/PHASE1_UX.md).
 
 ## Rules
 

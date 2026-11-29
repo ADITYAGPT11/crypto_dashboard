@@ -8,7 +8,7 @@
  * - the breakout candle and the pattern's height.
  *
  * No trade plan (entry, stop or target) is drawn: the app scores where a pattern formed
- * (`backend/src/tcs/analysis/checklist.py`) and leaves the trade to the person.
+ * (`backend/src/greenmtm/analysis/checklist.py`) and leaves the trade to the person.
  *
  * Geometry only: every price and time comes from the analysis service; nothing is detected here.
  */

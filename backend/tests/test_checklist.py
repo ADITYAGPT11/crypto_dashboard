@@ -6,11 +6,11 @@ from dataclasses import replace
 
 import numpy as np
 
-from tcs.analysis.checklist import MAX_SCORE, checker, formation_volume
-from tcs.analysis.indicators import rolling_vwap, supertrend
-from tcs.analysis.types import Location, PatternHit
-from tcs.common.series import Candle, Series, mirror
-from tcs.common.timeframes import TF_MS
+from greenmtm.analysis.checklist import MAX_SCORE, checker, formation_volume
+from greenmtm.analysis.indicators import rolling_vwap, supertrend
+from greenmtm.analysis.types import Location, PatternHit
+from greenmtm.common.series import Candle, Series, mirror
+from greenmtm.common.timeframes import TF_MS
 
 from .helpers import candles
 

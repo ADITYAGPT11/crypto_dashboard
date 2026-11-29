@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { isLeveragedToken, toCanonicalSymbols } from "../symbolUtils";
+import { isLeveragedToken } from "../symbolUtils";
 
 describe("isLeveragedToken", () => {
   const listed = new Set(["BTC", "ETH", "JUP", "SUPER", "BTCUP", "ETHBULL", "UP", "BULL"]);
@@ -20,15 +20,5 @@ describe("isLeveragedToken", () => {
   it("keeps a coin named exactly like a suffix", () => {
     expect(isLeveragedToken("UP", listed)).toBe(false);
     expect(isLeveragedToken("BULL", listed)).toBe(false);
-  });
-});
-
-describe("toCanonicalSymbols", () => {
-  it("drops leveraged tokens, de-duplicates and sorts", () => {
-    expect(toCanonicalSymbols(["SUPER", "BTC", "BTCUP", "JUP", "BTC", "BTCDOWN"], "USDT")).toEqual([
-      "BTC-USDT",
-      "JUP-USDT",
-      "SUPER-USDT",
-    ]);
   });
 });

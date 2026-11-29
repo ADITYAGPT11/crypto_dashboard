@@ -7,14 +7,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from tcs.api.app import create_app
-from tcs.api.service import Service
-from tcs.common.series import Candle
-from tcs.common.timeframes import TF_MS, Timeframe
-from tcs.config import Settings
-from tcs.marketdata.binance import SourceUnavailable
-from tcs.marketdata.history import History
-from tcs.store.sqlite import Store
+from greenmtm.api.app import create_app
+from greenmtm.api.service import Service
+from greenmtm.common.series import Candle
+from greenmtm.common.timeframes import TF_MS, Timeframe
+from greenmtm.config import Settings
+from greenmtm.marketdata.binance import SourceUnavailable
+from greenmtm.marketdata.history import History
+from greenmtm.store.sqlite import Store
 
 from .helpers import random_walk
 
@@ -63,7 +63,7 @@ def settings(tmp_path: Path) -> Settings:
 def client(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     store = Store(settings.db_path)
     history = History(store, FakeSource())  # type: ignore[arg-type]
-    monkeypatch.setattr("tcs.api.service.now_ms", lambda: NOW)
+    monkeypatch.setattr("greenmtm.api.service.now_ms", lambda: NOW)
     return TestClient(create_app(settings, Service(settings, store, history)))
 
 

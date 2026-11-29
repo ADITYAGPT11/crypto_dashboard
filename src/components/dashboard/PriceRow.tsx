@@ -1,4 +1,5 @@
 import React, { memo } from "react";
+import { Link } from "react-router-dom";
 import PriceCell from "./PriceCell";
 
 interface Props {
@@ -13,9 +14,9 @@ const PriceRow: React.FC<Props> = ({ symbol, type, exchanges, removeSymbol }) =>
     <tr>
       <td>
         <div className="symbol">
-          <span>
-            {symbol}-{type}
-          </span>
+          <Link to={`/chart/${symbol}`}>
+            {symbol} · {type === "FUT" ? "Perp" : "Spot"}
+          </Link>
           <button className="remove-button" onClick={() => removeSymbol(symbol)}>
             ✕
           </button>

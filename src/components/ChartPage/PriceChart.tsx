@@ -20,7 +20,7 @@ import { DrawingManager, type DrawingKind } from "lightweight-charts-drawing";
 import type { Candle, CandleInterval } from "../../types/marketData";
 import type { ViewLevel, ViewPattern } from "../../utils/timeframeMapping";
 import { patternLabel } from "../../utils/patternLabels";
-import { drawPattern, flushLabels, labelLayer } from "./drawPattern";
+import { drawPattern, labelLayer } from "./drawPattern";
 import { overlaps } from "../../utils/labelPlacement";
 import type { BookSample } from "../../utils/liquidityHeatmap";
 import type { HeatContrast } from "../../utils/heatmapRender";
@@ -48,8 +48,6 @@ export interface Layers {
   fvg: boolean;
   vp: boolean;
   pattern: boolean;
-  /** Also draw the other listed patterns in view, faintly. */
-  showOtherPatterns: boolean;
   heatmap: boolean;
   /** How hard the heatmap's colour saturates (share of visible cells below full brightness). */
   heatContrast: HeatContrast;
@@ -91,8 +89,6 @@ interface Props {
   selected: ViewPattern | null;
   /** Changes when the user picks a pattern: the chart scrolls to it then, and only then. */
   focusKey?: string | null;
-  /** The other listed patterns, drawn faintly where they are in view. */
-  others: ViewPattern[];
   layers: Layers;
   tool: DrawingKind | null;
   onToolChange: (tool: DrawingKind | null) => void;
@@ -191,7 +187,6 @@ const PriceChart: React.FC<Props> = ({
   footprint = null,
   selected,
   focusKey = null,
-  others,
   layers,
   tool,
   onToolChange,
@@ -217,7 +212,6 @@ const PriceChart: React.FC<Props> = ({
     footprint,
     live,
     selected,
-    others,
     layers,
   });
   const drawRef = useRef<() => void>(() => {});
@@ -238,7 +232,6 @@ const PriceChart: React.FC<Props> = ({
       footprint,
       live,
       selected,
-      others,
       layers,
     };
     onToolRef.current = onToolChange;
@@ -553,7 +546,6 @@ const PriceChart: React.FC<Props> = ({
       footprint: fp,
       live: lv,
       selected: sel,
-      others: oth,
       layers: ly,
     } = propsRef.current;
     const dpr = window.devicePixelRatio || 1;
@@ -599,9 +591,8 @@ const PriceChart: React.FC<Props> = ({
     if (heatOn) drawHeatmap(heatRef.current!, hm, xAt, y, plotW, h, ly.heatContrast);
     else clearHeatmap(heatRef.current);
 
-    // Labels never overlap: zone and volume-profile labels reserve their space first, then the
-    // selected pattern's, then the faint pattern names find room around them (or are left out).
-    const labels = labelLayer(4, h - 4);
+    // Zone and volume-profile labels reserve their space first, then the selected pattern's.
+    const labels = labelLayer();
     // A selected pattern is the subject: levels and the volume profile step back.
     g.globalAlpha = ly.pattern && sel ? 0.35 : 1;
     const LEVEL_STYLE = {
@@ -700,30 +691,11 @@ const PriceChart: React.FC<Props> = ({
 
     g.globalAlpha = 1;
     const barW = ts.options().barSpacing;
-    if (ly.pattern && ly.showOtherPatterns) {
-      // The other listed patterns whose candles are on screen: drawn faintly, under the selected.
-      for (const o of oth) {
-        if (o === sel || o.entryX < range.from - 1 || o.startX > range.to + 1) continue;
-        drawPattern(g, o, `${patternLabel(o.pattern)} · ${o.tf}`, cs, x, y, barW, true, labels);
-      }
-      g.lineWidth = 1;
-    }
     if (ly.pattern && sel) {
-      // The tag ("Bear flag · 1d") names the source timeframe; its candles are not shaded.
-      drawPattern(
-        g,
-        sel,
-        `${patternLabel(sel.pattern)} · ${sel.tf}`,
-        cs,
-        x,
-        y,
-        barW,
-        false,
-        labels,
-      );
+      // Only one pattern is ever drawn: the selected one. The tag ("Bear flag · 1d") names the source timeframe; its candles are not shaded.
+      drawPattern(g, sel, `${patternLabel(sel.pattern)} · ${sel.tf}`, cs, x, y, barW, labels);
       g.lineWidth = 1;
     }
-    if (ly.pattern) flushLabels(g, labels);
     // Last, so live prints stay visible above zones and the pattern drawing.
     if (heatOn) drawDepthProfile(g, hm[hm.length - 1], y, plotW, h);
     if (ly.footprint && fp) drawFootprint(g, fp.bars, fp.step, bars, TF_MS[vtf], x, y, h);
@@ -737,7 +709,7 @@ const PriceChart: React.FC<Props> = ({
 
   useEffect(() => {
     requestAnimationFrame(() => drawRef.current());
-  }, [levels, heatmap, bigTrades, footprint, others, layers]);
+  }, [levels, heatmap, bigTrades, footprint, layers]);
 
   // Selected setup: scroll it into view.
   useEffect(() => {

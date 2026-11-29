@@ -13,10 +13,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tcs.api.app import create_app
-from tcs.api.service import Service
-from tcs.config import Settings
-from tcs.depth.books import (
+from greenmtm.api.app import create_app
+from greenmtm.api.service import Service
+from greenmtm.config import Settings
+from greenmtm.depth.books import (
     BinanceBookSync,
     LocalBook,
     OkxBookSync,
@@ -24,9 +24,9 @@ from tcs.depth.books import (
     parse_binance_diff,
     parse_okx_book,
 )
-from tcs.depth.recorder import DepthRecorder
-from tcs.depth.sampler import MinuteSampler, nice_step, stable_bucket
-from tcs.store.sqlite import Store
+from greenmtm.depth.recorder import DepthRecorder
+from greenmtm.depth.sampler import MinuteSampler, nice_step, stable_bucket
+from greenmtm.store.sqlite import Store
 
 
 def diff(first: int, last: int, prev: int, b: list[list[str]], a: list[list[str]]) -> Any:
@@ -90,7 +90,7 @@ def test_okx_sync_checks_sequence_and_multiplies_contracts() -> None:
 
 
 def test_delta_snapshot_in_base_units() -> None:
-    from tcs.depth.books import parse_delta_l2
+    from greenmtm.depth.books import parse_delta_l2
 
     b = parse_delta_l2(
         {"type": "l2_orderbook", "buy": [{"limit_price": "64800", "size": 3000}], "sell": []},
@@ -284,7 +284,7 @@ def test_recorder_adds_up_all_three_exchanges(tmp_path: Path) -> None:
 
 
 def test_store_keeps_only_the_retention_window(tmp_path: Path) -> None:
-    from tcs.depth.sampler import Column
+    from greenmtm.depth.sampler import Column
 
     store = Store(tmp_path / "d.sqlite3")
     store.put_depth("BTC-USDT", Column(0, 1, 100, 1, {99: 5.0}, {101: 6.0}))
@@ -296,8 +296,8 @@ def test_store_keeps_only_the_retention_window(tmp_path: Path) -> None:
 
 
 def test_depth_endpoint_serves_recorded_columns(tmp_path: Path) -> None:
-    from tcs.api.service import now_ms
-    from tcs.depth.sampler import Column
+    from greenmtm.api.service import now_ms
+    from greenmtm.depth.sampler import Column
 
     settings = Settings(db_path=tmp_path / "a.sqlite3", record_depth=False)
     svc = Service(settings)

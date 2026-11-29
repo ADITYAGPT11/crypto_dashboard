@@ -14,18 +14,18 @@ from collections.abc import Callable
 
 import pytest
 
-from tcs.analysis.candlesticks import detect_candlesticks
-from tcs.analysis.chart_patterns import BEARISH_TWIN as CHART_TWIN
-from tcs.analysis.chart_patterns import detect_chart_patterns
-from tcs.analysis.engine import detect_levels, detect_patterns
-from tcs.analysis.smc import detect_fvgs, detect_structure
-from tcs.analysis.sweeps import BEARISH_TWIN as SWEEP_TWIN
-from tcs.analysis.sweeps import detect_sweeps
-from tcs.analysis.trendlines import BEARISH_TWIN as LINE_TWIN
-from tcs.analysis.trendlines import detect_trendline_patterns
-from tcs.analysis.types import PatternHit
-from tcs.analysis.zones import detect_zones
-from tcs.common.series import Series, mirror
+from greenmtm.analysis.candlesticks import detect_candlesticks
+from greenmtm.analysis.chart_patterns import BEARISH_TWIN as CHART_TWIN
+from greenmtm.analysis.chart_patterns import detect_chart_patterns
+from greenmtm.analysis.engine import detect_levels, detect_patterns
+from greenmtm.analysis.smc import detect_fvgs, detect_structure
+from greenmtm.analysis.sweeps import BEARISH_TWIN as SWEEP_TWIN
+from greenmtm.analysis.sweeps import detect_sweeps
+from greenmtm.analysis.trendlines import BEARISH_TWIN as LINE_TWIN
+from greenmtm.analysis.trendlines import detect_trendline_patterns
+from greenmtm.analysis.types import PatternHit
+from greenmtm.analysis.zones import detect_zones
+from greenmtm.common.series import Series, mirror
 
 from .helpers import random_walk, real_eth_4h
 
@@ -161,7 +161,7 @@ def test_plan_is_ordered_stop_entry_target(detector: Detector, series: Series) -
 
 def test_every_pattern_in_the_catalogue_can_fire() -> None:
     """Guards against a rule that silently never triggers on real data."""
-    from tcs.analysis.catalog import PATTERN_IDS
+    from greenmtm.analysis.catalog import PATTERN_IDS
 
     seen: set[str] = set()
     for s in [real_eth_4h(), *(random_walk(seed, 3000) for seed in range(5, 12))]:

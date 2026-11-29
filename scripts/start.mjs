@@ -4,7 +4,6 @@
  *
  * - api       Python analysis service on :8000 (`npm run api`; needs uv)
  * - web       Vite+ dev server on :3000 (`npm run dev`)
- * - telegram  Node prototype on :3001 for Telegram alerts (`npm run backend`; skip: --no-telegram)
  *
  * Output is prefixed per process. One process failing never stops the others, except the web
  * app: without it there is nothing to open, so everything stops. Ctrl+C stops all of them.
@@ -51,7 +50,7 @@ const UV_INSTALL = isWin
   : "curl -LsSf https://astral.sh/uv/install.sh | sh";
 const missingUv = () =>
   console.log(
-    `\n${tint(31, "✗ uv not found, so the analysis service (patterns, zones, statistics) is NOT running.")}\n` +
+    `\n${tint(31, "✗ uv not found, so the GreenMTM engine (patterns, zones, checklist) is NOT running.")}\n` +
       `  Install uv (it installs Python 3.12 itself), close and reopen this terminal, then run npm start:\n` +
       `    ${tint(1, UV_INSTALL)}\n` +
       "  More: https://docs.astral.sh/uv/getting-started/installation/\n",
@@ -60,11 +59,6 @@ const missingUv = () =>
 const services = [
   uv && { name: "api", color: 35, cmd: "npm run api" },
   { name: "web", color: 36, cmd: "npm run dev", essential: true },
-  !process.argv.includes("--no-telegram") && {
-    name: "telegram",
-    color: 33,
-    cmd: "npm run backend",
-  },
 ].filter(Boolean);
 
 if (!uv) missingUv();

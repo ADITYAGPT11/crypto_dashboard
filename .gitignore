@@ -28,8 +28,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# Backend build output and local database
-dist-backend
+# Local database
 data/
 
 # Python backend
@@ -37,3 +36,10 @@ backend/.venv
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+
+# Graphify: commit graph.json + GRAPH_REPORT.md only (rebuild: npm run graph)
+graphify-out/cache/
+graphify-out/graph.html
+graphify-out/manifest.json
+graphify-out/memory/
+graphify-out/.graphify_*

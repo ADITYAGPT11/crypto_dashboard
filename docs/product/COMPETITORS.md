@@ -120,7 +120,7 @@ All sources below are public, keyless endpoints already in use or of the same ki
 How the vendors deliver it: DeepCharts and Bookmap are native desktop apps (Bookmap's add-on API is
 Java) reading paid futures feeds; DeepCharts adds a browser version. The crypto tools are web apps
 with WebGL charts and a server that records books and trades for every pair. For us: detectors and
-statistics in Python (`backend/src/tcs/analysis/`, as for every rule), live drawing in the browser,
+statistics in Python (`backend/src/greenmtm/analysis/`, as for every rule), live drawing in the browser,
 heatmap rendering per the flowmap candidate in TOOLING.
 
 ## 4. Rebuild order (free, crypto, measured)
