@@ -169,8 +169,12 @@ class OrderflowService:
     def _backfill(self, symbol: str, today: date) -> BackfillOut | None:
         if self.backfill is None or self.recorder is None:
             return None
-        gap = self.recorder.gap(symbol, today)
-        job = self.backfill.ensure(symbol, *gap) if gap else self.backfill.jobs.get(symbol)
+        job = None
+        for start, end in self.recorder.holes(symbol, today, self._now()):
+            job = self.backfill.ensure(symbol, start, end)
+            if job is not None and job.state == "running":
+                break
+        job = self.backfill.jobs.get(symbol)
         if job is None or _day_of(job.start) != today:
             return None
         return BackfillOut(
@@ -327,7 +331,9 @@ class OrderflowService:
                     outcome=c.outcome,
                 )
             )
+        live = [d.last_time for d in days if not d.complete and d.last_time]
         return OrderflowOut(
+            as_of=max(live) if live else (bars[-1].end if bars else 0),
             symbol=symbol,
             bar_type=bar_type,
             step=st,

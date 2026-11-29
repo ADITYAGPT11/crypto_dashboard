@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ConfirmationOut, FpBarOut, OrderflowOut, SessionOut } from "../../api/schema";
 import {
+  flowLines,
   latestTest,
   lessonSteps,
   nowSummary,
@@ -142,5 +143,15 @@ describe("tests and lessons", () => {
     expect(at).toEqual([...at].sort((x, y) => x - y));
     expect(steps.find((s) => s.id === "reaction")?.bar).toBe(12);
     expect(steps[steps.length - 1].bar).toBeLessThan(40);
+  });
+});
+
+describe("flowLines", () => {
+  it("draws yesterday's three lines and the picked setup", () => {
+    const d = { sessions: [session({}), session({ complete: false })] } as unknown as OrderflowOut;
+    expect(flowLines(d, null).map((l) => l.price)).toEqual([110, 100, 90]);
+    const c = conf(M5, 4);
+    expect(flowLines(d, c).map((l) => l.label)).toContain("4/4 stop");
+    expect(flowLines({ sessions: [] } as unknown as OrderflowOut, null)).toEqual([]);
   });
 });

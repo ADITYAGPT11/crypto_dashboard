@@ -58,11 +58,28 @@ import {
 import DetectionSettings, { detectionSummary } from "./DetectionSettings";
 import PatternRows, { type Found } from "./PatternRows";
 import WatchlistPanel from "./WatchlistPanel";
+import FlowPanel from "../FlowPanel";
+import type { ConfirmationOut } from "../../api/schema";
+import { useOrderflow, type OrderflowQuery } from "../../custom-hooks/useAnalysisApi";
+import { useLiveTrades } from "../../custom-hooks/useLiveTrades";
+import { mergeLiveTrades, toFootprintBars } from "../../utils/orderflowView";
+import { flowLines } from "../../utils/orderflowGuide";
 import RangeBar from "./RangeBar";
 import SymbolSearch from "../../common-components/SymbolSearch";
 import styles from "./ChartPage.module.scss";
 
 const foundId = (f: Found) => `${f.tf}-${f.occ.pattern}-${f.occ.direction}-${f.occ.time}`;
+
+/** Intervals the engine's order flow serves as footprint bars. */
+const FLOW_TFS: ReadonlySet<string> = new Set(["1m", "5m", "15m", "30m", "1h"]);
+const FLOW_QUERY: OrderflowQuery = {
+  bars: "1h",
+  days: 2,
+  ratio: 3,
+  stacked: 3,
+  big: "strong",
+  rows: null,
+};
 
 const ChartPage: React.FC = () => {
   const params = useParams();
@@ -260,9 +277,45 @@ const ChartPage: React.FC = () => {
   const liquidity = useLiquidity(layers.heatmap ? symbol : null);
   // Big taker orders (only while the layer is on).
   const bigTrades = useBigTrades(layers.bigTrades ? symbol : null);
+  // Order flow from the GreenMTM engine: the ⚡ panel, yesterday's value area on the chart, and
+  // the footprint with history (1m–1h). Other intervals use the panel's 1h analysis and the
+  // browser's live-only footprint.
+  const engineTf = FLOW_TFS.has(viewTf);
+  const flowRes = useOrderflow(prefs.flow || layers.footprint ? symbol : null, {
+    ...FLOW_QUERY,
+    bars: engineTf ? (viewTf as OrderflowQuery["bars"]) : "1h",
+  });
+  const flowData = flowRes.data && flowRes.data.symbol === symbol ? flowRes.data : null;
+  const [picked, setPicked] = useState<{ symbol: string; c: ConfirmationOut } | null>(null);
+  const pickedHere = picked && picked.symbol === symbol ? picked.c : null;
+  const engineFp = layers.footprint && engineTf && flowData !== null;
+  const flowTrades = useLiveTrades(engineFp ? symbol : null, flowData?.asOf ?? 0);
   // Footprint rows sized from recent candles (about 12 rows per typical candle).
   const footprintStep = useMemo(() => autoStep(view.candles), [view.candles]);
-  const footprint = useFootprint(layers.footprint ? symbol : null, TF_MS[viewTf], footprintStep);
+  const liveFootprint = useFootprint(
+    layers.footprint && !engineFp ? symbol : null,
+    TF_MS[viewTf],
+    footprintStep,
+  );
+  const footprint = useMemo(() => {
+    if (!engineFp || !flowData) return liveFootprint;
+    const merged = mergeLiveTrades(
+      flowData.bars,
+      flowTrades,
+      flowData.asOf ?? 0,
+      flowData.step,
+      TF_MS[viewTf],
+    );
+    return {
+      bars: toFootprintBars(merged, flowData.step),
+      step: flowData.step,
+      trades: merged.reduce((n, b) => n + b.trades, 0),
+    };
+  }, [engineFp, flowData, flowTrades, liveFootprint, viewTf]);
+  const lines = useMemo(
+    () => (prefs.flow && flowData ? flowLines(flowData, pickedHere) : null),
+    [prefs.flow, flowData, pickedHere],
+  );
   // Recorded history (analysis service) followed by this tab's live samples.
   const depthSamples = useMemo(
     () => mergeSamples(depthHistory.samples, liquidity.samples),
@@ -312,7 +365,8 @@ const ChartPage: React.FC = () => {
           patternsSummary={detectionSummary(config, catalog ?? null)}
           onPatterns={() => setSheet("patterns")}
           onScreenshot={screenshot}
-          onOrderflow={() => navigate(`/orderflow/${symbol}`)}
+          flowOn={prefs.flow}
+          onOrderflow={() => patchPrefs({ flow: !prefs.flow })}
           onFullscreen={() => void chartCardRef.current?.requestFullscreen?.()}
         />
         <div className={styles.tvBody}>
@@ -342,6 +396,7 @@ const ChartPage: React.FC = () => {
               heatmap={heatmap}
               bigTrades={layers.bigTrades ? bigTrades : null}
               footprint={layers.footprint ? footprint : null}
+              flowLines={lines}
               selected={viewSelected}
               focusKey={focus ? `${focus.id}#${focus.n}` : null}
               layers={layers}
@@ -363,7 +418,20 @@ const ChartPage: React.FC = () => {
               </div>
             )}
           </div>
-          {prefs.sidebar && (
+          {prefs.flow && (
+            <FlowPanel
+              symbol={symbol}
+              data={flowData}
+              error={flowRes.error}
+              price={live ? live.close : (last?.close ?? null)}
+              picked={pickedHere}
+              onPick={(c) => setPicked(c ? { symbol, c } : null)}
+              footprint={layers.footprint}
+              onFootprint={() => setOverlays({ ...overlays, footprint: !overlays.footprint })}
+              onClose={() => patchPrefs({ flow: false })}
+            />
+          )}
+          {prefs.sidebar && !prefs.flow && (
             <WatchlistPanel
               symbols={watchlist}
               current={symbol}
@@ -391,8 +459,10 @@ const ChartPage: React.FC = () => {
           scale={prefs.scale}
           onScale={(scale) => patchPrefs({ scale })}
           onReset={() => chartHandle.current?.reset()}
-          sidebar={prefs.sidebar}
-          onSidebar={() => patchPrefs({ sidebar: !prefs.sidebar })}
+          sidebar={prefs.sidebar && !prefs.flow}
+          onSidebar={() =>
+            patchPrefs(prefs.flow ? { flow: false, sidebar: true } : { sidebar: !prefs.sidebar })
+          }
         />
       </div>
 

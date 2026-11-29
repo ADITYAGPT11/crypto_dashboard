@@ -658,3 +658,22 @@ paging `fapi/v1/aggTrades` by id (1000 per call, weight 20, one call a second = 
 budget; SOL ≈ 2 min, BTC ≈ 20 min) into the recorder's day, so footprint and analysis fill in as
 it runs. These are the same ticks the archive publishes, so the analysis may use them. The
 candles stay as the instant view until then. Running the engine 24/7 avoids the gap entirely.
+
+### 2026-11-29 · Order Flow: live ticks on the engine's bars, recorder on disk
+
+The engine sends the forming bar, so the browser's own live bar was always dropped and price
+moved only every 20 s. Now the engine reports `as_of` (its newest trade) and the page adds only
+the trades it saw after that (no double count). The overlay is painted from a chart primitive's
+`updateAllViews`, so it is always in step with the chart's scale. Today's trades were memory
+only, so every engine restart lost today: they are now appended to small `.npz` chunks every
+minute (two days kept) and reloaded at start, and the backfill fills any hole of 5+ minutes
+(restart, outage), one at a time, never asking for a span twice.
+
+### 2026-11-29 · Order flow on the pattern chart as a side panel
+
+Owner: order flow should work in Chart itself. Chosen: a ⚡ Flow side panel (the Order Flow
+page's Simple cards) in the watchlist's slot, the dense tools (Tape, DOM, Signals, Confirm) in a
+modal, and the Order Flow page kept as the full workspace (replay, Learn, Pro). The chart's
+existing Footprint layer switches to the engine's footprint (tick history) on 1m–1h instead of
+adding a second footprint drawing; the one-pattern rule is unchanged (flow lines are levels, not
+patterns).

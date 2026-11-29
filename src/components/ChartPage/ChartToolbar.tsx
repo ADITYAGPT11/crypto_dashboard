@@ -48,7 +48,7 @@ const LAYERS: [LayerFlag, string][] = [
   ["vp", "Volume profile"],
   ["heatmap", "Liquidity heatmap"],
   ["bigTrades", "Big trades (live)"],
-  ["footprint", "Footprint (live)"],
+  ["footprint", "Footprint"],
 ];
 
 interface Props {
@@ -78,6 +78,8 @@ interface Props {
   onFullscreen: () => void;
   /** Opens this coin in the Order Flow workspace. */
   onOrderflow: () => void;
+  /** The ⚡ Order Flow panel is open. */
+  flowOn: boolean;
 }
 
 /** Live-tick status: which exchange draws the forming candle, or that nothing arrives. */
@@ -284,9 +286,10 @@ const ChartToolbar: React.FC<Props> = (p) => {
         type="button"
         className={styles.tbBtn}
         onClick={p.onOrderflow}
-        title="Footprint, profiles and order-flow signals for this coin"
+        aria-pressed={p.flowOn}
+        title="Order flow panel: what's happening now, the latest level test, 4/4 setups, tape and DOM"
       >
-        Order flow ↗
+        ⚡ Flow
       </button>
       <button
         type="button"

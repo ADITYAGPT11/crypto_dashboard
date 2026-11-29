@@ -764,7 +764,7 @@ export function drawCandleOnly(
         geo,
         (x0 + x1) / 2,
         geo.top + 84,
-        ["Candles only · no footprint", `${source}: ticks for these hours arrive tomorrow`],
+        ["Candles only · no footprint", `${source}: real ticks are downloading or arrive tomorrow`],
         "149,152,161",
       );
     geo.hits.push({

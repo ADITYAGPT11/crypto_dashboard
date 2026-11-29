@@ -88,37 +88,93 @@ export function clusterStats(bars: readonly FpBarOut[]): Record<StatRow, number>
 }
 
 /**
- * The live forming bar (from the browser's own trade stream) in the engine's bar shape, when it
- * is newer than the engine's last bar. Imbalances are left empty: the engine flags them once
- * the bar has closed.
+ * The engine's bars brought up to the tick: trades the page saw after the engine's newest
+ * trade (`asOf`) are added to the bar they fall in (the forming one, or new ones after it).
+ * Price, rows, volume and delta update; imbalances and signals stay the engine's until its next
+ * refresh (it flags them once a bar has closed). Time bars only.
  */
-export function liveBar(
-  live: FootprintBar | undefined,
-  last: FpBarOut | undefined,
+export function mergeLiveTrades(
+  bars: readonly FpBarOut[],
+  trades: readonly { price: number; quantity: number; buyerMaker: boolean; timeStamp: number }[],
+  asOf: number,
   step: number,
   intervalMs: number,
-  ohlc: { o: number; h: number; l: number; c: number } | null,
-): FpBarOut | null {
-  if (!live || !ohlc || (last && live.openTime < last.end)) return null;
-  const rows: [number, number, number, number][] = [...live.rows.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([r, v]) => [round(r * step, step), v.bid, v.ask, 0]);
-  return {
-    t: live.openTime,
-    end: live.openTime + intervalMs,
-    ...ohlc,
-    volume: live.volume,
-    delta: live.delta,
-    // Only the close of the running delta is known here (no tick order): extremes are bounds.
-    dmax: Math.max(0, live.delta),
-    dmin: Math.min(0, live.delta),
-    trades: 0,
-    bigDelta: 0,
-    poc: round(live.poc * step, step),
-    rows,
-    buyImb: [],
-    sellImb: [],
-  };
+): FpBarOut[] {
+  const fresh = trades.filter((t) => t.timeStamp > asOf && t.price > 0 && t.quantity > 0);
+  if (!fresh.length || !intervalMs || !(step > 0)) return bars as FpBarOut[];
+  const out = [...bars];
+  const touched = new Map<
+    number,
+    { bar: FpBarOut; rows: Map<number, [number, number, number]>; run: number }
+  >();
+  const last = bars[bars.length - 1];
+  for (const t of fresh) {
+    const open = Math.floor(t.timeStamp / intervalMs) * intervalMs;
+    if (last && open < last.t) continue; // older than the engine's newest bar: already in it
+    let e = touched.get(open);
+    if (!e) {
+      const base = last && last.t === open ? last : null;
+      const bar: FpBarOut = base
+        ? { ...base }
+        : {
+            t: open,
+            end: open + intervalMs,
+            o: t.price,
+            h: t.price,
+            l: t.price,
+            c: t.price,
+            volume: 0,
+            delta: 0,
+            dmax: 0,
+            dmin: 0,
+            trades: 0,
+            bigDelta: 0,
+            poc: t.price,
+            rows: [],
+            buyImb: [],
+            sellImb: [],
+          };
+      const rows = new Map<number, [number, number, number]>();
+      for (const [p, b, a, n] of bar.rows) rows.set(Math.round(p / step), [b, a, n]);
+      e = { bar, rows, run: bar.delta };
+      touched.set(open, e);
+      if (base) out[out.length - 1] = bar;
+      else out.push(bar);
+    }
+    const b = e.bar;
+    const sell = t.buyerMaker;
+    b.h = Math.max(b.h, t.price);
+    b.l = Math.min(b.l, t.price);
+    b.c = t.price;
+    b.volume += t.quantity;
+    b.delta += sell ? -t.quantity : t.quantity;
+    b.trades += 1;
+    e.run = b.delta;
+    b.dmax = Math.max(b.dmax, e.run);
+    b.dmin = Math.min(b.dmin, e.run);
+    const k = Math.floor(t.price / step + 1e-9);
+    const r = e.rows.get(k) ?? [0, 0, 0];
+    if (sell) r[0] += t.quantity;
+    else r[1] += t.quantity;
+    r[2] += 1;
+    e.rows.set(k, r);
+  }
+  for (const { bar, rows } of touched.values()) {
+    let best = -1;
+    let pocK = 0;
+    bar.rows = [...rows.entries()]
+      .sort((x, y) => x[0] - y[0])
+      .map(([k, [b, a, n]]) => {
+        if (a + b > best) {
+          best = a + b;
+          pocK = k;
+        }
+        return [round(k * step, step), b, a, n] as [number, number, number, number];
+      });
+    bar.poc = round(pocK * step, step);
+  }
+  out.sort((x, y) => x.t - y.t);
+  return out;
 }
 
 function round(x: number, step: number): number {
@@ -240,4 +296,19 @@ export function compact(x: number): string {
   if (a >= 1) return x.toFixed(2);
   if (a === 0) return "0";
   return x.toPrecision(2);
+}
+
+/** Engine footprint bars in the chart's footprint shape (row index = price / step). */
+export function toFootprintBars(bars: readonly FpBarOut[], step: number): FootprintBar[] {
+  return bars.map((b) => {
+    const rows = new Map<number, { bid: number; ask: number }>();
+    for (const [p, bid, ask] of b.rows) rows.set(Math.round(p / step), { bid, ask });
+    return {
+      openTime: b.t,
+      rows,
+      volume: b.volume,
+      delta: b.delta,
+      poc: Math.round(b.poc / step),
+    };
+  });
 }

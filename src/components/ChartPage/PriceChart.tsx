@@ -30,6 +30,7 @@ import { TF_MS } from "../../utils/timeframeMapping";
 import { drawBigTrades } from "./drawBigTrades";
 import { drawFootprint } from "./drawFootprint";
 import type { Footprint } from "../../custom-hooks/useFootprint";
+import type { FlowLine } from "../../utils/orderflowGuide";
 import type { BigTrades } from "../../custom-hooks/useBigTrades";
 import { computeVolumeProfile } from "../../utils/volumeProfile";
 import {
@@ -99,6 +100,8 @@ interface Props {
   bigTrades?: BigTrades | null;
   /** Volume by price per bar since the page opened (footprint layer). */
   footprint?: Footprint | null;
+  /** Order Flow lines (yesterday's value area, a picked 4/4 setup) from the engine. */
+  flowLines?: readonly FlowLine[] | null;
   /** The selected setup mapped onto the view. */
   selected: ViewPattern | null;
   /** Changes when the user picks a pattern: the chart scrolls to it then, and only then. */
@@ -208,6 +211,7 @@ const PriceChart: React.FC<Props> = ({
   heatmap = null,
   bigTrades = null,
   footprint = null,
+  flowLines = null,
   selected,
   focusKey = null,
   layers,
@@ -233,6 +237,7 @@ const PriceChart: React.FC<Props> = ({
     heatmap,
     bigTrades,
     footprint,
+    flowLines,
     live,
     selected,
     layers,
@@ -258,6 +263,7 @@ const PriceChart: React.FC<Props> = ({
       heatmap,
       bigTrades,
       footprint,
+      flowLines,
       live,
       selected,
       layers,
@@ -615,6 +621,7 @@ const PriceChart: React.FC<Props> = ({
       heatmap: hm,
       bigTrades: bt,
       footprint: fp,
+      flowLines: fl,
       live: lv,
       selected: sel,
       layers: ly,
@@ -771,6 +778,31 @@ const PriceChart: React.FC<Props> = ({
     if (heatOn) drawDepthProfile(g, hm[hm.length - 1], y, plotW, h);
     if (ly.footprint && fp) drawFootprint(g, fp.bars, fp.step, bars, TF_MS[vtf], x, y, h);
     if (ly.bigTrades && bt) drawBigTrades(g, bt.prints, bt.threshold, bars, vtf, x, y);
+    if (fl && fl.length) {
+      g.font = "11px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif";
+      g.textBaseline = "middle";
+      const placed: number[] = [];
+      for (const l of fl) {
+        const yy = y(l.price);
+        if (yy === null || yy < 0 || yy > h) continue;
+        g.strokeStyle = `rgba(${l.rgb},0.85)`;
+        g.lineWidth = l.dash.length ? 1 : 1.5;
+        g.setLineDash(l.dash);
+        g.beginPath();
+        g.moveTo(0, Math.round(yy) + 0.5);
+        g.lineTo(plotW, Math.round(yy) + 0.5);
+        g.stroke();
+        g.setLineDash([]);
+        if (placed.some((p) => Math.abs(p - yy) < 13)) continue;
+        placed.push(yy);
+        const text = `${l.label} ${fmtNumber(l.price)}`;
+        const tw = g.measureText(text).width + 10;
+        g.fillStyle = "rgba(19,23,34,0.88)";
+        g.fillRect(plotW - tw - 8, yy - 8, tw, 16);
+        g.fillStyle = `rgb(${l.rgb})`;
+        g.fillText(text, plotW - tw - 3, yy);
+      }
+    }
     g.restore();
   }
 
@@ -780,7 +812,7 @@ const PriceChart: React.FC<Props> = ({
 
   useEffect(() => {
     requestAnimationFrame(() => drawRef.current());
-  }, [levels, heatmap, bigTrades, footprint, layers]);
+  }, [levels, heatmap, bigTrades, footprint, flowLines, layers]);
 
   // Selected setup: scroll it into view.
   useEffect(() => {

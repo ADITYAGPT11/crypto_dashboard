@@ -6,7 +6,8 @@ import {
   compact,
   cvdCandles,
   groupTape,
-  liveBar,
+  mergeLiveTrades,
+  toFootprintBars,
   replaySlice,
   tapeSpeed,
 } from "../orderflowView";
@@ -54,25 +55,38 @@ describe("clusterStats", () => {
   });
 });
 
-describe("liveBar", () => {
-  const live = {
-    openTime: 600_000,
-    rows: new Map([
-      [101, { bid: 1, ask: 3 }],
-      [100, { bid: 2, ask: 0 }],
-    ]),
-    volume: 6,
-    delta: 0,
-    poc: 101,
-  };
-  it("shapes the forming bar like the engine's, rows ascending", () => {
-    const b = liveBar(live, bar(300_000, 1), 0.5, 300_000, { o: 50, h: 51, l: 50, c: 50.5 });
-    expect(b?.rows.map((r) => r[0])).toEqual([50, 50.5]);
-    expect(b?.end).toBe(900_000);
-    expect(b?.buyImb).toEqual([]);
+describe("mergeLiveTrades", () => {
+  const tr = (t: number, price: number, q: number, sell: boolean) => ({
+    timeStamp: t,
+    price,
+    quantity: q,
+    buyerMaker: sell,
   });
-  it("is dropped when the engine already has that bar", () => {
-    expect(liveBar(live, bar(600_000, 1), 0.5, 300_000, { o: 1, h: 1, l: 1, c: 1 })).toBeNull();
+  it("adds trades after asOf to the forming bar and opens new bars", () => {
+    const forming = bar(300_000, 10, { rows: [[1, 2, 3, 4]], h: 2, l: 0.5, c: 1.5 });
+    const out = mergeLiveTrades(
+      [bar(0, 1), forming],
+      [
+        tr(310_000, 9, 9, false),
+        tr(320_000, 2.5, 2, false),
+        tr(330_000, 1, 1, true),
+        tr(610_000, 3, 4, true),
+      ],
+      315_000,
+      0.5,
+      300_000,
+    );
+    expect(out.map((b) => b.t)).toEqual([0, 300_000, 600_000]);
+    const f = out[1];
+    expect([f.h, f.c, f.volume, f.delta, f.trades]).toEqual([2.5, 1, 103, 11, 12]);
+    expect(f.rows.map((r) => r[0])).toEqual([1, 2.5]);
+    expect(f.rows[0]).toEqual([1, 3, 3, 5]);
+    expect(forming.c).toBe(1.5); // input untouched
+    expect(out[2]).toMatchObject({ o: 3, c: 3, delta: -4, volume: 4, end: 900_000 });
+  });
+  it("returns the same array when nothing is newer than asOf", () => {
+    const bars = [bar(0, 1)];
+    expect(mergeLiveTrades(bars, [tr(10, 1, 1, false)], 100, 0.5, 300_000)).toBe(bars);
   });
 });
 
@@ -162,5 +176,14 @@ describe("compact", () => {
     expect(compact(3_200_000)).toBe("3.2M");
     expect(compact(0.456)).toBe("0.46");
     expect(compact(12.34)).toBe("12.3");
+  });
+});
+
+describe("toFootprintBars", () => {
+  it("maps engine rows to row indexes", () => {
+    const [f] = toFootprintBars([bar(0, 1, { rows: [[1.5, 2, 3, 4]], poc: 1.5 })], 0.5);
+    expect(f.openTime).toBe(0);
+    expect(f.rows.get(3)).toEqual({ bid: 2, ask: 3 });
+    expect(f.poc).toBe(3);
   });
 });

@@ -2,8 +2,11 @@
 publishes it (the archive's daily file appears the next day).
 
 One ``aggTrade`` socket per symbol with its own reconnect loop; one failing never stops the
-others. Trades are kept in memory (chunked numpy columns) for the current and previous UTC
-day only; :meth:`TradeRecorder.day` reduces them like an archive day, marked incomplete.
+others. Trades are kept in memory for the current and previous UTC day; :meth:`TradeRecorder.day`
+reduces them like an archive day, marked incomplete. With a ``store`` directory, new trades are
+also written to small ``.npz`` chunks every minute and read back on start, so restarting the
+engine keeps today. :meth:`TradeRecorder.holes` lists the spans with no trade (before the first
+recording, engine restarts, socket outages) for the REST backfill.
 """
 
 from __future__ import annotations
@@ -16,7 +19,8 @@ import threading
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
@@ -32,6 +36,12 @@ MAX_SYMBOLS = 6
 DAY_MS = 86_400_000
 #: A reduced day is rebuilt at most this often (seconds).
 REBUILD_S = 20.0
+#: New trades are written to disk this often (seconds).
+SAVE_S = 60.0
+#: A span this long with no trade at all counts as missing data (not a quiet market).
+MIN_HOLE_MS = 5 * 60_000
+
+Row = tuple[int, float, float, bool]
 
 
 class Socket(Protocol):
@@ -49,7 +59,7 @@ def _default_connect(url: str) -> contextlib.AbstractAsyncContextManager[Socket]
 
 @dataclass
 class DayBuffer:
-    """Trades of one UTC day, appended in chunks."""
+    """Trades of one UTC day, appended in chunks (any order; sorted when read)."""
 
     chunks: list[tuple[list[int], list[float], list[float], list[bool]]] = field(
         default_factory=lambda: [([], [], [], [])]
@@ -57,21 +67,37 @@ class DayBuffer:
     built: DayData | None = None
     built_at: float = 0.0
     count: int = 0
-    #: First live trade's time, and the newest trade time filled in before it by REST.
-    first_live: int | None = None
-    filled_to: int | None = None
+    #: Trades not written to disk yet.
+    unsaved: list[Row] = field(default_factory=lambda: list[Row]())
 
     def add(self, t: int, p: float, q: float, sell: bool) -> None:
-        if self.first_live is None:
-            self.first_live = t
         c = self.chunks[-1]
         c[0].append(t)
         c[1].append(p)
         c[2].append(q)
         c[3].append(sell)
         self.count += 1
+        self.unsaved.append((t, p, q, sell))
         if len(c[0]) >= 50_000:
             self.chunks.append(([], [], [], []))
+
+    def extend(self, rows: list[Row], save: bool = True) -> None:
+        self.chunks.insert(
+            0,
+            (
+                [r[0] for r in rows],
+                [r[1] for r in rows],
+                [r[2] for r in rows],
+                [r[3] for r in rows],
+            ),
+        )
+        self.count += len(rows)
+        if save:
+            self.unsaved.extend(rows)
+        self.built = None
+
+    def times(self) -> np.ndarray:
+        return np.sort(np.array([x for c in self.chunks for x in c[0]], dtype=np.int64))
 
     def trades(self) -> Trades:
         t = np.array([x for c in self.chunks for x in c[0]], dtype=np.int64)
@@ -96,7 +122,10 @@ class TradeRecorder:
         *,
         connect: Connect | None = None,
         now: Callable[[], int] = lambda: int(time.time() * 1000),
+        store: Path | None = None,
     ) -> None:
+        #: Where today's trades are kept across restarts (None = memory only).
+        self.store = store
         self.configured = symbols
         self._connect = connect or _default_connect
         self._now = now
@@ -108,6 +137,9 @@ class TradeRecorder:
 
     async def start(self) -> None:
         self._loop = asyncio.get_running_loop()
+        if self.store is not None:
+            await asyncio.to_thread(self.load)
+            self._tasks.append(asyncio.create_task(self._saver()))
         for s in self.configured:
             self._spawn(s)
 
@@ -118,6 +150,81 @@ class TradeRecorder:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await t
         self._tasks.clear()
+        if self.store is not None:
+            await asyncio.to_thread(self.save)
+
+    async def _saver(self) -> None:
+        while True:
+            await asyncio.sleep(SAVE_S)
+            try:
+                await asyncio.to_thread(self.save)
+            except Exception as err:  # disk full etc.: keep recording in memory
+                log.info("trades save: %s", err)
+
+    # Persistence ----------------------------------------------------------------------
+
+    def save(self) -> None:
+        """Write trades not saved yet, one small chunk file per symbol and day."""
+        if self.store is None:
+            return
+        with self._lock:
+            todo = [
+                (sym, day, buf.unsaved)
+                for sym, days in self.days.items()
+                for day, buf in days.items()
+                if buf.unsaved
+            ]
+            for days in self.days.values():
+                for buf in days.values():
+                    buf.unsaved = []
+        for sym, day, rows in todo:
+            folder = self.store / sym / day.isoformat()
+            folder.mkdir(parents=True, exist_ok=True)
+            arr = np.array(rows, dtype=np.float64)
+            path = folder / f"{int(time.time() * 1000)}-{len(rows)}.npz"
+            tmp = path.with_suffix(".tmp.npz")
+            np.savez_compressed(
+                tmp, t=arr[:, 0].astype(np.int64), p=arr[:, 1], q=arr[:, 2], s=arr[:, 3] > 0.5
+            )
+            tmp.rename(path)
+
+    def load(self) -> None:
+        """Read back today's and yesterday's saved trades; delete older days."""
+        if self.store is None or not self.store.exists():
+            return
+        today = datetime.fromtimestamp(self._now() / 1000, UTC).date()
+        keep = {today, today - timedelta(days=1)}
+        for sym_dir in self.store.iterdir():
+            if not sym_dir.is_dir():
+                continue
+            for day_dir in sym_dir.iterdir():
+                try:
+                    day = date.fromisoformat(day_dir.name)
+                except ValueError:
+                    continue
+                if day not in keep:
+                    for f in day_dir.glob("*"):
+                        f.unlink()
+                    day_dir.rmdir()
+                    continue
+                rows: list[Row] = []
+                for f in sorted(day_dir.glob("*.npz")):
+                    if f.name.endswith(".tmp.npz"):
+                        continue
+                    with np.load(f) as z:
+                        rows.extend(
+                            zip(
+                                z["t"].tolist(),
+                                z["p"].tolist(),
+                                z["q"].tolist(),
+                                z["s"].tolist(),
+                                strict=True,
+                            )
+                        )
+                if rows:
+                    with self._lock:
+                        buf = self.days.setdefault(sym_dir.name, {}).setdefault(day, DayBuffer())
+                        buf.extend(rows, save=False)
 
     def ensure(self, symbol: str) -> bool:
         """Start recording ``symbol`` if there is room; True when it is (now) recorded."""
@@ -151,45 +258,32 @@ class TradeRecorder:
                     del days[old]
             buf.add(t, float(d["p"]), float(d["q"]), bool(d["m"]))
 
-    def gap(self, symbol: str, day: date) -> tuple[int, int] | None:
-        """[start, end) of ``day`` before the first live trade not yet filled by REST."""
+    def holes(self, symbol: str, day: date, now: int) -> list[tuple[int, int]]:
+        """[start, end) spans of ``day`` with no trade for ``MIN_HOLE_MS`` or more, up to the
+        newest trade: before the first recording, engine restarts, socket outages. Empty
+        when this symbol is not being recorded (nothing to anchor the day to)."""
         with self._lock:
             buf = self.days.get(symbol, {}).get(day)
-            if buf is None or buf.first_live is None:
-                return None
-            start = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()) * 1000
-            if buf.filled_to is not None:
-                start = buf.filled_to + 1
-            return (start, buf.first_live) if buf.first_live > start else None
+            if buf is None or buf.count == 0:
+                return []
+            t = buf.times()
+        start = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()) * 1000
+        edges = np.concatenate(([start - 1], t))
+        gaps = np.diff(edges)
+        idx = np.flatnonzero(gaps >= MIN_HOLE_MS)
+        return [(int(edges[k]) + 1, int(edges[k + 1])) for k in idx if edges[k + 1] <= now]
 
-    def backfill(
-        self, symbol: str, rows: list[tuple[int, float, float, bool]], before: int
-    ) -> None:
-        """Add REST-fetched trades (ascending) that precede the first live trade."""
-        if not rows:
+    def backfill(self, symbol: str, rows: list[Row], start: int, end: int) -> None:
+        """Add REST-fetched trades that fall inside the hole [start, end)."""
+        keep = [r for r in rows if start <= r[0] < end]
+        if not keep:
             return
-        day = datetime.fromtimestamp(rows[0][0] / 1000, UTC).date()
+        day = datetime.fromtimestamp(keep[0][0] / 1000, UTC).date()
         with self._lock:
             buf = self.days.get(symbol, {}).get(day)
-            if buf is None or buf.first_live is None:
+            if buf is None:
                 return
-            end = min(before, buf.first_live)
-            after = buf.filled_to if buf.filled_to is not None else -1
-            keep = [r for r in rows if after < r[0] < end]
-            if not keep:
-                return
-            buf.chunks.insert(
-                0,
-                (
-                    [r[0] for r in keep],
-                    [r[1] for r in keep],
-                    [r[2] for r in keep],
-                    [r[3] for r in keep],
-                ),
-            )
-            buf.count += len(keep)
-            buf.filled_to = keep[-1][0]
-            buf.built = None
+            buf.extend(keep)
 
     def day(self, symbol: str, day: date) -> DayData | None:
         """The recorded part of ``day`` reduced (incomplete), or None when nothing recorded."""

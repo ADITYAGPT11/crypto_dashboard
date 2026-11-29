@@ -1,5 +1,5 @@
-"""Today's missing ticks from Binance REST (M10): the hours between the UTC day start and the
-first trade the live recorder caught.
+"""Today's missing ticks from Binance REST (M10): every hole in the live recording (the hours
+before the engine started, restarts, socket outages), one hole at a time.
 
 ``fapi/v1/aggTrades`` returns at most 1000 trades per call (weight 20 of the 2400/min IP
 budget). Pages walk forward by ``fromId``; one call per second keeps us at half the budget, so
@@ -17,7 +17,6 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Literal, Protocol
 
 import httpx
@@ -40,7 +39,7 @@ Row = tuple[int, float, float, bool]
 
 
 class Sink(Protocol):
-    def backfill(self, symbol: str, rows: list[Row], before: int) -> None: ...
+    def backfill(self, symbol: str, rows: list[Row], start: int, end: int) -> None: ...
 
 
 Fetch = Callable[[dict[str, str | int]], object]
@@ -75,6 +74,8 @@ class TickBackfill:
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="backfill")
         self._lock = threading.Lock()
         self.jobs: dict[str, Job] = {}
+        #: Spans downloaded completely, per symbol.
+        self.covered: dict[str, list[tuple[int, int]]] = {}
 
     def _http(self, params: dict[str, str | int]) -> object:
         if self._client is None:
@@ -88,17 +89,23 @@ class TickBackfill:
         return res.json()
 
     def ensure(self, symbol: str, start: int, end: int) -> Job | None:
-        """Start (or report) the download of [start, end) for ``symbol``; one job per symbol and
-        day. A failed job is retried after ``RETRY_S``."""
-        if end - start < 60_000:
-            return self.jobs.get(symbol)
+        """Start (or report) the download of the hole [start, end) for ``symbol``. One job runs
+        per symbol; a span already downloaded is not asked for again (a quiet market leaves
+        holes REST cannot fill); a failed job is retried after ``RETRY_S``."""
         with self._lock:
             job = self.jobs.get(symbol)
-            same_day = job is not None and _day(job.start) == _day(start)
-            if job is not None and same_day:
-                retry = job.state == "failed" and time.monotonic() - job.finished_at > RETRY_S
-                if not retry:
-                    return job
+            if job is not None and job.state == "running":
+                return job
+            if end - start < 60_000 or any(
+                a <= start and end <= b for a, b in self.covered.get(symbol, [])
+            ):
+                return job
+            if (
+                job is not None
+                and job.state == "failed"
+                and time.monotonic() - job.finished_at < RETRY_S
+            ):
+                return job
             job = self.jobs[symbol] = Job(start, end, reached=start)
         self._pool.submit(self._run, symbol, job)
         return job
@@ -139,22 +146,20 @@ class TickBackfill:
                     job.reached = t
                 pages += 1
                 if pages % FLUSH_PAGES == 0 and rows:
-                    self.sink.backfill(symbol, rows, job.end)
+                    self.sink.backfill(symbol, rows, job.start, job.end)
                     rows = []
                 if not page:
                     break
                 page = call({"fromId": last_id + 1})
             if rows:
-                self.sink.backfill(symbol, rows, job.end)
+                self.sink.backfill(symbol, rows, job.start, job.end)
             job.reached = job.end
             job.state = "done"
+            with self._lock:
+                self.covered.setdefault(symbol, []).append((job.start, job.end))
         except (SourceUnavailable, KeyError, ValueError) as err:
             if rows:
-                self.sink.backfill(symbol, rows, job.end)
+                self.sink.backfill(symbol, rows, job.start, job.end)
             job.state, job.error = "failed", str(err)
         finally:
             job.finished_at = time.monotonic()
-
-
-def _day(ms: int) -> str:
-    return datetime.fromtimestamp(ms / 1000, UTC).date().isoformat()
