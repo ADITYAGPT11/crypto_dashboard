@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { ApiResource, ResourceState } from "../services/ApiResource";
-import { analysisApi, analysisKey } from "../services/AnalysisApi";
-import type { AnalysisOut, CatalogOut } from "../api/schema";
+import { analysisApi, analysisKey, scannerKey } from "../services/AnalysisApi";
+import type { AnalysisOut, CatalogOut, ScannerOut } from "../api/schema";
 import type { CandleInterval } from "../types/marketData";
 
 const IDLE: ResourceState<never> = { data: null, error: null, loading: false, updatedAt: null };
@@ -26,4 +26,12 @@ export function useAnalysis(
   zoneTf: CandleInterval,
 ): ResourceState<AnalysisOut> {
   return useResource(analysisApi().analysis, symbol ? analysisKey(symbol, tf, zoneTf) : null);
+}
+
+export function useScanner(
+  tf: CandleInterval,
+  zoneTf: CandleInterval,
+  symbols: readonly string[],
+): ResourceState<ScannerOut> {
+  return useResource(analysisApi().scanner, scannerKey(tf, zoneTf, symbols));
 }

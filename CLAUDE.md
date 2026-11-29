@@ -4,7 +4,7 @@
 > confirmations** backed by deep research, historical backtesting, forward testing, mathematical
 > edge, statistical probability, technical analysis, news impact and risk management.
 >
-> **Today it is:** a React app with two pages, **Dashboard** (market table) and **Chart** (one
+> **Today it is:** a React app (crypto only) with two pages, **Dashboard** (overview, market table, scanner) and **Chart** (one
 > pattern at a time, smart symbol search), plus the **GreenMTM engine** (`backend/`, Python) that
 > owns every rule: patterns, zones, order blocks and a six-item checklist shown as "4/6". No
 > trade plan, no win-rate statistics. Read `docs/context/STATUS.md` first.
@@ -55,8 +55,7 @@ npm run graph       # rebuild the Graphify code graph (graphify-out/)
 ```
 
 Skills (`.claude/skills/`): `visual-brief` (reply style), `double-confirm` (crypto: pattern
-4+/6, then a close beyond the signal candle on 1.5× volume), `trader-scanner` / `trader-entry`
-(vendored from day-trader-skill, MIT, US stocks only).
+4+/6, then a close beyond the signal candle on 1.5× volume). Crypto only for now.
 
 **Done means:** `npm run check` clean, `npm test` green, `npm run build` passes,
 `npm run api:check` green, and STATUS updated.

@@ -32,7 +32,7 @@ adds ideas. Build against those images; update them when the canvas changes.
 
 | Screen        | What it shows                                                                                        | Backend it needs                 |
 | ------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------- |
-| **Dashboard** | Market table: your coins × Binance / Delta / OKX, spot + perp; **+ Add coin** (symbol search)        | exchange WebSockets              |
+| **Dashboard** | Market overview; market table (coins × exchanges, spot + perp, **+ Add coin**); scanner; watchlist   | WebSockets, `/api/v1/scanner`    |
 | **Chart**     | Chart, zones, order blocks, heatmap; **one** pattern drawn (selected row); last 10 patterns + checks | `/api/v1/{candles,analysis,...}` |
 
 Symbol search (both screens): type a ticker, `BTCUSDT.P`, `okx:sol` or a name; filter by
@@ -40,7 +40,7 @@ exchange and Perp / Spot; each row shows where the coin trades.
 
 ```mermaid
 flowchart LR
-  D["Dashboard<br/>market table"] -- "click coin" --> C["Chart<br/>one pattern"]
+  D["Dashboard<br/>overview · table · scanner"] -- "click coin" --> C["Chart<br/>one pattern"]
   D -- "+ Add coin" --> S["Symbol search"]
   C -- "type / click symbol" --> S
 ```

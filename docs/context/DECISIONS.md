@@ -596,3 +596,10 @@ replaced a dropdown of 10 coins: every USDT instrument on Binance / OKX / Delta,
 TradingView, with exchange and Perp / Spot badges; candles stay Binance perp. Double
 confirmation (`double-confirm` skill) is an unmeasured observation until a backtest says
 otherwise.
+
+### 2026-11-29 · Dashboard restored, day-trader skills removed
+
+Owner, same day: the Dashboard's sections (market overview, scanner, watchlist) were wanted; the
+market table is added to them rather than replacing them. Its coin search now opens the shared
+symbol search; the data-health card lost its Alerts/Telegram row (alerts stay removed). The
+day-trader skills were removed: they cover US stocks only and the project is crypto only.

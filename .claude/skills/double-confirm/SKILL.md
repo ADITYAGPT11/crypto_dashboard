@@ -15,7 +15,7 @@ Two yes/no checks. Both yes = **double confirmed**. Never a prediction, never a 
 | #   | Check                                                     | Source                    |
 | --- | --------------------------------------------------------- | ------------------------- |
 | 1   | Pattern with ≥ 4 of 6 checks                              | GreenMTM engine           |
-| 2   | Later candle **closes** past signal high/low, ≥ 1.5× vol  | trader-entry's close rule |
+| 2   | Later candle **closes** past signal high/low, ≥ 1.5× vol  | close, not a wick          |
 
 ```bash
 npm run api                                                    # engine on :8000 (once)
@@ -36,5 +36,5 @@ Then one line: "Observation, not advice. You decide the trade."
 
 ## Notes
 
-- Stocks instead of crypto: `/trader-scanner` then `/trader-entry` (US market hours, Yahoo data).
+- Crypto only (USDT pairs, Binance candles via the engine).
 - The check is an observation. No win rate: none is measured yet (guardrail 3 in CLAUDE.md).

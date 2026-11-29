@@ -6,7 +6,7 @@
  *   patterns appear as live candles complete;
  * - scanner: after each candle close; catalogue: once.
  */
-import type { AnalysisOut, CatalogOut } from "../api/schema";
+import type { AnalysisOut, CatalogOut, ScannerOut } from "../api/schema";
 import { apiGet } from "../api/client";
 import type { CandleInterval } from "../types/marketData";
 import { setCatalog } from "../utils/patternLabels";
@@ -22,6 +22,9 @@ const untilNextClose = (tf: CandleInterval, now: number) =>
 
 export function analysisKey(symbol: string, tf: CandleInterval, zoneTf: CandleInterval) {
   return `${symbol}|${tf}|${zoneTf}`;
+}
+export function scannerKey(tf: CandleInterval, zoneTf: CandleInterval, symbols: readonly string[]) {
+  return `${tf}|${zoneTf}|${symbols.join(",")}`;
 }
 
 function createResources() {
@@ -39,6 +42,13 @@ function createResources() {
         return apiGet<AnalysisOut>(`/analysis/${symbol}`, { tf, zoneTf, limit: CHART_LIMIT });
       },
       refreshIn: (_d, key, now) => untilNextClose(key.split("|")[1] as CandleInterval, now),
+    }),
+    scanner: new ApiResource<ScannerOut>({
+      fetch: (key) => {
+        const [tf, zoneTf, symbols] = key.split("|");
+        return apiGet<ScannerOut>("/scanner", { tf, zoneTf, symbols, bars: 3 });
+      },
+      refreshIn: (_d, key, now) => untilNextClose(key.split("|")[0] as CandleInterval, now),
     }),
   };
 }

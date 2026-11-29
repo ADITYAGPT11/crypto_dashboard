@@ -4,8 +4,8 @@ _Last verified: 2026-11-29 · branch `claude/compassionate-clarke-wb79mn` · rul
 
 ## Phase
 
-**Simplified (2026-11-29, owner).** Two pages: **Dashboard** (market table) and **Chart**
-(one pattern at a time). The **GreenMTM engine** (`backend/src/greenmtm/`, Python) owns every
+**Simplified (2026-11-29, owner).** Two pages: **Dashboard** (market overview, market table,
+scanner, watchlist) and **Chart** (one pattern at a time). Crypto only. The **GreenMTM engine** (`backend/src/greenmtm/`, Python) owns every
 rule: patterns, zones, order blocks, the six-item checklist ("4/6"). No trade plan, no win-rate
 statistics, no execution.
 
@@ -21,7 +21,7 @@ statistics, no execution.
 | Check               | State                                                                            |
 | ------------------- | -------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                               |
-| `npm test`          | ✅ 224 tests, 27 files                                                           |
+| `npm test`          | ✅ 267 tests, 32 files                                                           |
 | `npm run build`     | ✅                                                                               |
 | `npm run api:check` | ✅ 194 tests                                                                     |
 | App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)           |
@@ -30,9 +30,11 @@ statistics, no execution.
 
 ## What exists
 
-- **Dashboard** (`/`): your coins (watchlist, saved per browser) × Binance / Delta / OKX, spot
-  and perp rows, live price, 24 h change, funding. **+ Add coin** opens the symbol search. Click a
-  coin for its chart.
+- **Dashboard** (`/`), top to bottom: market overview for the 10 research coins (search ⌘K
+  opens the symbol search, sentiment, movers, correlation, liquidations, regime, data health);
+  **market table** (your coins × Binance / Delta / OKX, spot + perp, live price, 24 h change,
+  funding; **+ Add coin**, ✕ removes); scanner band + "setups detected now" (engine `/scanner`,
+  last 3 closed 4h candles); watchlist cards. Table and cards share one watchlist.
 - **Chart** (`/chart/:symbol`): TradingView-style chart (timeframes, chart types, indicators,
   drawings, live candle), demand/supply zones, order blocks, FVG, volume profile, liquidity
   heatmap. **Exactly one pattern is drawn**: the selected row, by default the newest. "Last 10
@@ -45,7 +47,7 @@ statistics, no execution.
 - **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth}` on :8000.
 - **Claude Code skills** (`.claude/skills/`): `visual-brief` (replies: visual + ≤ 5 bullets),
   `double-confirm` (crypto: pattern 4+/6, then a later close beyond the signal candle on 1.5×
-  volume), `trader-scanner` + `trader-entry` (vendored, US stocks only).
+  volume). Crypto only.
 
 ## Known issues
 
@@ -56,16 +58,15 @@ statistics, no execution.
    probabilities.
 3. Order-book heatmap adds Binance + OKX + Delta within ±2% of mid; Delta is USD-quoted.
 4. Delta funding-rate units unverified.
-5. The engine's `/scanner` endpoint has no UI any more (kept for the skill and later use).
 
 ## History
 
 - 2026-11-29 · **Simplified** (owner): engine renamed `tcs` → `greenmtm` (package, CLI, env vars
   `GREENMTM_*`, DB `data/greenmtm.sqlite3`; old local DB is not migrated, candles re-download);
   logo removed; Risk, Alerts, Markets, Tech overview, About pages removed, with the Node
-  Telegram prototype, alerts, arbitrage, market overview and scanner UI; Dashboard = market
-  table; chart draws one pattern, rows no longer merge; smart symbol search; Graphify,
-  `visual-brief`, `double-confirm` and two day-trader skills added.
+  Telegram prototype, alerts and arbitrage; chart draws one pattern, rows no longer merge;
+  smart symbol search; Graphify, `visual-brief`, `double-confirm` added. Same day, owner: the
+  old Dashboard restored with the market table added; day-trader skills removed (stocks only).
 - 2026-11-26 · Pattern rules r13 (rectangle, channels, triple bottom, pennant, cup with handle,
   liquidity sweep).
 - 2026-11-22 · Trade plan and win-rate statistics removed (owner); checklist "4/6" only.

@@ -4,7 +4,7 @@
   1st: GreenMTM found a pattern meeting at least --min-checks of its 6 checks.
   2nd: a LATER closed candle closes beyond the confirmation candle's high (long) or low (short)
        on at least --vol-x times the 20-candle average volume. A wick through the level is not
-       enough; the candle must close beyond it (the trader-entry rule).
+       enough; the candle must close beyond it.
 
 Observation only, never a prediction or a trade. Stdlib only.
 

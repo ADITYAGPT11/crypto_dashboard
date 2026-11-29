@@ -11,7 +11,7 @@ FastAPI, numpy, TA-Lib, httpx, SQLite** (`backend/src/greenmtm/`).
 
 | Route            | Component        | What it shows                                                    |
 | ---------------- | ---------------- | ---------------------------------------------------------------- |
-| `/`              | `DashboardPage/` | Market table: your coins × Binance / Delta / OKX, spot + perp    |
+| `/`              | `DashboardPage/` | Market overview, market table, scanner, watchlist cards          |
 | `/chart/:symbol` | `ChartPage/`     | Chart + **one** pattern drawn at a time, zones, heatmap, last 10 |
 | anything else    | redirect to `/`  |                                                                  |
 
@@ -62,29 +62,32 @@ flowchart LR
 adapters → stores), `LiveMarketDataService`, `CandleService`, `OrderBookService`,
 `LiquidityHistoryService`, `TradeService`, `TickerStatsService`, `LiquidityService` (heatmap
 books), `HistoryService` (closed candles), `AnalysisApi` + `ApiResource` (engine resources),
-`SymbolService` (every USDT instrument: Binance spot + perp, OKX spot + swap, Delta perps; each
+`MarketOverviewService` (Dashboard market data: tickers, funding, OI, long/short, Fear &
+Greed, dominance, liquidations; polls only while subscribed), `SymbolService` (every USDT instrument: Binance spot + perp, OKX spot + swap, Delta perps; each
 source fails on its own).
 
-**Hooks** (`custom-hooks/`): `useAnalysisApi`, `useSymbolListings`, `useUniverseCandles`,
+**Hooks** (`custom-hooks/`): `useAnalysisApi` (`useCatalog`, `useAnalysis`, `useScanner`), `useMarketOverview`, `useSymbolListings`, `useUniverseCandles`,
 `useHistories`, `useLiveCandle`, `useLivePrice`, `useLiveFundingRate`, `useDataFreshness`,
 `useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useFootprint`,
 `useBigTrades`, `useNow`.
 
-**Pure utils** (tests in `utils/__tests__/`): `symbolSearch` (query parsing, ranking, filters),
+**Pure utils** (tests in `utils/__tests__/`): `marketStats`, `marketOverview`, `marketRows`,
+`indicators`, `symbolSearch` (query parsing, ranking, filters),
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,
 `depthBook`, `liquidityHeatmap`, `heatmapRender`, `orderFlow`, `footprint`, `indicatorRegistry`,
 `chartDisplay`, `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
-**UI**: `TopNav/`, `DashboardPage/`, `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
+**UI**: `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
+symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
+`Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,
 `DetectionSettings`, `PatternRows`, `WatchlistStrip`, `LiquidityPanel`, `draw*`, dialogs),
 `common-components/` (`SymbolSearch`, `Evidence`, `RealTimeClock`).
 
 **Claude Code** (`.claude/`): `skills/visual-brief` (reply style), `skills/double-confirm`
-(crypto double confirmation via the engine), `skills/trader-scanner` + `skills/trader-entry`
-(vendored, MIT, US stocks), `settings.json` (Graphify hooks).
+(crypto double confirmation via the engine), `settings.json` (Graphify hooks).
 
 ## Endpoints used
 
