@@ -30,6 +30,7 @@ from greenmtm.common.universe import is_canonical
 from greenmtm.config import Settings
 from greenmtm.depth.recorder import DepthRecorder
 from greenmtm.orderflow.footprint import BAR_MINUTES, BarType
+from greenmtm.orderflow.gapfill import GapFiller
 from greenmtm.orderflow.recorder import TradeRecorder
 from greenmtm.orderflow.ticks import BinanceTickArchive
 
@@ -69,6 +70,7 @@ def create_app(
             BinanceTickArchive(),
             trades,
             history_days=settings.orderflow_days,
+            gaps=GapFiller(),
         )
 
     @contextlib.asynccontextmanager

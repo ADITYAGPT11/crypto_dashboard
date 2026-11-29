@@ -144,6 +144,17 @@ export interface FvgOut {
   filledTime: number | null;
 }
 
+export interface GapCandleOut {
+  t: number;
+  end: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  volume: number;
+  delta: number | null;
+}
+
 export interface HealthOut {
   ok: boolean;
   ruleset: string;
@@ -208,6 +219,9 @@ export interface OrderflowOut {
   record: RecordOut;
   baseline: RecordOut;
   byLevel: Record<string, RecordOut>;
+  gapCandles?: GapCandleOut[];
+  gapSource?: "binance" | "okx" | null;
+  gapPending?: boolean;
 }
 
 export interface PatternOut {

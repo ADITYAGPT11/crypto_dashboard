@@ -1,0 +1,354 @@
+/* Simple mode panel, Now card, legend and the Learn coach (inherits the page's colour vars). */
+.up {
+  color: var(--up);
+}
+.down {
+  color: var(--down);
+}
+.flat {
+  color: var(--text);
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.hint {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 330px;
+  flex-shrink: 0;
+  padding: 10px;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+  background: var(--bg);
+  @media (max-width: 760px) {
+    width: auto;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+.now,
+.test,
+.setups,
+.record {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  h3 {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    small {
+      float: right;
+      font-weight: 400;
+      text-transform: none;
+    }
+  }
+  p {
+    margin: 4px 0;
+  }
+}
+.now {
+  border-color: #2962ff55;
+  b {
+    font-size: 15px;
+  }
+}
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent);
+}
+.nearest {
+  font-size: 12px;
+}
+.dots {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0 4px;
+  i {
+    flex: 1;
+    padding: 3px 0;
+    border-radius: 4px;
+    font-size: 10px;
+    font-style: normal;
+    text-align: center;
+  }
+}
+.ok {
+  background: #08998133;
+  color: #26e0b8;
+}
+.no {
+  background: #f2364533;
+  color: #ff8a95;
+}
+.off {
+  background: #2a2e39;
+  color: var(--muted);
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #5b8cff;
+  cursor: pointer;
+  font: inherit;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+.setups ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  button {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 4px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    &:hover,
+    &[aria-pressed="true"] {
+      background: var(--hover);
+    }
+  }
+  small {
+    color: var(--muted);
+  }
+}
+.rec {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  margin: 4px 0;
+  b {
+    font-size: 15px;
+  }
+  .hint {
+    grid-column: 1 / -1;
+    font-size: 11px;
+  }
+}
+.learn {
+  padding: 10px;
+  border: 1px solid #2962ff;
+  border-radius: 8px;
+  background: #2962ff22;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover {
+    background: #2962ff44;
+  }
+}
+
+/* Always-visible legend under the chart. */
+.legendBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: help;
+  }
+}
+.sw {
+  display: inline-block;
+  width: 18px;
+  height: 0;
+  border-top: 2px solid;
+}
+.swBox {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+}
+.swHatch {
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  border: 1px solid #9598a166;
+  background: repeating-linear-gradient(135deg, #9598a133 0 2px, transparent 2px 6px);
+}
+
+/* Learn mode coach card over the chart. */
+.coach {
+  position: absolute;
+  bottom: 40px;
+  left: 12px;
+  z-index: 6;
+  width: min(380px, calc(100% - 24px));
+  padding: 12px 14px;
+  border: 1px solid #2962ff;
+  border-radius: 10px;
+  background: rgba(19, 23, 34, 0.97);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+  }
+  p {
+    margin: 6px 0;
+    line-height: 1.45;
+  }
+}
+.coachTop {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  button {
+    border: 0;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 14px;
+  }
+}
+.progress {
+  display: flex;
+  gap: 3px;
+  margin: 8px 0;
+  i {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: #2a2e39;
+  }
+  .done {
+    background: #2962ff;
+  }
+}
+.saw {
+  padding: 6px 8px;
+  border-left: 3px solid;
+  border-radius: 4px;
+  background: #ffffff08;
+  font-size: 12px;
+}
+.coachNav {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  button {
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+  .primary {
+    margin-left: auto;
+    border-color: #2962ff;
+    background: #2962ff;
+    color: #fff;
+  }
+}
+.gapNote button {
+  margin-left: 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.gapNote {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 8px 12px;
+  border: 1px solid #f0a35e;
+  border-radius: 8px;
+  background: rgba(42, 31, 18, 0.96);
+  color: var(--text);
+  font-size: 12px;
+  b {
+    color: #f0a35e;
+  }
+}
+
+/* Picture guide (How to use). */
+.helpWide {
+  width: min(980px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.card {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 8px;
+  }
+  figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.45;
+  }
+  span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+}
+.helpFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}

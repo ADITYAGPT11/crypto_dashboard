@@ -24,9 +24,9 @@ statistics, no execution.
 | Check               | State                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                 |
-| `npm test`          | ✅ 273 tests, 32 files                                                             |
+| `npm test`          | ✅ 287 tests, 34 files                                                             |
 | `npm run build`     | ✅                                                                                 |
-| `npm run api:check` | ✅ 194 tests                                                                       |
+| `npm run api:check` | ✅ 222 tests                                                                       |
 | App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)             |
 | Order flow          | ✅ SOL 13 days: footprint, profiles, signals, model, tape, DOM in Chromium; replay |
 | Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                      |
@@ -58,17 +58,18 @@ statistics, no execution.
   `okx:sol`, `bitcoin`; filters by exchange (Binance / OKX / Delta) and market (Perp / Spot);
   shows where each coin trades; arrow keys + Enter; recent picks remembered. Chart candles are
   Binance perpetual whatever the pick.
-- **Order Flow** (`/orderflow/:symbol`, M10, ATAS as the tool, poxisFX as the method):
-  footprint (Bid × Ask, Delta, Volume, Profile cells) on 1m–1h or volume bars, diagonal
-  imbalances (ratio, volume floor), stacked zones, bar POCs, session / previous / composite
-  profiles (POC, VAH, VAL, IB, naked POCs, HVN / LVN), session profile histogram, signals
-  (absorption + retest, exhaustion, trapped, divergence, failed auction), big trades, CVD candles
-  - CVD of big orders, cluster-statistics table; side panel: **Confirm** (the four-step model per
-    level touch, its record against every touch), Signals, Tape (merged orders, size filter, speed),
-    DOM (Binance + OKX + Delta resting liquidity, traded per band); replay (as known then). History
-    from the Binance aggTrades archive (12 days, cached per day), today from the engine's live
-    recorder since it started (gaps are marked on the chart). Yesterday downloads first, with a
-    progress card; **? How to use** explains the page in five steps.
+- **Order Flow** (`/orderflow/:symbol`, M10, ATAS as the tool, poxisFX as the method). **Simple**
+  (default): yesterday's POC / value high / value low in plain words, confirmed 4/4 setups, a side
+  panel with "What's happening now", the latest level test (four step chips + why it stopped),
+  4/4 list and the record vs every touch; **Pro**: footprint (Bid × Ask, Delta, Volume, Profile
+  cells) on 1m–1h or volume bars, imbalances, stacked zones, bar POCs, session / previous /
+  composite profiles (IB, naked POCs, HVN / LVN), signals (A R E T D F), big trades, CVD +
+  big-order CVD, cluster statistics, side panel Confirm (4/4 by default, every touch on request) /
+  Signals / Tape / DOM, replay. **🎓 Learn** replays a real past level test (prefers a resolved 4/4
+  at yesterday's lines) with a coach card per step. **? How to use** = 4 pictures. Legend always
+  shown; hover any line, letter or tag. History: Binance aggTrades archive (12 days); today from
+  the live recorder; hours with no ticks show **candles only** (Binance 1m klines, else OKX),
+  hatched, never analysed.
 - **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth}` on :8000.
 - **Claude Code skills** (`.claude/skills/`): `visual-brief` (replies: visual + ≤ 5 bullets),
   `double-confirm` (crypto: pattern 4+/6, then a later close beyond the signal candle on 1.5×
@@ -85,6 +86,14 @@ statistics, no execution.
 4. Delta funding-rate units unverified.
 
 ## History
+
+- 2026-11-29 · **Order Flow made beginner-friendly** (owner: "not user friendly"): **Simple / Pro**
+  switch (Simple = yesterday's value area, 4/4 setups, "What's happening now", latest level test,
+  record; Pro = everything), **🎓 Learn** (replays a real past test step by step: Context →
+  Arrival → Reaction → Invalidation → outcome, as known then), picture guide in **? How to use**,
+  always-visible legend + hover tips on lines / letters / 4/4 tags, Confirm tab shows 4/4 only by
+  default. **Gap fill:** hours with no ticks yet show 1m candles (Binance klines with exact taker
+  delta, else OKX price + volume), hatched and labelled "candles only, no footprint"; display only.
 
 - 2026-11-29 · **Order Flow module (M10)** built in one go: engine tick archive + live recorder,
   footprints, profiles and state, detectors, the confirmation model with its record, API, and

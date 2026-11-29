@@ -315,6 +315,20 @@ class RecordOut(Out):
     break_even: float
 
 
+class GapCandleOut(Out):
+    """A candle for an interval with no ticks yet (display only, no footprint, never analysed).
+    ``delta`` is the exact taker delta from Binance klines; None when the source has none."""
+
+    t: int
+    end: int
+    o: float
+    h: float
+    l: float  # noqa: E741
+    c: float
+    volume: float
+    delta: float | None
+
+
 class OrderflowOut(Out):
     symbol: str
     bar_type: Literal["1m", "5m", "15m", "30m", "1h", "vol"]
@@ -338,3 +352,8 @@ class OrderflowOut(Out):
     record: RecordOut
     baseline: RecordOut
     by_level: dict[str, RecordOut]
+    #: Candles for the hours with no ticks yet (today before the recorder started), their
+    #: source, and whether they are still being fetched. Display only.
+    gap_candles: list[GapCandleOut] = []
+    gap_source: Literal["binance", "okx"] | None = None
+    gap_pending: bool = False

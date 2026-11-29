@@ -105,6 +105,22 @@ class BinanceKlines:
             cursor = batch[-1].open_time + TF_MS[tf]
         return out
 
+    def minutes(self, symbol: str, start: int, end: int) -> list[Candle]:
+        """1m candles with open time in [start, end): one page (up to 25 hours), for the order
+        flow page's tick-less hours."""
+        body = self._get(
+            REST,
+            {
+                "symbol": to_exchange_symbol(symbol),
+                "interval": "1m",
+                "startTime": start,
+                "endTime": end - 1,
+                "limit": PAGE,
+            },
+        )
+        rows = [_row(r) for r in body] if isinstance(body, list) else []
+        return [c for c in rows if start <= c.open_time < end]
+
     def _zip_text(self, url: str) -> str | None:
         try:
             res = self.client.get(url)

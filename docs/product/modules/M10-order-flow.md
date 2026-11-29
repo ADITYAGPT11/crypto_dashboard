@@ -142,6 +142,10 @@ default), never mixed across venues.
 
 Order of value: 1 → 2 → 3 → 4 deliver the poxisFX workflow end to end; 5 is ATAS polish.
 
+**Usability (2026-11-29, shipped):** Simple / Pro views (Simple default), Learn walkthrough over a
+real past touch, picture guide, always-visible legend and hover tips, Confirm tab 4/4-first, and
+display-only candles (Binance klines, else OKX) for hours that have no ticks yet.
+
 ## Acceptance (module)
 
 - Footprint and profile numbers reproduce from raw aggTrades exactly (tests).

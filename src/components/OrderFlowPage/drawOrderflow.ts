@@ -12,6 +12,7 @@ import type {
   SessionOut,
 } from "../../api/schema";
 import { compact, STAT_LABEL, STAT_ROWS, type StatRow } from "../../utils/orderflowView";
+import { LINE_HELP, SIGNAL_HELP } from "../../utils/orderflowGuide";
 
 export type CellMode = "bidask" | "delta" | "volume" | "profile";
 
@@ -23,6 +24,19 @@ export interface Layers {
   bigTrades: boolean;
   profile: boolean;
   model: boolean;
+  /** Today's developing levels, initial balance, composite and naked POCs (Pro). */
+  extraLevels: boolean;
+  /** Plain words on the lines ("Yesterday's POC" instead of "pPOC"): Simple mode. */
+  plainLabels: boolean;
+}
+
+/** Something drawn that explains itself on hover (a box in chart pixels). */
+export interface Hit {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  text: string;
 }
 
 export const UP = "8,153,129";
@@ -46,7 +60,15 @@ export interface Geo {
   to: number;
   step: number;
   decimals: number;
+  /** Hover targets collected while drawing. */
+  hits: Hit[];
 }
+
+const PLAIN: Record<string, string> = {
+  pPOC: "Yesterday's POC",
+  pVAH: "Yesterday's value high",
+  pVAL: "Yesterday's value low",
+};
 
 const SIGNAL_LETTER: Record<FlowSignalOut["kind"], string> = {
   absorption: "A",
@@ -98,6 +120,17 @@ export function drawCells(geo: Geo, bars: readonly FpBarOut[], mode: CellMode): 
     const left = cx - cellW / 2 + 5;
     const w = cellW - 5;
     const up = bar.c >= bar.o;
+    if (!bar.rows.length) {
+      // Candle-only bar (no ticks yet): a plain, muted candle.
+      const [yo, yc, yh, yl] = [y(bar.o), y(bar.c), y(bar.h), y(bar.l)];
+      if (yo !== null && yc !== null && yh !== null && yl !== null) {
+        g.fillStyle = `rgba(${up ? UP : DOWN},0.75)`;
+        const bw = Math.max(3, Math.min(14, barW * 0.5));
+        g.fillRect(Math.round(cx) - 0.5, yh, 1, yl - yh);
+        g.fillRect(cx - bw / 2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo)));
+      }
+      continue;
+    }
     // Thin candle at the left edge of the cell column.
     const yo = y(bar.o);
     const yc = y(bar.c);
@@ -264,7 +297,7 @@ export function drawLevels(
         { price: s.val, from: a, to: b, label: "pVAL", rgb: BLUE, dash: [6, 3], width: 1.2 },
       );
     }
-    if (!s.complete) {
+    if (!s.complete && layers.extraLevels) {
       const a = idxAt(s.start);
       lines.push(
         {
@@ -296,7 +329,7 @@ export function drawLevels(
         },
       );
     }
-    if (s.ibHigh !== null && s.ibLow !== null) {
+    if (s.ibHigh !== null && s.ibLow !== null && layers.extraLevels) {
       const a = idxAt(s.start);
       const b = Math.min(bars.length - 1, idxAt(s.end) - 1);
       lines.push(
@@ -321,7 +354,7 @@ export function drawLevels(
       );
     }
   }
-  if (d.composite) {
+  if (d.composite && layers.extraLevels) {
     lines.push({
       price: d.composite.poc,
       from: 0,
@@ -354,16 +387,17 @@ export function drawLevels(
         });
     }
   }
-  for (const [p, start] of d.nakedPocs)
-    lines.push({
-      price: p,
-      from: idxAt(start + 86_400_000),
-      to: bars.length - 1,
-      label: "nPOC",
-      rgb: AMBER,
-      dash: [8, 4],
-      width: 1,
-    });
+  if (layers.extraLevels)
+    for (const [p, start] of d.nakedPocs)
+      lines.push({
+        price: p,
+        from: idxAt(start + 86_400_000),
+        to: bars.length - 1,
+        label: "nPOC",
+        rgb: AMBER,
+        dash: [8, 4],
+        width: 1,
+      });
 
   g.save();
   g.font = FONT;
@@ -384,9 +418,19 @@ export function drawLevels(
     g.lineTo(x1, px(yy));
     g.stroke();
     g.setLineDash([]);
+    const help = LINE_HELP[l.label as keyof typeof LINE_HELP];
+    if (help)
+      geo.hits.push({
+        x0: Math.max(0, x0),
+        x1,
+        y0: yy - 4,
+        y1: yy + 4,
+        text: `${help} (${l.price.toFixed(geo.decimals)})`,
+      });
     if (!placed.some((p) => Math.abs(p - yy) < 11)) {
       placed.push(yy);
-      const text = `${l.label} ${l.price.toFixed(geo.decimals)}`;
+      const name = layers.plainLabels ? (PLAIN[l.label] ?? l.label) : l.label;
+      const text = `${name} ${l.price.toFixed(geo.decimals)}`;
       const tw = g.measureText(text).width + 8;
       const lx = Math.min(x1, plotW) - tw - 96;
       g.fillStyle = "rgba(19,23,34,0.85)";
@@ -461,6 +505,13 @@ export function drawSignals(
     }
     g.fillStyle = "#fff";
     g.fillText(SIGNAL_LETTER[s.kind], cx, ty + 0.5);
+    geo.hits.push({
+      x0: cx - 8,
+      x1: cx + 8,
+      y0: ty - 8,
+      y1: ty + 8,
+      text: `${SIGNAL_HELP[SIGNAL_LETTER[s.kind]] ?? SIGNAL_NAME[s.kind]} ${s.detail}`,
+    });
   }
   g.restore();
 }
@@ -543,6 +594,13 @@ export function drawModel(
       g.fillRect(cx + 4, ye - 8, tw, 16);
       g.fillStyle = "#fff";
       g.fillText(tag, cx + 8, ye);
+      geo.hits.push({
+        x0: cx + 4,
+        x1: cx + 4 + tw,
+        y0: ye - 8,
+        y1: ye + 8,
+        text: `Confirmed setup (4/4) at ${c.levelLabel}: entry ${c.entry}, stop ${c.stop} (dashed red).${c.outcome === "win" ? " Reached +1R first." : c.outcome === "loss" ? " Stop hit first." : ""} An observation, not advice.`,
+      });
     }
   }
   if (selected) {
@@ -626,14 +684,12 @@ export function drawStats(
   g.restore();
 }
 
-/** Holes in the tick data (e.g. today before the engine's recorder started, until the archive
- * publishes the day): a dashed divider with the missing span, so a jump is never mistaken for
- * price action. */
+/** Holes in the tick data with nothing to show: a dashed divider and a clear banner, so a jump
+ * is never mistaken for price action. */
 export function drawGaps(geo: Geo, bars: readonly FpBarOut[], minGapMs: number): void {
   const { g, x } = geo;
   g.save();
-  g.font = FONT;
-  g.textBaseline = "top";
+  g.textBaseline = "middle";
   for (let i = Math.max(1, geo.from); i <= Math.min(bars.length - 1, geo.to); i++) {
     const gap = bars[i].t - bars[i - 1].end;
     if (gap < minGapMs) continue;
@@ -641,22 +697,111 @@ export function drawGaps(geo: Geo, bars: readonly FpBarOut[], minGapMs: number):
     const b = x(i);
     if (a === null || b === null) continue;
     const xm = (a + b) / 2;
-    g.strokeStyle = "rgba(240,163,94,0.8)";
-    g.setLineDash([4, 4]);
+    g.strokeStyle = "rgba(240,163,94,0.9)";
+    g.lineWidth = 2;
+    g.setLineDash([6, 4]);
     g.beginPath();
     g.moveTo(px(xm), geo.top);
     g.lineTo(px(xm), geo.bottom);
     g.stroke();
     g.setLineDash([]);
     const hm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
-    const text = `no tick data ${hm(bars[i - 1].end)}–${hm(bars[i].t)} UTC`;
-    const tw = g.measureText(text).width + 8;
-    const lx = Math.max(4, Math.min(geo.plotW - tw - 4, xm - tw / 2));
-    g.fillStyle = "rgba(42,31,18,0.95)";
-    g.fillRect(lx, geo.top + 28, tw, 15);
-    g.fillStyle = "#f0a35e";
-    g.textAlign = "left";
-    g.fillText(text, lx + 4, geo.top + 30);
+    const lines = [
+      `⚠ No data ${hm(bars[i - 1].end)}–${hm(bars[i].t)} UTC`,
+      "The jump here is missing data, not a move",
+    ];
+    banner(geo, xm, geo.top + 84, lines, "240,163,94");
+    geo.hits.push({
+      x0: xm - 6,
+      x1: xm + 6,
+      y0: geo.top,
+      y1: geo.bottom,
+      text: "No trades recorded for this span (the engine was not running and Binance's archive publishes a day only the next day). Price did not jump: data is missing.",
+    });
   }
   g.restore();
+}
+
+/** Bars filled from exchange candles (no ticks yet): a hatched band and a banner. */
+export function drawCandleOnly(
+  geo: Geo,
+  bars: readonly FpBarOut[],
+  candleOnly: ReadonlySet<number>,
+  source: string,
+): void {
+  if (!candleOnly.size) return;
+  const { g, x } = geo;
+  // Contiguous runs of candle-only bars in view.
+  const runs: [number, number][] = [];
+  for (let i = Math.max(0, geo.from); i <= Math.min(bars.length - 1, geo.to); i++) {
+    if (!candleOnly.has(bars[i].t)) continue;
+    const last = runs[runs.length - 1];
+    if (last && last[1] === i - 1) last[1] = i;
+    else runs.push([i, i]);
+  }
+  g.save();
+  for (const [a, b] of runs) {
+    const xa = x(a);
+    const xb = x(b);
+    if (xa === null || xb === null) continue;
+    const x0 = Math.max(0, xa - geo.barW / 2);
+    const x1 = Math.min(geo.plotW, xb + geo.barW / 2);
+    g.fillStyle = "rgba(149,152,161,0.07)";
+    g.fillRect(x0, geo.top, x1 - x0, geo.bottom - geo.top);
+    g.strokeStyle = "rgba(149,152,161,0.12)";
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let k = x0 - (geo.bottom - geo.top); k < x1; k += 14) {
+      g.moveTo(Math.max(x0, k), geo.top + Math.max(0, x0 - k));
+      g.lineTo(
+        Math.min(x1, k + (geo.bottom - geo.top)),
+        geo.top + Math.min(geo.bottom - geo.top, x1 - k),
+      );
+    }
+    g.stroke();
+    if (x1 - x0 > 140)
+      banner(
+        geo,
+        (x0 + x1) / 2,
+        geo.top + 84,
+        ["Candles only · no footprint", `${source}: ticks for these hours arrive tomorrow`],
+        "149,152,161",
+      );
+    geo.hits.push({
+      x0,
+      x1,
+      y0: geo.top + 84,
+      y1: geo.top + 120,
+      text: `These hours have no tick data yet, so they show ${source} 1-minute candles (price${source.startsWith("Binance") ? " and taker delta" : " only"}). No footprint, signals or setups here: the engine analyses ticks only.`,
+    });
+  }
+  g.restore();
+}
+
+function banner(geo: Geo, xm: number, top: number, lines: string[], rgb: string): void {
+  const { g } = geo;
+  g.font = `bold 12px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
+  const w1 = g.measureText(lines[0]).width;
+  g.font = FONT;
+  const w2 = Math.max(0, ...lines.slice(1).map((l) => g.measureText(l).width));
+  const tw = Math.max(w1, w2) + 20;
+  const th = 12 + lines.length * 15;
+  const lx = Math.max(4, Math.min(geo.plotW - tw - 4, xm - tw / 2));
+  g.fillStyle = "rgba(19,23,34,0.94)";
+  g.strokeStyle = `rgba(${rgb},0.9)`;
+  g.lineWidth = 1;
+  g.beginPath();
+  g.roundRect(lx, top, tw, th, 6);
+  g.fill();
+  g.stroke();
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  lines.forEach((l, k) => {
+    g.font =
+      k === 0
+        ? `bold 12px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`
+        : FONT;
+    g.fillStyle = k === 0 ? `rgb(${rgb})` : TEXT;
+    g.fillText(l, lx + 10, top + 13 + k * 15);
+  });
 }

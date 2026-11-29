@@ -25,6 +25,7 @@ from greenmtm.api.schemas import (
     ConfirmationOut,
     FlowSignalOut,
     FpBarOut,
+    GapCandleOut,
     ModelCheckOut,
     OrderflowOut,
     RecordOut,
@@ -32,7 +33,8 @@ from greenmtm.api.schemas import (
     StackOut,
 )
 from greenmtm.marketdata.binance import SourceUnavailable
-from greenmtm.orderflow.footprint import BarType, Footprint, build
+from greenmtm.orderflow.footprint import BAR_MINUTES, BarType, Footprint, build
+from greenmtm.orderflow.gapfill import GapFiller, aggregate
 from greenmtm.orderflow.recorder import TradeRecorder
 from greenmtm.orderflow.ticks import DayCache, DayData, TickSource
 
@@ -61,7 +63,10 @@ class OrderflowService:
         history_days: int = 12,
         now: Callable[[], int] = lambda: int(time.time() * 1000),
         workers: int = 2,
+        gaps: GapFiller | None = None,
     ) -> None:
+        #: Candles for tick-less hours (display only); None = no fill (tests, offline).
+        self.gaps = gaps
         self.cache = DayCache(root, source)
         self.recorder = recorder
         self.history_days = history_days
@@ -143,7 +148,7 @@ class OrderflowService:
         with self._lock:
             hit = self._results.get(key)
         if hit is not None:
-            return hit[1]
+            return self._fill(symbol, bar_type, hit[1], loaded, today, now, show_days)
         fp = build(loaded, bar_type, mult, bar_volume)
         a = analyze_orderflow(fp, loaded, params, INTENSITY.get(intensity, 99.9))
         out = self._convert(
@@ -153,7 +158,55 @@ class OrderflowService:
             self._results[key] = (time.monotonic(), out)
             while len(self._results) > 32:
                 self._results.popitem(last=False)
-        return out
+        return self._fill(symbol, bar_type, out, loaded, today, now, show_days)
+
+    # Gap candles -----------------------------------------------------------------------
+
+    def _fill(
+        self,
+        symbol: str,
+        bar_type: BarType,
+        out: OrderflowOut,
+        days: list[DayData],
+        today: date,
+        now: int,
+        show_days: int,
+    ) -> OrderflowOut:
+        """Add candles for the tick-less hours after the last complete archive day (time bars
+        only). Display only: the analysis above never sees them."""
+        if self.gaps is None or bar_type not in BAR_MINUTES:
+            return out
+        bar_ms = BAR_MINUTES[bar_type] * 60_000
+        today_ms = int(datetime(today.year, today.month, today.day, tzinfo=UTC).timestamp()) * 1000
+        done = [d for d in days if d.complete]
+        live_from = max(today_ms - DAY_MS, done[-1].start + DAY_MS) if done else today_ms
+        live_from = max(live_from, today_ms - (show_days - 1) * DAY_MS)
+        holes = gap_spans([(b.t, b.end) for b in out.bars], live_from, now, bar_ms)
+        if not holes:
+            return out
+        fill, pending = self.gaps.get(symbol, holes[0][0], holes[-1][1])
+        if fill is None:
+            return out.model_copy(update={"gap_pending": pending})
+
+        def inside(t: int) -> bool:
+            return any(a <= t < b for a, b in holes)
+
+        candles = [
+            GapCandleOut(
+                t=t,
+                end=t + bar_ms,
+                o=c.open,
+                h=c.high,
+                l=c.low,
+                c=c.close,
+                volume=round(c.volume, 6),
+                delta=None if d is None else round(d, 6),
+            )
+            for t, c, d in aggregate(fill.candles, bar_ms, inside)
+        ]
+        return out.model_copy(
+            update={"gap_candles": candles, "gap_source": fill.source, "gap_pending": pending}
+        )
 
     # Conversion ------------------------------------------------------------------------
 
@@ -303,6 +356,26 @@ class OrderflowService:
             rows=[(_r(r * st, st), round(float(v), 6)) for r, v in zip(p.rows.tolist(), p.vol, strict=True) if v > 0]
             if with_rows else [],
         )  # fmt: skip
+
+
+def gap_spans(
+    bars: list[tuple[int, int]], live_from: int, now: int, bar_ms: int
+) -> list[tuple[int, int]]:
+    """[start, end) spans after ``live_from`` with no bar: before the first bar, between bars
+    more than a bar apart, and up to now when no bar is that recent."""
+    if now - live_from < bar_ms:
+        return []
+    out: list[tuple[int, int]] = []
+    prev = live_from
+    for t, end in bars:
+        if end <= live_from:
+            continue
+        if t - prev >= bar_ms:
+            out.append((prev, t))
+        prev = max(prev, end)
+    if now - prev >= 2 * bar_ms:
+        out.append((prev, now))
+    return out
 
 
 def _rec(r: Record) -> RecordOut:

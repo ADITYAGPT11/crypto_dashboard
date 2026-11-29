@@ -639,3 +639,16 @@ open says "waiting"); (4) the four-step model carries a record against every tou
 n and Wilson range, because a confirmation that does worse than random touches must say so;
 (5) MBO-only ATAS tools (icebergs, sweeps by order id) are not faked; (6) the DOM ladder uses the
 heatmap's combined Binance + OKX + Delta books (one exchange failing never empties it).
+
+### 2026-11-29 · Order Flow: Simple by default, Learn on real examples, candles for tick gaps
+
+Owner: the page was not user friendly (too many lines, letters, chips; a 700-point "jump").
+Chosen: (1) a **Simple / Pro** switch, Simple by default, rather than tooltips alone: a beginner
+needs fewer things drawn, not more explanations of them; Pro keeps the full ATAS set. (2) **Learn**
+replays a real touch from the loaded days (no invented examples) through the existing replay, so
+each step shows only what was known then; the outcome is worded with the record next to it.
+(3) Tick gaps (today before the recorder started) are filled with **1m candles for display
+only**: Binance klines first (taker buy volume gives the exact taker delta), else OKX swap candles
+(price and volume; the sandbox's Binance REST is geo-blocked). Not paginated aggTrades: a BTC day
+is millions of prints, far beyond polite REST use. The candles never reach a detector, so the
+rule set is unchanged. All wording lives in `src/utils/orderflowGuide.ts`; no rule moved to TS.
