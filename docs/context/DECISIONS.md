@@ -603,3 +603,15 @@ Owner, same day: the Dashboard's sections (market overview, scanner, watchlist) 
 market table is added to them rather than replacing them. Its coin search now opens the shared
 symbol search; the data-health card lost its Alerts/Telegram row (alerts stay removed). The
 day-trader skills were removed: they cover US stocks only and the project is crypto only.
+
+### 2026-11-29 · Chart as a TradingView-style workspace
+
+Owner: the chart "does not feel like TradingView", especially when loading a new coin. Causes
+found: a page header and banners that pushed the chart around while loading, no per-coin price
+precision (tiny coins showed `0.00`), the interval reset on every visit, and coins without a
+Binance perp failing outright. Now: a full-screen workspace (toolbar, drawing bar, watchlist
+panel, range bar, collapsible patterns panel), TradingView's dark palette scoped to the page,
+precision read from the exchange's own prices (the most decimals seen = the tick), the view
+fitted once per coin × interval × range (refreshes never jump it), and history falling back
+to OKX perp then spot with the source shown in the legend. Patterns still come from the engine
+(Binance data), so an OKX-only coin charts but has no patterns.

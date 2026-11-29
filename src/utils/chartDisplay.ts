@@ -65,12 +65,20 @@ export interface ChartPrefs {
   favorites: CandleInterval[];
   chartType: ChartType;
   scale: ScaleMode;
+  /** Last viewed interval, kept across coins and reloads (as TradingView does). */
+  viewTf: CandleInterval;
+  /** Right-hand watchlist panel and bottom patterns panel open. */
+  sidebar: boolean;
+  bottomPanel: boolean;
 }
 
 export const DEFAULT_CHART_PREFS: ChartPrefs = {
   favorites: ["15m", "1h", "4h", "1d"],
   chartType: "candles",
   scale: "normal",
+  viewTf: "4h",
+  sidebar: true,
+  bottomPanel: true,
 };
 
 export const CHART_PREFS_STORAGE_KEY = "chart:prefs";
@@ -84,6 +92,9 @@ export function parseChartPrefs(value: unknown): ChartPrefs {
     favorites: favs,
     chartType: CHART_TYPES.find((t) => t.id === v.chartType)?.id ?? DEFAULT_CHART_PREFS.chartType,
     scale: (["normal", "log", "percent"] as const).find((m) => m === v.scale) ?? "normal",
+    viewTf: CANDLE_INTERVALS.find((tf) => tf === v.viewTf) ?? DEFAULT_CHART_PREFS.viewTf,
+    sidebar: typeof v.sidebar === "boolean" ? v.sidebar : true,
+    bottomPanel: typeof v.bottomPanel === "boolean" ? v.bottomPanel : true,
   };
 }
 
@@ -102,4 +113,49 @@ export function saveJson(key: string, value: unknown): void {
   } catch {
     // storage blocked: preferences last for this session only
   }
+}
+
+/** Decimals in one exchange price (`59107.1` → 1, `1.2e-7` → 8); float noise trimmed. */
+function decimalsOf(x: number): number {
+  if (!Number.isFinite(x) || x === 0) return 0;
+  const s = Number(x.toPrecision(12)).toString();
+  const exp = /e-(\d+)$/.exec(s);
+  if (exp) {
+    const mant = s.slice(0, s.indexOf("e")).split(".")[1] ?? "";
+    return Number(exp[1]) + mant.length;
+  }
+  return (s.split(".")[1] ?? "").length;
+}
+
+/**
+ * Price decimals of a coin, read from its candles (exchange prices come in tick-size steps, so
+ * the most decimals seen is the tick): BTC 1, ETH 2, PEPE 7. Falls back to the price's size.
+ */
+export function pricePrecision(candles: readonly Candle[]): number {
+  let d = 0;
+  for (const c of candles.slice(-300))
+    d = Math.max(d, decimalsOf(c.open), decimalsOf(c.close), decimalsOf(c.high), decimalsOf(c.low));
+  if (d > 0 || candles.length === 0) return Math.min(d, 10);
+  const p = candles[candles.length - 1].close;
+  return p >= 1 ? 2 : Math.min(10, Math.ceil(-Math.log10(p)) + 3);
+}
+
+/** TradingView's date-range buttons: each picks an interval and how much time to show. */
+export type RangeId = "1D" | "5D" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "All";
+export const RANGES: { id: RangeId; tf: CandleInterval; days: number | null; title: string }[] = [
+  { id: "1D", tf: "1m", days: 1, title: "1 day in 1 minute intervals" },
+  { id: "5D", tf: "5m", days: 5, title: "5 days in 5 minute intervals" },
+  { id: "1M", tf: "30m", days: 30, title: "1 month in 30 minute intervals" },
+  { id: "3M", tf: "1h", days: 91, title: "3 months in 1 hour intervals" },
+  { id: "6M", tf: "2h", days: 182, title: "6 months in 2 hour intervals" },
+  { id: "YTD", tf: "1d", days: null, title: "Year to date in 1 day intervals" },
+  { id: "1Y", tf: "1d", days: 365, title: "1 year in 1 day intervals" },
+  { id: "All", tf: "1w", days: Infinity, title: "All data in 1 week intervals" },
+];
+
+/** Start time (ms) of a range ending `now`; YTD = 1 January (UTC) of this year. */
+export function rangeStart(id: RangeId, now: number): number {
+  const r = RANGES.find((x) => x.id === id)!;
+  if (r.days === null) return Date.UTC(new Date(now).getUTCFullYear(), 0, 1);
+  return r.days === Infinity ? 0 : now - r.days * 86_400_000;
 }

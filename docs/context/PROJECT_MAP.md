@@ -61,7 +61,7 @@ flowchart LR
 **Services** (singletons, `getInstance()` / `resetInstance()`): `MarketDataService` (wires
 adapters → stores), `LiveMarketDataService`, `CandleService`, `OrderBookService`,
 `LiquidityHistoryService`, `TradeService`, `TickerStatsService`, `LiquidityService` (heatmap
-books), `HistoryService` (closed candles), `AnalysisApi` + `ApiResource` (engine resources),
+books), `HistoryService` (closed candles: Binance perp → engine archive → OKX perp → OKX spot, with `source`), `AnalysisApi` + `ApiResource` (engine resources),
 `MarketOverviewService` (Dashboard market data: tickers, funding, OI, long/short, Fear &
 Greed, dominance, liquidations; polls only while subscribed), `SymbolService` (every USDT instrument: Binance spot + perp, OKX spot + swap, Delta perps; each
 source fails on its own).
@@ -83,7 +83,7 @@ source fails on its own).
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,
-`DetectionSettings`, `PatternRows`, `WatchlistStrip`, `LiquidityPanel`, `draw*`, dialogs),
+`DetectionSettings`, `PatternRows`, `WatchlistPanel` (right sidebar), `RangeBar` (date ranges, scale, panels), `LiquidityPanel`, `draw*`, dialogs),
 `common-components/` (`SymbolSearch`, `Evidence`, `RealTimeClock`).
 
 **Claude Code** (`.claude/`): `skills/visual-brief` (reply style), `skills/double-confirm`

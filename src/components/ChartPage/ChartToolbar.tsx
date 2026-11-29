@@ -6,7 +6,6 @@ import {
   tfLabel,
   tfLongLabel,
   type ChartType,
-  type ScaleMode,
 } from "../../utils/chartDisplay";
 import type { Layers } from "./PriceChart";
 import type { LiveSource } from "../../utils/liveCandle";
@@ -73,8 +72,6 @@ interface Props {
   /** Patterns button text (e.g. "Patterns · 2 TF · 14 on") and its popover's content. */
   patternsLabel: string;
   patterns: ReactNode;
-  scale: ScaleMode;
-  onScale: (m: ScaleMode) => void;
   onScreenshot: () => void;
   onFullscreen: () => void;
 }
@@ -286,26 +283,6 @@ const ChartToolbar: React.FC<Props> = (p) => {
       </div>
 
       <span className={styles.grow} />
-      <div className={styles.tfGroup} role="group" aria-label="Price scale">
-        <button
-          type="button"
-          className={styles.tbBtn}
-          aria-pressed={p.scale === "percent"}
-          title="Percent scale"
-          onClick={() => p.onScale(p.scale === "percent" ? "normal" : "percent")}
-        >
-          %
-        </button>
-        <button
-          type="button"
-          className={styles.tbBtn}
-          aria-pressed={p.scale === "log"}
-          title="Logarithmic scale"
-          onClick={() => p.onScale(p.scale === "log" ? "normal" : "log")}
-        >
-          log
-        </button>
-      </div>
       <button
         type="button"
         className={styles.tbBtn}

@@ -21,7 +21,7 @@ statistics, no execution.
 | Check               | State                                                                            |
 | ------------------- | -------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                               |
-| `npm test`          | ✅ 267 tests, 32 files                                                           |
+| `npm test`          | ✅ 273 tests, 32 files                                                           |
 | `npm run build`     | ✅                                                                               |
 | `npm run api:check` | ✅ 194 tests                                                                     |
 | App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)           |
@@ -35,10 +35,17 @@ statistics, no execution.
   **market table** (your coins × Binance / Delta / OKX, spot + perp, live price, 24 h change,
   funding; **+ Add coin**, ✕ removes); scanner band + "setups detected now" (engine `/scanner`,
   last 3 closed 4h candles); watchlist cards. Table and cards share one watchlist.
-- **Chart** (`/chart/:symbol`): TradingView-style chart (timeframes, chart types, indicators,
-  drawings, live candle), demand/supply zones, order blocks, FVG, volume profile, liquidity
-  heatmap. **Exactly one pattern is drawn**: the selected row, by default the newest. "Last 10
-  patterns" list under the chart, one pattern per row, each with its six checks.
+- **Chart** (`/chart/:symbol`): a **TradingView-style workspace** filling the screen: top
+  toolbar (search, intervals, chart type, indicators, overlays, patterns), drawing tools on the
+  left, **watchlist panel** on the right (last, 24 h change; + adds, ✕ removes), bottom bar
+  (date ranges 1D … All that switch interval like TradingView, UTC clock, `%` / `log` / `auto`,
+  panel toggles), TradingView dark colours. Switching coin keeps the layout still (spinner on
+  the chart), auto-scales and shows the latest 150 bars; prices use the coin's own decimals
+  (BTC 1, PEPE 10); interval and panels are remembered; `»` scrolls back to the latest bar;
+  Alt+R resets. Candles: Binance perp, else the engine's archive, else **OKX perp, else OKX
+  spot** (the legend names the source; PEPE is `1000PEPE` on Binance). Your features stay:
+  zones, order blocks, FVG, volume profile, heatmap, and **exactly one pattern drawn** (the
+  selected row in the bottom **Patterns panel**, by default the newest).
 - **Symbol search** (chart toolbar button, or just start typing on the chart): ranks exact
   ticker → prefix → coin name → contains; understands `btc`, `BTCUSDT.P`, `btc/usdt`,
   `okx:sol`, `bitcoin`; filters by exchange (Binance / OKX / Delta) and market (Perp / Spot);
@@ -60,6 +67,10 @@ statistics, no execution.
 4. Delta funding-rate units unverified.
 
 ## History
+
+- 2026-11-29 · Chart rebuilt as a TradingView-style workspace (owner): full-screen layout,
+  watchlist panel, range bar, TradingView palette, per-coin precision, clean coin switching,
+  OKX fallback for coins Binance has no perp for.
 
 - 2026-11-29 · **Simplified** (owner): engine renamed `tcs` → `greenmtm` (package, CLI, env vars
   `GREENMTM_*`, DB `data/greenmtm.sqlite3`; old local DB is not migrated, candles re-download);

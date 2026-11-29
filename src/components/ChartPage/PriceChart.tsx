@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AreaSeries,
   BarSeries,
@@ -38,8 +38,14 @@ import {
   instanceTitle,
   type IndicatorInstance,
 } from "../../utils/indicatorRegistry";
-import { heikinAshi, tfLabel, type ChartType, type ScaleMode } from "../../utils/chartDisplay";
-import { price as fmtPrice } from "../../utils/format";
+import {
+  heikinAshi,
+  pricePrecision,
+  tfLabel,
+  type ChartType,
+  type ScaleMode,
+} from "../../utils/chartDisplay";
+import { price as fmtNumber } from "../../utils/format";
 import styles from "./ChartPage.module.scss";
 
 export interface Layers {
@@ -62,6 +68,8 @@ export interface ChartHandle {
   /** PNG data URL of the chart with our overlay, or null. */
   screenshot: () => string | null;
   clearDrawings: () => void;
+  /** Auto-scale the price axis and show the latest bars (TradingView's Alt+R). */
+  reset: () => void;
 }
 
 export type IndicatorAction = "toggle" | "settings" | "remove";
@@ -70,6 +78,12 @@ interface Props {
   symbol: string;
   /** Closed candles of the view timeframe. */
   candles: Candle[];
+  /** History of this symbol and interval is still loading (a spinner shows over the chart). */
+  loading?: boolean;
+  /** Show from this time (ms) when these candles arrive (date-range buttons); null = latest bars. */
+  rangeFrom?: number | null;
+  /** Exchange the candles come from, for the legend. */
+  source?: string | null;
   viewTf: CandleInterval;
   /** The forming candle from the live stream (drawn, never analysed). */
   live: Candle | null;
@@ -105,15 +119,18 @@ export const TF_COLOR: Record<string, string> = {
   "1d": "#F0A35E",
 };
 
+/** TradingView's dark theme. */
 const C = {
-  up: "#56D364",
-  down: "#F47067",
-  signal: "#4C9AFF",
+  up: "#089981",
+  down: "#F23645",
+  signal: "#2962FF",
   amber: "#F0A35E",
-  fg: "#E6EDF3",
-  muted: "#9AA7B4",
-  grid: "rgba(148,170,200,0.07)",
-  line: "#263041",
+  fg: "#D1D4DC",
+  muted: "#B2B5BE",
+  grid: "rgba(42,46,57,0.6)",
+  line: "#2A2E39",
+  cross: "#9598A1",
+  crossLabel: "#363A45",
 };
 
 const t = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp;
@@ -121,7 +138,7 @@ const t = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp;
 const MAIN_PANE_SHARE = 4;
 
 /** Histogram bars of indicator panes (MACD, delta): teal above zero, red below. */
-const histColor = (v: number) => (v >= 0 ? "rgba(38,166,154,0.6)" : "rgba(239,83,80,0.6)");
+const histColor = (v: number) => (v >= 0 ? "rgba(8,153,129,0.6)" : "rgba(242,54,69,0.6)");
 
 interface IndicatorSeries {
   uid: string;
@@ -141,8 +158,8 @@ function mainSeriesFor(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType
     case "area":
       return chart.addSeries(AreaSeries, {
         lineColor: C.signal,
-        topColor: "rgba(76,154,255,0.35)",
-        bottomColor: "rgba(76,154,255,0.02)",
+        topColor: "rgba(41,98,255,0.28)",
+        bottomColor: "rgba(41,98,255,0.02)",
         lineWidth: 2,
       });
     case "hollow":
@@ -166,6 +183,9 @@ function mainSeriesFor(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType
   }
 }
 
+/** A price with the coin's own decimals, as TradingView's legend shows it. */
+const fixed = (v: number, precision: number) => v.toFixed(precision);
+
 function toBar(c: Candle, type: ChartType) {
   return type === "line" || type === "area"
     ? { time: t(c.openTime), value: c.close }
@@ -175,6 +195,9 @@ function toBar(c: Candle, type: ChartType) {
 const PriceChart: React.FC<Props> = ({
   symbol,
   candles,
+  loading = false,
+  rangeFrom = null,
+  source = null,
   viewTf,
   live,
   chartType,
@@ -217,6 +240,11 @@ const PriceChart: React.FC<Props> = ({
   const drawRef = useRef<() => void>(() => {});
   const onToolRef = useRef(onToolChange);
   const symbolRef = useRef(symbol);
+  /** `symbol|tf|range` whose view was last fitted, so a refresh never jumps the view. */
+  const fittedRef = useRef("");
+  const precisionRef = useRef(2);
+  // "Scroll to the latest bar" button, shown when the newest bar is off screen.
+  const [behindLatest, setBehindLatest] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const [paneTops, setPaneTops] = useState<number[]>([0]);
   // Legend data (state, so render never reads the mutable series refs).
@@ -258,17 +286,43 @@ const PriceChart: React.FC<Props> = ({
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
         textColor: C.muted,
-        fontFamily: "JetBrains Mono, ui-monospace, monospace",
-        fontSize: 11,
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif",
+        fontSize: 12,
+        attributionLogo: false,
         panes: { separatorColor: C.line, separatorHoverColor: "rgba(76,154,255,0.3)" },
       },
       grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
-      rightPriceScale: { borderColor: C.line },
-      timeScale: { borderColor: C.line, timeVisible: true, rightOffset: 12 },
-      crosshair: { mode: CrosshairMode.Normal },
+      rightPriceScale: { borderColor: C.line, scaleMargins: { top: 0.1, bottom: 0.08 } },
+      timeScale: {
+        borderColor: C.line,
+        timeVisible: true,
+        rightOffset: 10,
+        barSpacing: 8,
+        minBarSpacing: 0.5,
+      },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: {
+          color: C.cross,
+          width: 1,
+          style: LineStyle.Dashed,
+          labelBackgroundColor: C.crossLabel,
+        },
+        horzLine: {
+          color: C.cross,
+          width: 1,
+          style: LineStyle.Dashed,
+          labelBackgroundColor: C.crossLabel,
+        },
+      },
     });
     chartRef.current = chart;
-    const redraw = () => drawRef.current();
+    const redraw = () => {
+      drawRef.current();
+      const r = chart.timeScale().getVisibleLogicalRange();
+      const n = propsRef.current.candles.length;
+      setBehindLatest(r !== null && n > 0 && r.to < n - 2);
+    };
     chart.timeScale().subscribeVisibleLogicalRangeChange(redraw);
     chart.subscribeCrosshairMove((param) => {
       setHover(param.logical === undefined ? null : Math.round(param.logical));
@@ -317,7 +371,27 @@ const PriceChart: React.FC<Props> = ({
     }
     const display = chartType === "heikinAshi" ? heikinAshi(candles) : candles;
     displayRef.current = display;
+    // The coin's own decimals, as the exchange quotes it (BTC 59,107.1 · PEPE 0.0000123).
+    const precision = pricePrecision(candles);
+    precisionRef.current = precision;
+    main.api.applyOptions({
+      priceFormat: { type: "price", precision, minMove: 10 ** -precision },
+    });
     main.api.setData(display.map((c) => toBar(c, chartType)));
+    // A new coin or interval: auto-scale and show the latest bars (or the picked date range).
+    const key = `${symbol}|${viewTf}|${rangeFrom ?? ""}`;
+    if (candles.length > 0 && fittedRef.current !== key) {
+      fittedRef.current = key;
+      chart.priceScale("right", 0).applyOptions({ autoScale: true });
+      const from = rangeFrom === null ? -1 : candles.findIndex((c) => c.openTime >= rangeFrom);
+      chart
+        .timeScale()
+        .setVisibleLogicalRange(
+          from >= 0
+            ? { from: Math.max(0, from - 1), to: candles.length + 3 }
+            : { from: Math.max(0, candles.length - 150), to: candles.length + 10 },
+        );
+    }
     requestAnimationFrame(() => drawRef.current());
   }, [candles, chartType]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -345,16 +419,6 @@ const PriceChart: React.FC<Props> = ({
     drawingsRef.current?.setDrawingsVisible(drawingsVisible);
   }, [drawingsVisible, chartType]);
 
-  // Fit the recent range when the symbol or timeframe changes.
-  useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart || candles.length === 0) return;
-    chart.timeScale().setVisibleLogicalRange({
-      from: Math.max(0, candles.length - 160),
-      to: candles.length + 10,
-    });
-  }, [symbol, viewTf, candles.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // Live forming candle: drawn on top of the closed history.
   useEffect(() => {
     const main = mainRef.current;
@@ -371,7 +435,7 @@ const PriceChart: React.FC<Props> = ({
     vol?.series[0]?.api.update({
       time: t(live.openTime),
       value: live.volume,
-      color: live.close >= live.open ? "rgba(86,211,100,0.35)" : "rgba(244,112,103,0.35)",
+      color: live.close >= live.open ? "rgba(8,153,129,0.5)" : "rgba(242,54,69,0.5)",
     });
     // Indicators that make sense before the close (delta, CVD) follow the forming candle.
     let withLive: Candle[] | null = null;
@@ -427,7 +491,7 @@ const PriceChart: React.FC<Props> = ({
             candles.map((c) => ({
               time: t(c.openTime),
               value: c.volume,
-              color: c.close >= c.open ? "rgba(86,211,100,0.35)" : "rgba(244,112,103,0.35)",
+              color: c.close >= c.open ? "rgba(8,153,129,0.5)" : "rgba(242,54,69,0.5)",
             })),
           );
         } else if (plot.kind === "histogram") {
@@ -527,6 +591,13 @@ const PriceChart: React.FC<Props> = ({
         return shot.toDataURL("image/png");
       },
       clearDrawings: () => drawingsRef.current?.clear(),
+      reset: () => {
+        const chart = chartRef.current;
+        const n = propsRef.current.candles.length;
+        if (!chart || n === 0) return;
+        chart.priceScale("right", 0).applyOptions({ autoScale: true });
+        chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 150), to: n + 10 });
+      },
     };
   }, [handleRef]);
 
@@ -680,7 +751,7 @@ const PriceChart: React.FC<Props> = ({
           g.lineTo(plotW, Math.round(py) + 0.5);
           g.stroke();
           g.fillStyle = text;
-          const label = `${tag} ${fmtPrice(p)}`;
+          const label = `${tag} ${fixed(p, precisionRef.current)}`;
           g.fillText(label, plotW - maxW - 6, py - 5);
           const tw = g.measureText(label).width;
           labels.placed.push({ x: plotW - maxW - 6 - tw, y: py - 11, w: tw, h: 12 });
@@ -731,6 +802,8 @@ const PriceChart: React.FC<Props> = ({
     requestAnimationFrame(() => drawRef.current());
   }, [selected, layers.pattern, chartType, focusKey]);
 
+  const precision = useMemo(() => pricePrecision(candles), [candles]);
+  const fmtPrice = (v: number) => fixed(v, precision);
   // Legend values: hovered bar, else the latest (forming candle when live).
   const n = candles.length;
   const idx = hover !== null && hover >= 0 && hover < n ? hover : n - 1;
@@ -741,7 +814,8 @@ const PriceChart: React.FC<Props> = ({
   const prev = candles[idx - 1];
   const chg = bar && prev ? ((bar.close - prev.close) / prev.close) * 100 : null;
   const val = (v: number | undefined) =>
-    v === undefined || !Number.isFinite(v) ? "∅" : fmtPrice(v);
+    v === undefined || !Number.isFinite(v) ? "∅" : fmtNumber(v);
+  const toLatest = () => chartRef.current?.timeScale().scrollToRealTime();
 
   return (
     <div className={styles.chartArea}>
@@ -751,7 +825,10 @@ const PriceChart: React.FC<Props> = ({
       <div className={styles.legend0} style={{ top: 6 }}>
         <div className={styles.legendMain}>
           <b>{symbol.replace("-", "")}</b>
-          <span>· {tfLabel(viewTf)} · Binance</span>
+          <span>
+            · {tfLabel(viewTf)}
+            {source ? ` · ${source}` : ""}
+          </span>
           {bar && (
             <span className={`${styles.ohlc} ${bar.close >= bar.open ? styles.up : styles.down}`}>
               <i>O</i>
@@ -776,6 +853,23 @@ const PriceChart: React.FC<Props> = ({
             />
           ))}
       </div>
+      {loading && (
+        <div className={styles.chartLoading} role="status">
+          <span className={styles.spinner} aria-hidden="true" />
+          <span className="sr-only">Loading {symbol}</span>
+        </div>
+      )}
+      {behindLatest && !loading && (
+        <button
+          type="button"
+          className={styles.toLatest}
+          onClick={toLatest}
+          title="Scroll to the most recent bar"
+          aria-label="Scroll to the most recent bar"
+        >
+          »
+        </button>
+      )}
       {legend
         .filter((s) => s.pane > 0)
         .map((s) => (

@@ -41,6 +41,7 @@ import { liquidityPools, mergeSamples } from "../../utils/liquidityHeatmap";
 import { useDepthHistory } from "../../custom-hooks/useDepthHistory";
 import {
   CHART_PREFS_STORAGE_KEY,
+  pricePrecision,
   loadJson,
   parseChartPrefs,
   saveJson,
@@ -55,7 +56,8 @@ import {
 } from "../../utils/indicatorRegistry";
 import DetectionSettings, { detectionSummary } from "./DetectionSettings";
 import PatternRows, { type Found } from "./PatternRows";
-import WatchlistStrip from "./WatchlistStrip";
+import WatchlistPanel from "./WatchlistPanel";
+import RangeBar from "./RangeBar";
 import SymbolSearch from "../../common-components/SymbolSearch";
 import styles from "./ChartPage.module.scss";
 
@@ -71,6 +73,12 @@ const ChartPage: React.FC = () => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
+      // Alt+R: auto-scale and back to the latest bar, as on TradingView.
+      if (e.altKey && e.code === "KeyR") {
+        e.preventDefault();
+        chartHandle.current?.reset();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || !/[a-z0-9]/i.test(e.key))
         return;
       if (t?.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
@@ -81,7 +89,6 @@ const ChartPage: React.FC = () => {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const [viewTf, setViewTf] = useState<CandleInterval>("4h");
   const [config, setConfigState] = useState<DetectionConfig>(() => loadDetection());
   const setConfig = (cfg: DetectionConfig) => {
     setConfigState(cfg);
@@ -99,9 +106,20 @@ const ChartPage: React.FC = () => {
   const [prefs, setPrefsState] = useState<ChartPrefs>(() =>
     loadJson(CHART_PREFS_STORAGE_KEY, parseChartPrefs),
   );
-  const setPrefs = (next: ChartPrefs) => {
-    setPrefsState(next);
-    saveJson(CHART_PREFS_STORAGE_KEY, next);
+  /** Change some prefs, based on the latest saved state (safe for several in one click). */
+  const patchPrefs = (patch: Partial<ChartPrefs>) =>
+    setPrefsState((prev) => {
+      const next = { ...prev, ...patch };
+      saveJson(CHART_PREFS_STORAGE_KEY, next);
+      return next;
+    });
+  // The interval is remembered across coins and reloads, as on TradingView.
+  const viewTf = prefs.viewTf;
+  // Date-range button picked (TradingView's 1D … All): show from this time once loaded.
+  const [rangeFrom, setRangeFrom] = useState<number | null>(null);
+  const setViewTf = (tf: CandleInterval) => {
+    setRangeFrom(null);
+    patchPrefs({ viewTf: tf });
   };
   const [indicators, setIndicatorsState] = useState<IndicatorInstance[]>(() =>
     loadJson(INDICATORS_STORAGE_KEY, parseInstances),
@@ -134,15 +152,13 @@ const ChartPage: React.FC = () => {
     a.click();
   };
 
-  // The Dashboard's watchlist, as chips above the chart (1h candles for the 24 h change).
+  // The Dashboard's watchlist, in the right-hand panel (1h candles for the 24 h change).
   const [watchlist, setWatchlistState] = useState<string[]>(() => loadWatchlist());
-  const toggleWatch = () => {
-    const next = watchlist.includes(symbol)
-      ? watchlist.filter((s) => s !== symbol)
-      : [...watchlist, symbol];
+  const setWatchlist = (next: string[]) => {
     setWatchlistState(next);
     saveWatchlist(next);
   };
+  const [adding, setAdding] = useState(false);
   const watchCandles = useUniverseCandles(watchlist, "1h").candles;
 
   // The open pattern row (`pattern|direction`); its newest detection is drawn.
@@ -245,96 +261,45 @@ const ChartPage: React.FC = () => {
       ? Math.round((candles[candles.length - 1].openTime - candles[0].openTime) / 86_400_000)
       : 0;
   const retry = () => setAttempt((a) => a + 1);
+  // The toolbar's last price in the coin's own decimals, like the chart's axis.
+  const precision = useMemo(() => pricePrecision(candles), [candles]);
+  const fixedPrice = (v: number) => v.toFixed(precision);
   const isNow = (f: Found) =>
     (analyses.get(f.tf)?.coverage.last ?? 0) - f.occ.time < 3 * TF_MS[f.tf];
 
   return (
-    <main className={styles.page}>
-      <div className={styles.pagehead}>
-        <div>
-          <h1>Chart</h1>
-          <p>
-            Patterns, demand/supply zones and order blocks found by the analysis service on the
-            timeframes you pick, drawn on the timeframe you view, with the record of every setup.
-          </p>
-        </div>
-        {candles.length > 0 && (
-          <p className={styles.meta}>
-            Viewing {candles.length.toLocaleString("en-US")} closed {viewTf} candles · {days} days ·
-            Binance perp
-          </p>
-        )}
-      </div>
-
-      {analysisError && (
-        <div className={styles.state} role="alert">
-          <span>{analysisError}</span>
-        </div>
-      )}
-      {!analysisError && behind > 0 && (
-        <p className={styles.note} role="status">
-          Analysis is {behind} closed {selTf} candle{behind === 1 ? "" : "s"} behind: the analysis
-          service can't reach Binance's live API, so it uses the public archive (published daily).
-        </p>
-      )}
-
-      <WatchlistStrip
-        symbols={watchlist}
-        current={symbol}
-        candles={watchCandles}
-        onToggleCurrent={toggleWatch}
-      />
-
-      <div className={styles.col}>
-        <div className={styles.chartCard} ref={chartCardRef}>
-          <ChartToolbar
-            symbol={symbol}
-            onSearch={() => setSearch("")}
-            lastPrice={live ? price(live.close) : last ? price(last.close) : null}
-            liveSource={liveFeed.source}
-            liveAt={liveFeed.at}
-            viewTf={viewTf}
-            onTf={setViewTf}
-            favorites={prefs.favorites}
-            onToggleFavorite={(tf) =>
-              setPrefs({
-                ...prefs,
-                favorites: prefs.favorites.includes(tf)
-                  ? prefs.favorites.filter((f) => f !== tf)
-                  : [...prefs.favorites, tf],
-              })
-            }
-            chartType={prefs.chartType}
-            onChartType={(chartType) => setPrefs({ ...prefs, chartType })}
-            onIndicators={() => setDialog({ kind: "indicators" })}
-            layers={layers}
-            onLayer={(k) => setOverlays({ ...overlays, [k]: !overlays[k] })}
-            onDisplaySettings={() => setDialog({ kind: "overlays" })}
-            patternsLabel={`Patterns · ${detectionSummary(config, catalog ?? null)}`}
-            patterns={
-              <DetectionSettings config={config} onChange={setConfig} catalog={catalog ?? null} />
-            }
-            scale={prefs.scale}
-            onScale={(scale) => setPrefs({ ...prefs, scale })}
-            onScreenshot={screenshot}
-            onFullscreen={() => void chartCardRef.current?.requestFullscreen?.()}
-          />
-          {view.loading && (
-            <div className={styles.state}>
-              Loading {viewTf} history for {symbol}…
-            </div>
-          )}
-          {view.error && (
-            <div className={styles.state} role="alert">
-              <span>
-                Couldn't load {symbol} history: {view.error}. Binance's public API (or the analysis
-                service) must be reachable from this browser.
-              </span>
-              <button type="button" className={styles.btn} onClick={retry}>
-                Try again
-              </button>
-            </div>
-          )}
+    <main className={`${styles.tv} ${prefs.bottomPanel ? styles.tvPanelOpen : ""}`}>
+      <div className={styles.chartCard} ref={chartCardRef}>
+        <ChartToolbar
+          symbol={symbol}
+          onSearch={() => setSearch("")}
+          lastPrice={live ? fixedPrice(live.close) : last ? fixedPrice(last.close) : null}
+          liveSource={liveFeed.source}
+          liveAt={liveFeed.at}
+          viewTf={viewTf}
+          onTf={setViewTf}
+          favorites={prefs.favorites}
+          onToggleFavorite={(tf) =>
+            patchPrefs({
+              favorites: prefs.favorites.includes(tf)
+                ? prefs.favorites.filter((f) => f !== tf)
+                : [...prefs.favorites, tf],
+            })
+          }
+          chartType={prefs.chartType}
+          onChartType={(chartType) => patchPrefs({ chartType })}
+          onIndicators={() => setDialog({ kind: "indicators" })}
+          layers={layers}
+          onLayer={(k) => setOverlays({ ...overlays, [k]: !overlays[k] })}
+          onDisplaySettings={() => setDialog({ kind: "overlays" })}
+          patternsLabel={`Patterns · ${detectionSummary(config, catalog ?? null)}`}
+          patterns={
+            <DetectionSettings config={config} onChange={setConfig} catalog={catalog ?? null} />
+          }
+          onScreenshot={screenshot}
+          onFullscreen={() => void chartCardRef.current?.requestFullscreen?.()}
+        />
+        <div className={styles.tvBody}>
           <div className={styles.chartWithTools}>
             <DrawingToolbar
               tool={tool}
@@ -348,6 +313,9 @@ const ChartPage: React.FC = () => {
             <PriceChart
               symbol={symbol}
               candles={candles}
+              loading={view.loading}
+              source={view.source}
+              rangeFrom={rangeFrom}
               viewTf={viewTf}
               live={live}
               chartType={prefs.chartType}
@@ -367,7 +335,55 @@ const ChartPage: React.FC = () => {
               drawingsVisible={drawingsVisible}
               handleRef={chartHandle}
             />
+            {view.error && (
+              <div className={styles.chartError} role="alert">
+                <span>
+                  Couldn&apos;t load {symbol}: {view.error}. Binance&apos;s public API (or the
+                  GreenMTM engine) must be reachable.
+                </span>
+                <button type="button" className={styles.btn} onClick={retry}>
+                  Try again
+                </button>
+              </div>
+            )}
           </div>
+          {prefs.sidebar && (
+            <WatchlistPanel
+              symbols={watchlist}
+              current={symbol}
+              candles={watchCandles}
+              onAdd={() => setAdding(true)}
+              onRemove={(s) => setWatchlist(watchlist.filter((x) => x !== s))}
+            />
+          )}
+        </div>
+        <RangeBar
+          viewTf={viewTf}
+          onRange={(r) => {
+            patchPrefs({ viewTf: r.tf });
+            setRangeFrom(r.from);
+          }}
+          status={
+            analysisError ??
+            (behind > 0
+              ? `Analysis ${behind} closed ${selTf} candle${behind === 1 ? "" : "s"} behind (Binance archive)`
+              : candles.length > 0
+                ? `${candles.length.toLocaleString("en-US")} bars · ${days} days`
+                : null)
+          }
+          statusWarn={analysisError !== null || behind > 0}
+          scale={prefs.scale}
+          onScale={(scale) => patchPrefs({ scale })}
+          onReset={() => chartHandle.current?.reset()}
+          sidebar={prefs.sidebar}
+          onSidebar={() => patchPrefs({ sidebar: !prefs.sidebar })}
+          bottomPanel={prefs.bottomPanel}
+          onBottomPanel={() => patchPrefs({ bottomPanel: !prefs.bottomPanel })}
+        />
+      </div>
+
+      {prefs.bottomPanel && (
+        <div className={styles.bottomPanel}>
           <div className={styles.legend} aria-hidden="true">
             <span>
               <i style={{ background: "rgba(86,211,100,.35)" }} />
@@ -417,39 +433,47 @@ const ChartPage: React.FC = () => {
               </span>
             )}
           </div>
-        </div>
 
-        {layers.heatmap && (
-          <LiquidityPanel
-            liquidity={liquidity}
-            pools={pools}
-            history={depthHistory}
-            since={depthSamples[0]?.time}
+          {layers.heatmap && (
+            <LiquidityPanel
+              liquidity={liquidity}
+              pools={pools}
+              history={depthHistory}
+              since={depthSamples[0]?.time}
+            />
+          )}
+
+          <PatternRows
+            symbol={symbol}
+            items={recent}
+            idOf={foundId}
+            openId={selected ? foundId(selected) : null}
+            onOpen={(f) => {
+              // A pattern from a lower timeframe than the chart's: show it on its own timeframe
+              // (once, on this click; the user can switch back).
+              setViewTf(viewTfFor(f.tf, viewTf, TF_MS));
+              setOpenId(foundId(f));
+              setFocus((p) => ({ id: foundId(f), n: (p?.n ?? 0) + 1 }));
+            }}
+            isNow={isNow}
+            ruleset={catalog?.ruleset ?? null}
+            loading={analysisLoading && analyses.size === 0}
+            empty={
+              catalog && patternTfs.length === 0
+                ? "No timeframe picked: open Patterns in the chart toolbar."
+                : `No pattern with ${MIN_CHECKS} or more of 6 checks on the picked timeframes in this history.`
+            }
           />
-        )}
-
-        <PatternRows
-          symbol={symbol}
-          items={recent}
-          idOf={foundId}
-          openId={selected ? foundId(selected) : null}
-          onOpen={(f) => {
-            // A pattern from a lower timeframe than the chart's: show it on its own timeframe
-            // (once, on this click; the user can switch back).
-            setViewTf(viewTfFor(f.tf, viewTf, TF_MS));
-            setOpenId(foundId(f));
-            setFocus((p) => ({ id: foundId(f), n: (p?.n ?? 0) + 1 }));
-          }}
-          isNow={isNow}
-          ruleset={catalog?.ruleset ?? null}
-          loading={analysisLoading && analyses.size === 0}
-          empty={
-            catalog && patternTfs.length === 0
-              ? "No timeframe picked: open Patterns in the chart toolbar."
-              : `No pattern with ${MIN_CHECKS} or more of 6 checks on the picked timeframes in this history.`
-          }
+        </div>
+      )}
+      {adding && (
+        <SymbolSearch
+          title="Add to watchlist"
+          added={watchlist}
+          onPick={(sym) => !watchlist.includes(sym) && setWatchlist([...watchlist, sym])}
+          onClose={() => setAdding(false)}
         />
-      </div>
+      )}
       {search !== null && (
         <SymbolSearch
           title="Search coins"

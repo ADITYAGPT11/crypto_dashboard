@@ -5,10 +5,19 @@ export function signedPct(value: number, digits = 1): string {
   return value > 0 ? `+${s}%` : `${s.replace("-", "−")}%`;
 }
 
-/** Price with sensible precision for its magnitude. */
+/** Price with sensible precision for its magnitude (tiny coins keep 4 significant digits). */
 export function price(value: number): string {
   const abs = Math.abs(value);
-  const digits = abs >= 1000 ? 0 : abs >= 10 ? 2 : abs >= 1 ? 3 : 5;
+  const digits =
+    abs >= 1000
+      ? 0
+      : abs >= 10
+        ? 2
+        : abs >= 1
+          ? 3
+          : abs === 0
+            ? 5
+            : Math.min(10, Math.max(5, Math.ceil(-Math.log10(abs)) + 3));
   return value.toLocaleString("en-US", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
