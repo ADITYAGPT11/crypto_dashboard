@@ -1,0 +1,83 @@
+/* ⚡ Order Flow panel on the pattern chart (shares the Order Flow page's cards). */
+.wrap {
+  --bg: #131722;
+  --panel: #1e222d;
+  --line: #2a2e39;
+  --hover: #2a2e39;
+  --text: #d1d4dc;
+  --muted: #9598a1;
+  --up: #089981;
+  --down: #f23645;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 330px;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  > aside {
+    flex: 1;
+    width: auto;
+    border-left: 0;
+  }
+  @media (max-width: 1000px) {
+    display: none;
+  }
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--line);
+  b {
+    flex: 1;
+    font-size: 14px;
+  }
+  button {
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    &:hover {
+      background: var(--hover);
+      color: var(--text);
+    }
+    &[aria-pressed="true"] {
+      color: #5b8cff;
+      border-color: #2962ff66;
+    }
+  }
+}
+.state {
+  padding: 24px 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.tools {
+  --bg: #131722;
+  --panel: #1e222d;
+  --line: #2a2e39;
+  --hover: #2a2e39;
+  --text: #d1d4dc;
+  --muted: #9598a1;
+  --up: #089981;
+  --down: #f23645;
+  display: flex;
+  height: min(70dvh, 640px);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  > aside {
+    flex: 1;
+    width: auto;
+    border-left: 0;
+  }
+}

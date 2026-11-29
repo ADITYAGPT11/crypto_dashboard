@@ -89,7 +89,7 @@ source fails on its own).
 `chartDisplay`, `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
-**UI**: `OrderFlowPage/` (`FootprintChart`, `drawOrderflow`, `SidePanel`, `Guide` (Simple panel, Now / latest-test cards), `LearnCoach`, `ChartLegend`, `HowToUse` (picture guide)), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
+**UI**: `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (`FootprintChart`, `drawOrderflow`, `SidePanel`, `Guide` (Simple panel, Now / latest-test cards), `LearnCoach`, `ChartLegend`, `HowToUse` (picture guide)), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,

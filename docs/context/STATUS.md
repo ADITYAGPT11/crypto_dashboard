@@ -24,7 +24,7 @@ statistics, no execution.
 | Check               | State                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                 |
-| `npm test`          | ✅ 287 tests, 34 files                                                             |
+| `npm test`          | ✅ 289 tests, 35 files                                                             |
 | `npm run build`     | ✅                                                                                 |
 | `npm run api:check` | ✅ 229 tests                                                                       |
 | App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)             |
@@ -86,6 +86,13 @@ statistics, no execution.
 4. Delta funding-rate units unverified.
 
 ## History
+
+- 2026-11-29 · **Order Flow inside Chart** (owner): **⚡ Flow** toolbar button opens a right panel
+  (takes the watchlist's place; Watchlist button swaps back): what's happening now, latest level
+  test, 4/4 setups (click one: its level, entry and stop are drawn), record; **Tools** opens Tape /
+  DOM / Signals / Confirm in a modal; ↗ opens the full workspace. Yesterday's POC / value high /
+  low are drawn on the chart. The **Footprint** layer now uses the engine's tick history on 1m–1h
+  (plus live trades); other intervals keep the live-only footprint.
 
 - 2026-11-29 · **Order Flow live fixes** (owner): price now moves **tick by tick** (the page adds
   its own Binance trades after the engine's `asOf`; before, the engine's forming bar blocked the

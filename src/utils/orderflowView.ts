@@ -4,6 +4,7 @@
  * confirmation model all come from the engine.
  */
 import type { FpBarOut, OrderflowOut } from "../api/schema";
+import type { FootprintBar } from "./footprint";
 
 const DAY_MS = 86_400_000;
 
@@ -295,4 +296,19 @@ export function compact(x: number): string {
   if (a >= 1) return x.toFixed(2);
   if (a === 0) return "0";
   return x.toPrecision(2);
+}
+
+/** Engine footprint bars in the chart's footprint shape (row index = price / step). */
+export function toFootprintBars(bars: readonly FpBarOut[], step: number): FootprintBar[] {
+  return bars.map((b) => {
+    const rows = new Map<number, { bid: number; ask: number }>();
+    for (const [p, bid, ask] of b.rows) rows.set(Math.round(p / step), { bid, ask });
+    return {
+      openTime: b.t,
+      rows,
+      volume: b.volume,
+      delta: b.delta,
+      poc: Math.round(b.poc / step),
+    };
+  });
 }

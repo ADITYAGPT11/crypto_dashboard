@@ -69,6 +69,8 @@ export interface ChartPrefs {
   viewTf: CandleInterval;
   /** Right-hand watchlist panel open. */
   sidebar: boolean;
+  /** Right-hand ⚡ Order Flow panel open (takes the watchlist's place). */
+  flow: boolean;
 }
 
 export const DEFAULT_CHART_PREFS: ChartPrefs = {
@@ -77,6 +79,7 @@ export const DEFAULT_CHART_PREFS: ChartPrefs = {
   scale: "normal",
   viewTf: "4h",
   sidebar: true,
+  flow: true,
 };
 
 export const CHART_PREFS_STORAGE_KEY = "chart:prefs";
@@ -92,6 +95,7 @@ export function parseChartPrefs(value: unknown): ChartPrefs {
     scale: (["normal", "log", "percent"] as const).find((m) => m === v.scale) ?? "normal",
     viewTf: CANDLE_INTERVALS.find((tf) => tf === v.viewTf) ?? DEFAULT_CHART_PREFS.viewTf,
     sidebar: typeof v.sidebar === "boolean" ? v.sidebar : true,
+    flow: typeof v.flow === "boolean" ? v.flow : true,
   };
 }
 

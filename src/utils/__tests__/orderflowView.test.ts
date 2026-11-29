@@ -7,6 +7,7 @@ import {
   cvdCandles,
   groupTape,
   mergeLiveTrades,
+  toFootprintBars,
   replaySlice,
   tapeSpeed,
 } from "../orderflowView";
@@ -175,5 +176,14 @@ describe("compact", () => {
     expect(compact(3_200_000)).toBe("3.2M");
     expect(compact(0.456)).toBe("0.46");
     expect(compact(12.34)).toBe("12.3");
+  });
+});
+
+describe("toFootprintBars", () => {
+  it("maps engine rows to row indexes", () => {
+    const [f] = toFootprintBars([bar(0, 1, { rows: [[1.5, 2, 3, 4]], poc: 1.5 })], 0.5);
+    expect(f.openTime).toBe(0);
+    expect(f.rows.get(3)).toEqual({ bid: 2, ask: 3 });
+    expect(f.poc).toBe(3);
   });
 });

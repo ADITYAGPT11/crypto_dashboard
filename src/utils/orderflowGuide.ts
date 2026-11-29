@@ -250,3 +250,37 @@ export function lessonSteps(c: ConfirmationOut, bars: readonly FpBarOut[]): Less
   });
   return steps;
 }
+
+/** A horizontal line for the pattern chart's Order Flow layer. */
+export interface FlowLine {
+  price: number;
+  label: string;
+  /** "r,g,b". */
+  rgb: string;
+  dash: number[];
+}
+
+/** Yesterday's POC / value high / value low, and the picked setup's level, entry and stop. */
+export function flowLines(d: OrderflowOut, picked: ConfirmationOut | null): FlowLine[] {
+  const done = [...d.sessions].reverse().find((s) => s.complete && Number.isFinite(s.poc));
+  const out: FlowLine[] = done
+    ? [
+        { price: done.vah, label: "Yesterday's value high", rgb: "41,98,255", dash: [6, 3] },
+        { price: done.poc, label: "Yesterday's POC", rgb: "240,163,94", dash: [] },
+        { price: done.val, label: "Yesterday's value low", rgb: "41,98,255", dash: [6, 3] },
+      ]
+    : [];
+  if (picked) {
+    out.push({
+      price: picked.levelPrice,
+      label: `Tested: ${picked.levelLabel}`,
+      rgb: "255,255,255",
+      dash: [4, 4],
+    });
+    if (picked.entry !== null)
+      out.push({ price: picked.entry, label: "4/4 entry", rgb: "209,212,220", dash: [] });
+    if (picked.stop !== null)
+      out.push({ price: picked.stop, label: "4/4 stop", rgb: "242,54,69", dash: [3, 3] });
+  }
+  return out;
+}

@@ -668,3 +668,12 @@ the trades it saw after that (no double count). The overlay is painted from a ch
 only, so every engine restart lost today: they are now appended to small `.npz` chunks every
 minute (two days kept) and reloaded at start, and the backfill fills any hole of 5+ minutes
 (restart, outage), one at a time, never asking for a span twice.
+
+### 2026-11-29 · Order flow on the pattern chart as a side panel
+
+Owner: order flow should work in Chart itself. Chosen: a ⚡ Flow side panel (the Order Flow
+page's Simple cards) in the watchlist's slot, the dense tools (Tape, DOM, Signals, Confirm) in a
+modal, and the Order Flow page kept as the full workspace (replay, Learn, Pro). The chart's
+existing Footprint layer switches to the engine's footprint (tick history) on 1m–1h instead of
+adding a second footprint drawing; the one-pattern rule is unchanged (flow lines are levels, not
+patterns).
