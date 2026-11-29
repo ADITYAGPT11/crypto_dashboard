@@ -1,7 +1,7 @@
 # Graph Report - crypto_dashboard  (2026-11-29)
 
 ## Corpus Check
-- 236 files · ~125,793 words
+- 236 files · ~125,805 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 16 file(s) not represented in the graph (top: .scss 11, (none) 3, .nix 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6f10ed99`
+- Built from commit: `bf643647`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -544,7 +544,7 @@ Nodes (4): Browser data flow, Endpoints used, Pages, Project map
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `analyze()` connect `engine.py` to `Decision log`, `app.py`, `Series`, `CLAUDE.md: start here`, `types.py`, `PatternHit`, `1. Who sells what`, `mirror`, `formation_volume`?**
-  _High betweenness centrality (0.339) - this node is a cross-community bridge._
+  _High betweenness centrality (0.349) - this node is a cross-community bridge._
 - **Are the 68 inferred relationships involving `Series` (e.g. with `_Bars` and `_bullish()`) actually correct?**
   _`Series` has 68 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `greenmtm` to the rest of the system?**
@@ -552,7 +552,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Decision log` be split into smaller, more focused modules?**
   _Cohesion score 0.03225806451612903 - nodes in this community are weakly interconnected._
 - **Why does `BaseWebSocketClient` connect `BaseWebSocketClient` to `marketData.ts`, `OkxAdapter`, `CLAUDE.md: start here`, `BinanceAdapter`, `LiquidityService`, `marketData.ts`, `LiquidityService.ts`?**
-  _High betweenness centrality (0.286) - this node is a cross-community bridge._
+  _High betweenness centrality (0.279) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `ChartPage()` (e.g. with `parseChartPrefs()` and `parseInstances()`) actually correct?**
   _`ChartPage()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `path` be split into smaller, more focused modules?**

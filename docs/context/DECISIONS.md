@@ -622,3 +622,6 @@ Owner: two scrollbars (page + bottom panel) felt wrong. The chart workspace now 
 exactly (the top bar's height is measured, so no page scroll), and the last 10 patterns open as
 a sheet over the chart from the bottom bar's **Patterns** button, like the symbol search;
 picking a row closes it and draws that pattern. The bottom panel and its saved setting are gone.
+Same day: the toolbar's pattern-settings dropdown and the bottom bar's list button were both
+called "Patterns"; they are now one toolbar button opening that sheet with a Last 10 / Settings
+(/ Liquidity) tab row.

@@ -7,27 +7,6 @@
     border-color: var(--t-signal);
   }
 }
-.patPop {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 4px);
-  left: 0;
-  width: 320px;
-  max-width: calc(100vw - 32px);
-  padding: 14px;
-  border: 1px solid var(--t-line-2);
-  border-radius: 10px;
-  background: var(--t-surface);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
-  .note {
-    margin: 0;
-  }
-}
-.popTitle {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-}
 
 /* pattern rows under the chart */
 .rowsHead {
@@ -1346,20 +1325,20 @@
 }
 
 /* patterns sheet (opens over the chart) */
-.patternsBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  b {
-    min-width: 18px;
-    padding: 0 5px;
-    border-radius: 9px;
-    background: var(--tv-blue);
-    color: #fff;
-    font-size: 11px;
-    line-height: 18px;
-    text-align: center;
-  }
+.badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--t-signal);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+/* in the sheet, the settings' menus open in place instead of floating (no clipping) */
+.modalBody .pickMenu {
+  position: static;
+  margin-top: 4px;
 }
 .sheetTabs {
   display: flex;

@@ -203,7 +203,6 @@ const DetectionSettings: React.FC<{
     options.filter((o) => o.kind === kind && isPicked(config, o)).length;
   return (
     <div className={styles.picks}>
-      <h2 className={styles.popTitle}>Pattern settings</h2>
       <Dropdown
         label="Timeframes"
         summary={

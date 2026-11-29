@@ -161,7 +161,7 @@ const ChartPage: React.FC = () => {
   };
   const [adding, setAdding] = useState(false);
   // The patterns list (and liquidity pools) open over the chart, like the search.
-  const [sheet, setSheet] = useState<"patterns" | "liquidity" | null>(null);
+  const [sheet, setSheet] = useState<"patterns" | "settings" | "liquidity" | null>(null);
   // The workspace fills the window below the top bar exactly (no page scrollbar).
   const tvRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -308,10 +308,9 @@ const ChartPage: React.FC = () => {
           layers={layers}
           onLayer={(k) => setOverlays({ ...overlays, [k]: !overlays[k] })}
           onDisplaySettings={() => setDialog({ kind: "overlays" })}
-          patternsLabel={`Patterns · ${detectionSummary(config, catalog ?? null)}`}
-          patterns={
-            <DetectionSettings config={config} onChange={setConfig} catalog={catalog ?? null} />
-          }
+          patternCount={recent.length}
+          patternsSummary={detectionSummary(config, catalog ?? null)}
+          onPatterns={() => setSheet("patterns")}
           onScreenshot={screenshot}
           onFullscreen={() => void chartCardRef.current?.requestFullscreen?.()}
         />
@@ -393,14 +392,12 @@ const ChartPage: React.FC = () => {
           onReset={() => chartHandle.current?.reset()}
           sidebar={prefs.sidebar}
           onSidebar={() => patchPrefs({ sidebar: !prefs.sidebar })}
-          patternCount={recent.length}
-          onPatterns={() => setSheet("patterns")}
         />
       </div>
 
       {sheet && (
         <Modal
-          title={`${sheet === "patterns" ? "Last 10 patterns" : "Liquidity pools"} · ${symbol}`}
+          title={`Patterns · ${symbol}`}
           onClose={() => setSheet(null)}
           width={860}
           footer={
@@ -455,16 +452,24 @@ const ChartPage: React.FC = () => {
             </div>
           }
         >
-          {layers.heatmap && (
-            <div className={styles.sheetTabs} role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sheet === "patterns"}
-                onClick={() => setSheet("patterns")}
-              >
-                Patterns
-              </button>
+          <div className={styles.sheetTabs} role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sheet === "patterns"}
+              onClick={() => setSheet("patterns")}
+            >
+              Last 10
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sheet === "settings"}
+              onClick={() => setSheet("settings")}
+            >
+              Settings · {detectionSummary(config, catalog ?? null)}
+            </button>
+            {layers.heatmap && (
               <button
                 type="button"
                 role="tab"
@@ -473,9 +478,12 @@ const ChartPage: React.FC = () => {
               >
                 Liquidity
               </button>
-            </div>
-          )}
-          {sheet === "liquidity" && layers.heatmap ? (
+            )}
+          </div>
+          {sheet === "settings" ? (
+            <DetectionSettings config={config} onChange={setConfig} catalog={catalog ?? null} />
+          ) : null}
+          {sheet === "settings" ? null : sheet === "liquidity" && layers.heatmap ? (
             <LiquidityPanel
               liquidity={liquidity}
               pools={pools}
@@ -502,7 +510,7 @@ const ChartPage: React.FC = () => {
               loading={analysisLoading && analyses.size === 0}
               empty={
                 catalog && patternTfs.length === 0
-                  ? "No timeframe picked: open Patterns in the chart toolbar."
+                  ? "No timeframe picked: open the Settings tab."
                   : `No pattern with ${MIN_CHECKS} or more of 6 checks on the picked timeframes in this history.`
               }
             />

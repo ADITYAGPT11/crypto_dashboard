@@ -39,15 +39,16 @@ statistics, no execution.
   toolbar (search, intervals, chart type, indicators, overlays, patterns), drawing tools on the
   left, **watchlist panel** on the right (last, 24 h change; + adds, ✕ removes), bottom bar
   (date ranges 1D … All that switch interval like TradingView, UTC clock, `%` / `log` / `auto`,
-  **Patterns** and Watchlist buttons), TradingView dark colours. Switching coin keeps the layout still (spinner on
+  Watchlist button), TradingView dark colours. Switching coin keeps the layout still (spinner on
   the chart), auto-scales and shows the latest 150 bars; prices use the coin's own decimals
   (BTC 1, PEPE 10); interval and panels are remembered; `»` scrolls back to the latest bar;
   Alt+R resets. Candles: Binance perp, else the engine's archive, else **OKX perp, else OKX
   spot** (the legend names the source; PEPE is `1000PEPE` on Binance). Your features stay:
   zones, order blocks, FVG, volume profile, heatmap, and **exactly one pattern drawn** (by
-  default the newest). The chart always fits the window (no page scroll); **Patterns** opens
-  the last 10 as a sheet over the chart, like the search: click one and it closes and draws it
-  (with the heatmap on, a Liquidity tab sits next to it).
+  default the newest). The chart always fits the window (no page scroll). One **Patterns**
+  button in the toolbar (badge = patterns listed) opens a sheet over the chart with tabs
+  **Last 10** (click one: it closes and draws it), **Settings** (timeframes and which patterns
+  are detected) and, with the heatmap on, **Liquidity**.
 - **Symbol search** (chart toolbar button, or just start typing on the chart): ranks exact
   ticker → prefix → coin name → contains; understands `btc`, `BTCUSDT.P`, `btc/usdt`,
   `okx:sol`, `bitcoin`; filters by exchange (Binance / OKX / Delta) and market (Perp / Spot);
