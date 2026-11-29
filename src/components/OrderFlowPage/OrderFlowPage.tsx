@@ -9,6 +9,7 @@ import { liveBar, replaySlice } from "../../utils/orderflowView";
 import SymbolSearch from "../../common-components/SymbolSearch";
 import FootprintChart from "./FootprintChart";
 import SidePanel, { type SideTab } from "./SidePanel";
+import HowToUse from "./HowToUse";
 import type { CellMode, Layers } from "./drawOrderflow";
 import styles from "./OrderFlowPage.module.scss";
 
@@ -82,6 +83,7 @@ const OrderFlowPage: React.FC = () => {
   const q = prefs.q;
   const setQ = (x: Partial<OrderflowQuery>) => patch({ q: { ...q, ...x } });
   const [search, setSearch] = useState(false);
+  const [help, setHelp] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [selected, setSelected] = useState<ConfirmationOut | null>(null);
   const [focusT, setFocusT] = useState<number | null>(null);
@@ -184,6 +186,22 @@ const OrderFlowPage: React.FC = () => {
   }, [bars, data]);
 
   // Where today's recorded ticks start (the archive publishes a day only the next day).
+  // Download progress, and whether a day on screen is still missing.
+  const loadingInfo = useMemo(() => {
+    if (!data || !data.pending.length) return null;
+    // Nothing loaded yet: every pending day counts as on screen.
+    const lastDay = data.days.length ? data.days[data.days.length - 1] : null;
+    const shownFrom = lastDay
+      ? new Date(Date.parse(lastDay) - (q.days - 1) * 86_400_000).toISOString().slice(0, 10)
+      : "";
+    const total = data.days.length + data.pending.length;
+    return {
+      ready: data.days.length,
+      total,
+      onScreen: data.pending.some((d) => d >= shownFrom),
+    };
+  }, [data, q.days]);
+
   const todayFrom = useMemo(() => {
     if (!data || !data.bars.length) return null;
     const last = data.bars[data.bars.length - 1];
@@ -342,6 +360,9 @@ const OrderFlowPage: React.FC = () => {
           ⏵ Replay
         </button>
         <span className={styles.grow} />
+        <button type="button" onClick={() => setHelp(true)} title="How to use this page">
+          ? How to use
+        </button>
         <button
           type="button"
           onClick={() => navigate(`/chart/${symbol}`)}
@@ -365,9 +386,36 @@ const OrderFlowPage: React.FC = () => {
               showStats={prefs.stats}
               selected={selected}
               focusT={focusT}
-              fitKey={`${symbol}|${q.bars}|${q.days}|${replay === null}`}
+              fitKey={`${symbol}|${q.bars}|${q.days}|${replay === null}|${data?.days.length ?? 0}`}
             />
-          ) : (
+          ) : null}
+          {loadingInfo?.onScreen && replay === null && (
+            <div className={styles.card} role="status">
+              <span className={styles.spinner} />
+              <b>
+                Downloading {symbol} trade history: {loadingInfo.ready} of {loadingInfo.total} days
+                ready
+              </b>
+              <i className={styles.progress}>
+                <i style={{ width: `${(loadingInfo.ready / loadingInfo.total) * 100}%` }} />
+              </i>
+              <span className={styles.mute}>
+                First time only (BTC is about 25 MB per day). Yesterday comes first; the chart fills
+                in by itself.
+              </span>
+            </div>
+          )}
+          {!loadingInfo?.onScreen &&
+            todayFrom &&
+            replay === null &&
+            viewBars.length > 0 &&
+            viewBars.length < 12 && (
+              <div className={styles.note} role="status">
+                Today is recorded live since {todayFrom} UTC (when the engine started). Earlier
+                hours arrive tomorrow from Binance's archive. Set Days to 2+ to see yesterday.
+              </div>
+            )}
+          {!(view && viewBars.length > 0) && (
             <div className={styles.loading}>
               <span className={styles.spinner} />
               {res.error
@@ -500,6 +548,7 @@ const OrderFlowPage: React.FC = () => {
         )}
       </div>
 
+      {help && <HowToUse onClose={() => setHelp(false)} />}
       {search && (
         <SymbolSearch
           title="Search coins"
