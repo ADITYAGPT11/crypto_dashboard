@@ -83,6 +83,15 @@ def generate(openapi: dict[str, Any]) -> str:
         out.append(f"export interface {name} {{")
         for prop, ps in s["properties"].items():
             opt = "" if prop in required else "?"
-            out.append(f"  {prop}{opt}: {_ts(ps)};")
+            t = _ts(ps)
+            line = f"  {prop}{opt}: {t};"
+            parts = t.split(" | ")
+            if len(line) > 100 and len(parts) > 1 and all('"' in x for x in parts):
+                # Long literal unions one per line, as the formatter (oxfmt) writes them.
+                out.append(f"  {prop}{opt}:")
+                out.extend(f"    | {x}" for x in parts[:-1])
+                out.append(f"    | {parts[-1]};")
+            else:
+                out.append(line)
         out.append("}\n")
     return "\n".join(out)

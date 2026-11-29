@@ -1,0 +1,344 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  CandlestickSeries,
+  ColorType,
+  CrosshairMode,
+  LineSeries,
+  LineStyle,
+  createChart,
+  type IChartApi,
+  type ISeriesApi,
+  type Logical,
+  type SeriesType,
+  type UTCTimestamp,
+} from "lightweight-charts";
+import type { ConfirmationOut, FpBarOut, OrderflowOut } from "../../api/schema";
+import { bigCvd, clusterStats, compact, cvdCandles } from "../../utils/orderflowView";
+import {
+  drawBigTrades,
+  drawCells,
+  drawGaps,
+  drawLevels,
+  drawModel,
+  drawProfile,
+  drawSignals,
+  drawStacks,
+  drawStats,
+  SIGNAL_NAME,
+  type CellMode,
+  type Geo,
+  type Layers,
+} from "./drawOrderflow";
+import styles from "./OrderFlowPage.module.scss";
+
+const t = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp;
+const UPC = "#089981";
+const DOWNC = "#F23645";
+
+interface Props {
+  symbol: string;
+  data: OrderflowOut;
+  /** Engine bars plus the live forming bar. */
+  bars: FpBarOut[];
+  mode: CellMode;
+  layers: Layers;
+  showCvd: boolean;
+  showStats: boolean;
+  selected: ConfirmationOut | null;
+  /** Bar time of a signal picked in the side panel (highlighted, scrolled to). */
+  focusT: number | null;
+  /** Changes when the view should jump to the latest bars (symbol / bar type change). */
+  fitKey: string;
+}
+
+/** ATAS-style cluster chart: footprints over a price pane, CVD candles and cluster statistics. */
+const FootprintChart: React.FC<Props> = (p) => {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const mainRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const cvdRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const bigRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const statsRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const drawRef = useRef<() => void>(() => {});
+  const fittedRef = useRef("");
+  const [hover, setHover] = useState<number | null>(null);
+
+  const decimals = useMemo(
+    () => Math.max(0, Math.min(10, -Math.floor(Math.log10(p.data.step || 1)) + 1)),
+    [p.data.step],
+  );
+  const barIndex = useMemo(() => new Map(p.bars.map((b, i) => [b.t, i])), [p.bars]);
+  const stats = useMemo(() => clusterStats(p.bars), [p.bars]);
+
+  // Create the chart once (TradingView dark theme).
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const chart = createChart(box, {
+      autoSize: true,
+      layout: {
+        background: { type: ColorType.Solid, color: "transparent" },
+        textColor: "#B2B5BE",
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif",
+        fontSize: 12,
+        attributionLogo: false,
+        panes: { separatorColor: "#2A2E39", separatorHoverColor: "rgba(41,98,255,0.3)" },
+      },
+      grid: {
+        vertLines: { color: "rgba(42,46,57,0.5)" },
+        horzLines: { color: "rgba(42,46,57,0.5)" },
+      },
+      rightPriceScale: { borderColor: "#2A2E39" },
+      timeScale: { borderColor: "#2A2E39", timeVisible: true, rightOffset: 4, barSpacing: 70 },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: { color: "#9598A1", style: LineStyle.Dashed, labelBackgroundColor: "#363A45" },
+        horzLine: { color: "#9598A1", style: LineStyle.Dashed, labelBackgroundColor: "#363A45" },
+      },
+    });
+    chartRef.current = chart;
+    mainRef.current = chart.addSeries(CandlestickSeries, {
+      upColor: UPC,
+      downColor: DOWNC,
+      wickUpColor: UPC,
+      wickDownColor: DOWNC,
+      borderVisible: false,
+    });
+    // Panes are built once (the page remounts the chart when they are switched on or off).
+    let pane = 1;
+    if (p.showCvd) {
+      cvdRef.current = chart.addSeries(
+        CandlestickSeries,
+        {
+          upColor: UPC,
+          downColor: DOWNC,
+          wickUpColor: UPC,
+          wickDownColor: DOWNC,
+          borderVisible: false,
+          priceFormat: { type: "volume" },
+        },
+        pane,
+      );
+      bigRef.current = chart.addSeries(
+        LineSeries,
+        {
+          color: "#F0A35E",
+          lineWidth: 2,
+          priceLineVisible: false,
+          priceFormat: { type: "volume" },
+        },
+        pane,
+      );
+      pane++;
+    }
+    if (p.showStats) {
+      statsRef.current = chart.addSeries(
+        LineSeries,
+        {
+          color: "rgba(0,0,0,0)",
+          lineVisible: false,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+          // The table has no price axis of its own: blank labels (hiding the axis in one pane
+          // breaks the chart's layout).
+          priceFormat: { type: "custom", formatter: () => "" },
+        },
+        pane,
+      );
+    }
+    const panes = chart.panes();
+    panes.forEach((x, i) =>
+      x.setStretchFactor(i === 0 ? 5 : i === pane && p.showStats ? 1.7 : 1.3),
+    );
+    const redraw = () => drawRef.current();
+    chart.timeScale().subscribeVisibleLogicalRangeChange(redraw);
+    chart.subscribeCrosshairMove((param) =>
+      setHover(param.logical === undefined ? null : Math.round(param.logical)),
+    );
+    const ro = new ResizeObserver(() => requestAnimationFrame(redraw));
+    ro.observe(box);
+    return () => {
+      ro.disconnect();
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(redraw);
+      chart.remove();
+      chartRef.current = null;
+      cvdRef.current = bigRef.current = statsRef.current = null;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function setData() {
+    const bars = p.bars;
+    mainRef.current?.applyOptions({
+      priceFormat: { type: "price", precision: decimals, minMove: 10 ** -decimals },
+    });
+    mainRef.current?.setData(
+      bars.map((b) => ({ time: t(b.t), open: b.o, high: b.h, low: b.l, close: b.c })),
+    );
+    cvdRef.current?.setData(
+      cvdCandles(bars).map((c) => ({
+        time: t(c.t),
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
+      })),
+    );
+    bigRef.current?.setData(bigCvd(bars).map((c) => ({ time: t(c.t), value: c.value })));
+    statsRef.current?.setData(bars.map((b) => ({ time: t(b.t), value: 0 })));
+  }
+
+  useEffect(() => {
+    setData();
+    const chart = chartRef.current;
+    if (chart && p.bars.length && fittedRef.current !== p.fitKey) {
+      fittedRef.current = p.fitKey;
+      chart.priceScale("right", 0).applyOptions({ autoScale: true });
+      chart
+        .timeScale()
+        .setVisibleLogicalRange({ from: Math.max(0, p.bars.length - 36), to: p.bars.length + 2 });
+    }
+    requestAnimationFrame(() => drawRef.current());
+  }, [p.bars, decimals, p.fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Jump to a picked signal / confirmation.
+  useEffect(() => {
+    const chart = chartRef.current;
+    const tt = p.focusT ?? p.selected?.t ?? null;
+    if (!chart || tt === null) return;
+    const i = barIndex.get(tt);
+    if (i === undefined) return;
+    const r = chart.timeScale().getVisibleLogicalRange();
+    const span = r ? r.to - r.from : 36;
+    chart.timeScale().setVisibleLogicalRange({ from: i - span * 0.6, to: i + span * 0.4 });
+  }, [p.focusT, p.selected]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function draw() {
+    const chart = chartRef.current;
+    const main = mainRef.current;
+    const canvas = canvasRef.current;
+    const box = boxRef.current;
+    if (!chart || !main || !canvas || !box) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = box.clientWidth;
+    const h = box.clientHeight;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+    }
+    const g = canvas.getContext("2d");
+    if (!g) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const ts = chart.timeScale();
+    const range = ts.getVisibleLogicalRange();
+    if (!range) return;
+    const panes = chart.panes();
+    const mainH = panes[0].getHeight();
+    const plotW = w - chart.priceScale("right", 0).width();
+    const from = Math.floor(range.from) - 1;
+    const to = Math.ceil(range.to) + 1;
+    const barW = ts.options().barSpacing;
+    const geo: Geo = {
+      g,
+      x: (i) => ts.logicalToCoordinate(i as Logical),
+      y: (price) => main.priceToCoordinate(price),
+      barW,
+      plotW,
+      top: 0,
+      bottom: mainH,
+      from,
+      to,
+      step: p.data.step,
+      decimals,
+    };
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, plotW, mainH);
+    g.clip();
+    if (p.layers.stacks) drawStacks(geo, p.data, barIndex);
+    const cells = drawCells(geo, p.bars, p.mode);
+    // Candles step back while the cells carry the price.
+    main.applyOptions(
+      cells
+        ? {
+            upColor: "rgba(0,0,0,0)",
+            downColor: "rgba(0,0,0,0)",
+            wickUpColor: "rgba(0,0,0,0)",
+            wickDownColor: "rgba(0,0,0,0)",
+          }
+        : { upColor: UPC, downColor: DOWNC, wickUpColor: UPC, wickDownColor: DOWNC },
+    );
+    if (p.layers.levels) drawLevels(geo, p.data, p.bars, p.layers);
+    if (p.layers.profile) drawProfile(geo, p.data.sessions[p.data.sessions.length - 1]);
+    if (p.layers.bigTrades) drawBigTrades(geo, p.data, p.bars, barIndex);
+    if (p.layers.signals) drawSignals(geo, p.data.signals, barIndex, p.bars, p.focusT);
+    if (p.layers.model) drawModel(geo, p.data.confirmations, barIndex, p.selected);
+    // Time bars: any hole longer than a bar; volume bars: ten minutes with no trade at all.
+    drawGaps(
+      geo,
+      p.bars,
+      p.data.barType === "vol" ? 600_000 : (p.bars[0] ? p.bars[0].end - p.bars[0].t : 60_000) + 1,
+    );
+    g.restore();
+    if (p.showStats && statsRef.current) {
+      const idx = panes.length - 1;
+      let top = 0;
+      for (let i = 0; i < idx; i++) top += panes[i].getHeight() + 1;
+      drawStats(g, stats, geo.x, barW, from, to, top, panes[idx].getHeight(), plotW);
+    }
+  }
+
+  useLayoutEffect(() => {
+    drawRef.current = draw;
+  });
+  useEffect(() => {
+    requestAnimationFrame(() => drawRef.current());
+  }, [p.mode, p.layers, p.selected, p.focusT, p.data]);
+
+  const n = p.bars.length;
+  const i = hover !== null && hover >= 0 && hover < n ? hover : n - 1;
+  const bar = p.bars[i];
+  const here = bar ? p.data.signals.filter((s) => s.t === bar.t) : [];
+  const fmt = (v: number) => v.toFixed(decimals);
+  return (
+    <div className={styles.chartArea}>
+      <div ref={boxRef} className={styles.chartBox} />
+      <canvas ref={canvasRef} className={styles.overlay} aria-hidden="true" />
+      {bar && (
+        <div className={styles.legend}>
+          <div>
+            <b>{p.symbol.replace("-", "")}</b> ·{" "}
+            {p.data.barType === "vol" ? `Vol ${compact(p.data.barVolume)}` : p.data.barType} ·
+            BINANCE · row {p.data.step}
+            <span className={bar.c >= bar.o ? styles.up : styles.down}>
+              {" "}
+              O{fmt(bar.o)} H{fmt(bar.h)} L{fmt(bar.l)} C{fmt(bar.c)}
+            </span>
+          </div>
+          <div className={styles.legendSub}>
+            Vol {compact(bar.volume)} · Δ{" "}
+            <span className={bar.delta >= 0 ? styles.up : styles.down}>
+              {bar.delta >= 0 ? "+" : ""}
+              {compact(bar.delta)}
+            </span>{" "}
+            · POC {fmt(bar.poc)} · {bar.trades.toLocaleString("en-US")} trades
+          </div>
+          {here.map((s) => (
+            <div key={`${s.kind}${s.direction}`} className={styles.legendSig}>
+              <b className={s.direction === "long" ? styles.up : styles.down}>
+                {s.direction === "long" ? "▲" : "▼"} {SIGNAL_NAME[s.kind]}
+              </b>{" "}
+              {s.detail}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default FootprintChart;

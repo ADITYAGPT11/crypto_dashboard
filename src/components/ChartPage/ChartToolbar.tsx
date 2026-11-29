@@ -76,6 +76,8 @@ interface Props {
   onPatterns: () => void;
   onScreenshot: () => void;
   onFullscreen: () => void;
+  /** Opens this coin in the Order Flow workspace. */
+  onOrderflow: () => void;
 }
 
 /** Live-tick status: which exchange draws the forming candle, or that nothing arrives. */
@@ -278,6 +280,14 @@ const ChartToolbar: React.FC<Props> = (p) => {
       </button>
 
       <span className={styles.grow} />
+      <button
+        type="button"
+        className={styles.tbBtn}
+        onClick={p.onOrderflow}
+        title="Footprint, profiles and order-flow signals for this coin"
+      >
+        Order flow ↗
+      </button>
       <button
         type="button"
         className={styles.tbBtn}

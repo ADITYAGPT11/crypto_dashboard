@@ -158,3 +158,37 @@ steps across the range the books cover, sampled every 2 s since the page opened.
 the average resting size per chart bar; the pools table lists the largest buckets per side, a
 **wall** being ≥ 3× the side's median bucket. Visible orders can be pulled or spoofed and their
 owners are unknown, so liquidity is **not** used in any statistic.
+
+## Order flow (M10, r14: `analysis/orderflow.py`, `profile.py`, `confirmation.py`)
+
+Source of the method: poxisFX (context → arrival → reaction → invalidation); of the tool: ATAS.
+Data: Binance perpetual aggTrades (archive by day + live recorder); `bid` = sold by takers,
+`ask` = bought. Rows are `step = tick × n` (auto ≈ 14 rows per median bar). Each rule is
+written for the long side; the short side is the same rule on the mirrored footprint.
+
+- **Imbalance:** ask(r) ≥ ratio × bid(r − 1) (sell side: bid(r) ≥ ratio × ask(r + 1)); ratio 300%
+  by default (ATAS 150%); the bigger side ≥ the 70th percentile of cell sizes over the last 30
+  bars; a zero opposite side counts. **Stacked:** ≥ 3 consecutive rows in one bar; the zone holds
+  until a later bar trades through it.
+- **Absorption:** bar volume ≥ 1.5 × median of the previous 20 bars; sellers in the bar's low 35%
+  ≥ 25% of its volume and ≥ 1.5 × the buyers there; close in the upper half. **Retest held:**
+  within 24 bars, back in the zone on less volume, close above it, no close below first.
+- **Exhaustion:** new 20-bar low, volume spike (1.5×), delta ≤ −10% of volume, close ≥ 40% up the
+  range; next bar does not go lower, on less volume (known at that bar).
+- **Trapped:** delta ≤ −25% of volume, close in the top 30% of the range, volume ≥ median.
+- **Delta divergence:** pivot low (3 bars each side) below the previous one in the same UTC
+  session within 40 bars, while session CVD at the low is higher. Known 3 bars later.
+- **Failed auction:** open outside yesterday's value area, then two closes back inside.
+- **Profiles:** session = UTC day; value area 70% grown from the POC (larger neighbour first);
+  HVN / LVN = above / below every row within 10 rows; initial balance = first hour; single prints
+  = runs of ≥ 3 rows touched by one 30-minute bracket; composite = last 10 complete sessions;
+  naked POC = not traded through since. **State:** value areas overlapping ≥ 50% and POC moving
+  ≤ 0.5 value areas = balance, else imbalance its way; in the session, acceptance beyond
+  yesterday's value (≥ 30 min and ≥ 20% of the volume since) = imbalance.
+- **Confirmation model:** at a level touch (prev POC/VAH/VAL, composite POC, HVN, LVN, naked POC,
+  IB, unbroken stack). 1 context: state allows the side; 2 arrival: ≤ 0.6 ATR per bar over 6 bars,
+  volume ≤ 1.5× normal, no stack pushing in; 3 reaction within 3 bars: a same-side absorption /
+  exhaustion / trapped / divergence within 0.5 ATR, or two bars of delta the trade's way while
+  the level holds (window still open = "waiting"); 4 invalidation: stop 0.25 ATR beyond the
+  extreme, ≤ 1.5 ATR from the entry (reaction close). Record: +1R before the stop within 48 bars
+  (both in one bar = loss), against every touch; n, Wilson 95%, break-even 50%.

@@ -6,6 +6,7 @@ import styles from "./TopNav.module.scss";
 const LINKS = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/chart", label: "Chart", end: false },
+  { to: "/orderflow", label: "Order Flow", end: false },
 ];
 
 const TopNav: React.FC = () => {

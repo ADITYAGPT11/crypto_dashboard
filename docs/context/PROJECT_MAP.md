@@ -9,11 +9,12 @@ FastAPI, numpy, TA-Lib, httpx, SQLite** (`backend/src/greenmtm/`).
 
 ## Pages
 
-| Route            | Component        | What it shows                                                    |
-| ---------------- | ---------------- | ---------------------------------------------------------------- |
-| `/`              | `DashboardPage/` | Market overview, market table, scanner, watchlist cards          |
-| `/chart/:symbol` | `ChartPage/`     | Chart + **one** pattern drawn at a time, zones, heatmap, last 10 |
-| anything else    | redirect to `/`  |                                                                  |
+| Route                | Component        | What it shows                                                                   |
+| -------------------- | ---------------- | ------------------------------------------------------------------------------- |
+| `/`                  | `DashboardPage/` | Market overview, market table, scanner, watchlist cards                         |
+| `/orderflow/:symbol` | `OrderFlowPage/` | ATAS-style footprint, profiles, signals, Confirm / Signals / Tape / DOM, replay |
+| `/chart/:symbol`     | `ChartPage/`     | Chart + **one** pattern drawn at a time, zones, heatmap, last 10                |
+| anything else        | redirect to `/`  |                                                                                 |
 
 Both pages share the **symbol search** (`common-components/SymbolSearch/`).
 
@@ -34,6 +35,13 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
 - `store/sqlite.py`: candles and depth (WAL), default `data/greenmtm.sqlite3`
 - `api/`: `app.py` (`/api/v1/{health,patterns,candles,analysis,scanner,depth}`), `service.py`,
   `schemas.py`, `convert.py`, `ts_types.py` (generates `src/api/schema.ts`)
+- `orderflow/` (M10): `ticks.py` (aggTrades archive → `DayData`: 1-minute × tick footprint, minute
+  OHLC, big-order groups; `.npz` cache in `data/orderflow/`), `footprint.py` (roll-up to time or
+  volume bars at any row size; `mirror`), `recorder.py` (live aggTrade recorder for today)
+- `analysis/profile.py` (sessions, value area, nodes, IB, singles, state), `analysis/orderflow.py`
+  (imbalances, stacks, absorption, exhaustion, trapped, divergence, failed auction, big trades),
+  `analysis/confirmation.py` (four-step model + record); entry `engine.analyze_orderflow`;
+  `api/orderflow_service.py` (background day downloads, `pending`, 15 s cache)
 - `cli.py`: `greenmtm serve | backfill | openapi | ts-types`
 - `tests/`: invariants (no look-ahead, scale, determinism, mirror), per-clause rules, golden
   snapshot, API
@@ -71,7 +79,7 @@ source fails on its own).
 `useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useFootprint`,
 `useBigTrades`, `useNow`.
 
-**Pure utils** (tests in `utils/__tests__/`): `marketStats`, `marketOverview`, `marketRows`,
+**Pure utils** (tests in `utils/__tests__/`): `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `marketStats`, `marketOverview`, `marketRows`,
 `indicators`, `symbolSearch` (query parsing, ranking, filters),
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,
@@ -79,7 +87,7 @@ source fails on its own).
 `chartDisplay`, `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
-**UI**: `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
+**UI**: `OrderFlowPage/` (`FootprintChart`, `drawOrderflow`, `SidePanel`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,

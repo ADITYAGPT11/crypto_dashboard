@@ -1,8 +1,10 @@
 # M10 · Order flow & volume (ATAS-grade, crypto)
 
-**Status:** 🚧 research done 2026-11-29; build not started. Live pieces that already exist:
-footprint since page open, delta / CVD from kline taker volume, big trades, liquidity heatmap
-with recorded history, visible-range volume profile (`docs/product/COMPETITORS.md` §3–4).
+**Status:** ✅ built 2026-11-29, all five phases (rule set r14). Page `/orderflow/:symbol`;
+engine `backend/src/greenmtm/{orderflow,analysis/profile.py,analysis/orderflow.py,analysis/confirmation.py}`
+through `engine.analyze_orderflow`; API `/api/v1/orderflow/{symbol}`. Not built: true icebergs,
+sweeps and stop runs by order id (no MBO data on crypto public feeds), TPO letters on the chart
+(single prints are computed), alerts.
 
 **Goal:** the order-flow and volume toolset of ATAS, rebuilt free for crypto, with the detectors
 in the GreenMTM engine (Python, no look-ahead, mirrored twins, measured), so every signal can

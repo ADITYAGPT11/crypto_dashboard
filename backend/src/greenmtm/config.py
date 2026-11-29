@@ -39,5 +39,13 @@ class Settings:
     depth_symbols: tuple[str, ...] = field(default_factory=_depth_symbols)
     #: Days of depth history kept.
     depth_days: int = field(default_factory=lambda: int(os.environ.get("GREENMTM_DEPTH_DAYS", "7")))
+    #: Record live taker trades (today's footprint) inside the API process.
+    record_trades: bool = field(
+        default_factory=lambda: os.environ.get("GREENMTM_TRADES_RECORD", "1") != "0"
+    )
+    #: Days of tick history the order-flow analysis loads (composite profile + record).
+    orderflow_days: int = field(
+        default_factory=lambda: int(os.environ.get("GREENMTM_ORDERFLOW_DAYS", "12"))
+    )
     host: str = field(default_factory=lambda: os.environ.get("GREENMTM_HOST", "127.0.0.1"))
     port: int = field(default_factory=lambda: int(os.environ.get("GREENMTM_PORT", "8000")))

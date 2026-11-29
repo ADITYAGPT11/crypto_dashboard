@@ -4,16 +4,16 @@ _Last verified: 2026-11-29 · branch `claude/compassionate-clarke-wb79mn` · rul
 
 ## Phase
 
-**Simplified (2026-11-29, owner).** Two pages: **Dashboard** (market overview, market table,
-scanner, watchlist) and **Chart** (one pattern at a time). Crypto only. The **GreenMTM engine** (`backend/src/greenmtm/`, Python) owns every
+**Simplified (2026-11-29, owner).** Three pages: **Dashboard** (market overview, market table,
+scanner, watchlist), **Chart** (one pattern at a time) and **Order Flow** (ATAS-style, M10).
+Crypto only. The **GreenMTM engine** (`backend/src/greenmtm/`, Python) owns every
 rule: patterns, zones, order blocks, the six-item checklist ("4/6"). No trade plan, no win-rate
 statistics, no execution.
 
 ## Next up (details in `ROADMAP.md`)
 
-0. **Order flow & volume module (M10)**: research done (poxisFX method + ATAS tools), spec and
-   5-phase plan in `docs/product/modules/M10-order-flow.md`; next is phase 1, the footprint
-   engine (aggTrades collector + history).
+0. Owner: try the **Order Flow** page (`/orderflow/BTC-USDT`); the first open of a coin downloads
+   12 days of Binance ticks (BTC ≈ 25 MB a day) in the background.
 1. Owner: try the new symbol search and the one-pattern chart on live data.
 2. Owner: run `npm start` where Binance is reachable; check the heatmap recorder goes live.
 3. Measure the double-confirmation rule (backtest + Wilson range) before calling it an edge.
@@ -21,15 +21,16 @@ statistics, no execution.
 
 ## Health (2026-11-29)
 
-| Check               | State                                                                            |
-| ------------------- | -------------------------------------------------------------------------------- |
-| `npm run check`     | ✅                                                                               |
-| `npm test`          | ✅ 273 tests, 32 files                                                           |
-| `npm run build`     | ✅                                                                               |
-| `npm run api:check` | ✅ 194 tests                                                                     |
-| App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)           |
-| Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                    |
-| Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings` |
+| Check               | State                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| `npm run check`     | ✅                                                                                 |
+| `npm test`          | ✅ 273 tests, 32 files                                                             |
+| `npm run build`     | ✅                                                                                 |
+| `npm run api:check` | ✅ 194 tests                                                                       |
+| App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)             |
+| Order flow          | ✅ SOL 13 days: footprint, profiles, signals, model, tape, DOM in Chromium; replay |
+| Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                      |
+| Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`   |
 
 ## What exists
 
@@ -57,6 +58,16 @@ statistics, no execution.
   `okx:sol`, `bitcoin`; filters by exchange (Binance / OKX / Delta) and market (Perp / Spot);
   shows where each coin trades; arrow keys + Enter; recent picks remembered. Chart candles are
   Binance perpetual whatever the pick.
+- **Order Flow** (`/orderflow/:symbol`, M10, ATAS as the tool, poxisFX as the method):
+  footprint (Bid × Ask, Delta, Volume, Profile cells) on 1m–1h or volume bars, diagonal
+  imbalances (ratio, volume floor), stacked zones, bar POCs, session / previous / composite
+  profiles (POC, VAH, VAL, IB, naked POCs, HVN / LVN), session profile histogram, signals
+  (absorption + retest, exhaustion, trapped, divergence, failed auction), big trades, CVD candles
+  - CVD of big orders, cluster-statistics table; side panel: **Confirm** (the four-step model per
+    level touch, its record against every touch), Signals, Tape (merged orders, size filter, speed),
+    DOM (Binance + OKX + Delta resting liquidity, traded per band); replay (as known then). History
+    from the Binance aggTrades archive (12 days, cached per day), today from the engine's live
+    recorder since it started (gaps are marked on the chart).
 - **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth}` on :8000.
 - **Claude Code skills** (`.claude/skills/`): `visual-brief` (replies: visual + ≤ 5 bullets),
   `double-confirm` (crypto: pattern 4+/6, then a later close beyond the signal candle on 1.5×
@@ -73,6 +84,11 @@ statistics, no execution.
 4. Delta funding-rate units unverified.
 
 ## History
+
+- 2026-11-29 · **Order Flow module (M10)** built in one go: engine tick archive + live recorder,
+  footprints, profiles and state, detectors, the confirmation model with its record, API, and
+  the ATAS-style page (rule set r14). First measurement (SOL 5m, 13 days): 4/4 setups reached +1R
+  first 38% (31–46%, n 165) vs 50% for every touch: the model has not shown an edge yet.
 
 - 2026-11-29 · Chart rebuilt as a TradingView-style workspace (owner): full-screen layout,
   watchlist panel, range bar, TradingView palette, per-coin precision, clean coin switching,

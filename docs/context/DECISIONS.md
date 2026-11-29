@@ -625,3 +625,17 @@ picking a row closes it and draws that pattern. The bottom panel and its saved s
 Same day: the toolbar's pattern-settings dropdown and the bottom bar's list button were both
 called "Patterns"; they are now one toolbar button opening that sheet with a Last 10 / Settings
 (/ Liquidity) tab row.
+
+### 2026-11-29 · Order flow (M10): own page, engine-side ticks, measured model
+
+Owner: build the whole order-flow module, ATAS as the tool and poxisFX as the method. Choices:
+(1) its own **Order Flow page** rather than more layers on the pattern chart, so the footprint
+can own the screen (cells, CVD pane, statistics pane, side panel) as in ATAS; (2) ticks come
+from the **Binance aggTrades archive** reduced once per day to a 1-minute × one-tick footprint
+(`.npz`, ~200 KB/day for SOL), plus a **live recorder** for today; no REST tick paging (a BTC
+day is millions of trades); (3) every rule in Python behind `engine.analyze_orderflow`, long
+side written once and mirrored, no look-ahead (tested; a touch whose reaction window is still
+open says "waiting"); (4) the four-step model carries a record against every touch, shown with
+n and Wilson range, because a confirmation that does worse than random touches must say so;
+(5) MBO-only ATAS tools (icebergs, sweeps by order id) are not faked; (6) the DOM ladder uses the
+heatmap's combined Binance + OKX + Delta books (one exchange failing never empties it).

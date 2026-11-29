@@ -101,7 +101,7 @@ sequenceDiagram
 | M6  | News impact           | ⬜                                                               | [modules/M6-news-impact.md](modules/M6-news-impact.md)             |
 | M7  | Risk manager          | ⬜                                                               | [modules/M7-risk.md](modules/M7-risk.md)                           |
 | M8  | Confirmation composer | ⬜                                                               | [modules/M8-confirmation.md](modules/M8-confirmation.md)           |
-| M10 | Order flow & volume   | 🚧 research done; plan in 5 phases                               | [modules/M10-order-flow.md](modules/M10-order-flow.md)             |
+| M10 | Order flow & volume   | ✅ Order Flow page + engine (2026-11-29)                         | [modules/M10-order-flow.md](modules/M10-order-flow.md)             |
 | M9  | Dashboard UI          | 🚧 prices, charts, order book, alerts; currently crashes on load | [modules/M9-ui.md](modules/M9-ui.md)                               |
 
 Delivery order and milestones: [`../context/ROADMAP.md`](../context/ROADMAP.md).
