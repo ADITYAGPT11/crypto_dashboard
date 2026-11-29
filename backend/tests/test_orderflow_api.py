@@ -8,8 +8,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from greenmtm.api.app import create_app
 from greenmtm.analysis.orderflow import Params
+from greenmtm.api.app import create_app
 from greenmtm.api.orderflow_service import OrderflowService
 from greenmtm.config import Settings
 from greenmtm.orderflow.ticks import Trades
