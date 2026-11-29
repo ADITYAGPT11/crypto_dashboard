@@ -37,11 +37,13 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   `schemas.py`, `convert.py`, `ts_types.py` (generates `src/api/schema.ts`)
 - `orderflow/` (M10): `ticks.py` (aggTrades archive → `DayData`: 1-minute × tick footprint, minute
   OHLC, big-order groups; `.npz` cache in `data/orderflow/`), `footprint.py` (roll-up to time or
-  volume bars at any row size; `mirror`), `recorder.py` (live aggTrade recorder for today)
+  volume bars at any row size; `mirror`), `recorder.py` (live aggTrade recorder for today),
+  `backfill.py` (today's missing ticks from `fapi/v1/aggTrades`, 1 call/s, into the recorder),
+  `gapfill.py` (display-only 1m candles for tick-less hours: Binance klines, else OKX; never analysed)
 - `analysis/profile.py` (sessions, value area, nodes, IB, singles, state), `analysis/orderflow.py`
   (imbalances, stacks, absorption, exhaustion, trapped, divergence, failed auction, big trades),
   `analysis/confirmation.py` (four-step model + record); entry `engine.analyze_orderflow`;
-  `api/orderflow_service.py` (background day downloads, `pending`, 15 s cache)
+  `api/orderflow_service.py` (background day downloads, `pending`, 15 s cache, `gap_candles`)
 - `cli.py`: `greenmtm serve | backfill | openapi | ts-types`
 - `tests/`: invariants (no look-ahead, scale, determinism, mirror), per-clause rules, golden
   snapshot, API
@@ -79,7 +81,7 @@ source fails on its own).
 `useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useFootprint`,
 `useBigTrades`, `useNow`.
 
-**Pure utils** (tests in `utils/__tests__/`): `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `marketStats`, `marketOverview`, `marketRows`,
+**Pure utils** (tests in `utils/__tests__/`): `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge, Learn lesson steps), `marketStats`, `marketOverview`, `marketRows`,
 `indicators`, `symbolSearch` (query parsing, ranking, filters),
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,
@@ -87,7 +89,7 @@ source fails on its own).
 `chartDisplay`, `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
-**UI**: `OrderFlowPage/` (`FootprintChart`, `drawOrderflow`, `SidePanel`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
+**UI**: `OrderFlowPage/` (`FootprintChart`, `drawOrderflow`, `SidePanel`, `Guide` (Simple panel, Now / latest-test cards), `LearnCoach`, `ChartLegend`, `HowToUse` (picture guide)), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,

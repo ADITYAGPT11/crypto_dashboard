@@ -53,7 +53,8 @@ function createResources() {
           Object.fromEntries(new URLSearchParams(query)),
         );
       },
-      refreshIn: (d) => (d.pending.length ? 3_000 : 20_000),
+      refreshIn: (d) =>
+        d.pending.length || d.gapPending ? 3_000 : d.backfill?.state === "running" ? 5_000 : 20_000,
     }),
     scanner: new ApiResource<ScannerOut>({
       fetch: (key) => {

@@ -17,6 +17,14 @@ export interface AnalysisOut {
   structure: StructureOut[];
 }
 
+export interface BackfillOut {
+  state: "running" | "done" | "failed";
+  progress: number;
+  start: number;
+  end: number;
+  error: string | null;
+}
+
 export interface BigTradeOut {
   t: number;
   price: number;
@@ -144,6 +152,17 @@ export interface FvgOut {
   filledTime: number | null;
 }
 
+export interface GapCandleOut {
+  t: number;
+  end: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  volume: number;
+  delta: number | null;
+}
+
 export interface HealthOut {
   ok: boolean;
   ruleset: string;
@@ -208,6 +227,10 @@ export interface OrderflowOut {
   record: RecordOut;
   baseline: RecordOut;
   byLevel: Record<string, RecordOut>;
+  gapCandles?: GapCandleOut[];
+  gapSource?: "binance" | "okx" | null;
+  gapPending?: boolean;
+  backfill?: BackfillOut | null;
 }
 
 export interface PatternOut {

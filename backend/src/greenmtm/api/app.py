@@ -29,7 +29,9 @@ from greenmtm.common.timeframes import Timeframe, parse_timeframe
 from greenmtm.common.universe import is_canonical
 from greenmtm.config import Settings
 from greenmtm.depth.recorder import DepthRecorder
+from greenmtm.orderflow.backfill import TickBackfill
 from greenmtm.orderflow.footprint import BAR_MINUTES, BarType
+from greenmtm.orderflow.gapfill import GapFiller
 from greenmtm.orderflow.recorder import TradeRecorder
 from greenmtm.orderflow.ticks import BinanceTickArchive
 
@@ -64,11 +66,14 @@ def create_app(
     flow = orderflow
     if flow is None:
         trades = TradeRecorder(settings.depth_symbols) if settings.record_trades else None
+        backfill = TickBackfill(trades) if trades else None
         flow = OrderflowService(
             settings.db_path.parent / "orderflow",
             BinanceTickArchive(),
             trades,
             history_days=settings.orderflow_days,
+            gaps=GapFiller(),
+            backfill=backfill,
         )
 
     @contextlib.asynccontextmanager

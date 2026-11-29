@@ -16,6 +16,7 @@ import type { ConfirmationOut, FpBarOut, OrderflowOut } from "../../api/schema";
 import { bigCvd, clusterStats, compact, cvdCandles } from "../../utils/orderflowView";
 import {
   drawBigTrades,
+  drawCandleOnly,
   drawCells,
   drawGaps,
   drawLevels,
@@ -27,6 +28,7 @@ import {
   SIGNAL_NAME,
   type CellMode,
   type Geo,
+  type Hit,
   type Layers,
 } from "./drawOrderflow";
 import styles from "./OrderFlowPage.module.scss";
@@ -49,6 +51,11 @@ interface Props {
   focusT: number | null;
   /** Changes when the view should jump to the latest bars (symbol / bar type change). */
   fitKey: string;
+  /** Bar times filled from exchange candles (no ticks yet) and where they came from. */
+  candleOnly: ReadonlySet<number>;
+  gapSource: string;
+  /** Learn mode: the bar to centre on (engine bar index into `bars`). */
+  centerOn?: number | null;
 }
 
 /** ATAS-style cluster chart: footprints over a price pane, CVD candles and cluster statistics. */
@@ -63,6 +70,8 @@ const FootprintChart: React.FC<Props> = (p) => {
   const drawRef = useRef<() => void>(() => {});
   const fittedRef = useRef("");
   const [hover, setHover] = useState<number | null>(null);
+  const hitsRef = useRef<Hit[]>([]);
+  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
 
   const decimals = useMemo(
     () => Math.max(0, Math.min(10, -Math.floor(Math.log10(p.data.step || 1)) + 1)),
@@ -154,9 +163,22 @@ const FootprintChart: React.FC<Props> = (p) => {
     );
     const redraw = () => drawRef.current();
     chart.timeScale().subscribeVisibleLogicalRangeChange(redraw);
-    chart.subscribeCrosshairMove((param) =>
-      setHover(param.logical === undefined ? null : Math.round(param.logical)),
-    );
+    chart.subscribeCrosshairMove((param) => {
+      setHover(param.logical === undefined ? null : Math.round(param.logical));
+      const pt = param.point;
+      const hit = pt
+        ? hitsRef.current.find((h) => pt.x >= h.x0 && pt.x <= h.x1 && pt.y >= h.y0 && pt.y <= h.y1)
+        : undefined;
+      setTip(
+        hit && pt
+          ? {
+              x: Math.max(0, Math.min(pt.x + 14, (boxRef.current?.clientWidth ?? 600) - 290)),
+              y: pt.y,
+              text: hit.text,
+            }
+          : null,
+      );
+    });
     const ro = new ResizeObserver(() => requestAnimationFrame(redraw));
     ro.observe(box);
     return () => {
@@ -201,6 +223,13 @@ const FootprintChart: React.FC<Props> = (p) => {
     }
     requestAnimationFrame(() => drawRef.current());
   }, [p.bars, decimals, p.fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Learn mode: keep the lesson's bar in view.
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || p.centerOn === null || p.centerOn === undefined) return;
+    chart.timeScale().setVisibleLogicalRange({ from: p.centerOn - 22, to: p.centerOn + 8 });
+  }, [p.centerOn]);
 
   // Jump to a picked signal / confirmation.
   useEffect(() => {
@@ -254,11 +283,13 @@ const FootprintChart: React.FC<Props> = (p) => {
       to,
       step: p.data.step,
       decimals,
+      hits: [],
     };
     g.save();
     g.beginPath();
     g.rect(0, 0, plotW, mainH);
     g.clip();
+    drawCandleOnly(geo, p.bars, p.candleOnly, p.gapSource);
     if (p.layers.stacks) drawStacks(geo, p.data, barIndex);
     const cells = drawCells(geo, p.bars, p.mode);
     // Candles step back while the cells carry the price.
@@ -284,6 +315,7 @@ const FootprintChart: React.FC<Props> = (p) => {
       p.data.barType === "vol" ? 600_000 : (p.bars[0] ? p.bars[0].end - p.bars[0].t : 60_000) + 1,
     );
     g.restore();
+    hitsRef.current = geo.hits;
     if (p.showStats && statsRef.current) {
       const idx = panes.length - 1;
       let top = 0;
@@ -297,17 +329,29 @@ const FootprintChart: React.FC<Props> = (p) => {
   });
   useEffect(() => {
     requestAnimationFrame(() => drawRef.current());
-  }, [p.mode, p.layers, p.selected, p.focusT, p.data]);
+  }, [p.mode, p.layers, p.selected, p.focusT, p.data, p.candleOnly]);
 
   const n = p.bars.length;
   const i = hover !== null && hover >= 0 && hover < n ? hover : n - 1;
   const bar = p.bars[i];
-  const here = bar ? p.data.signals.filter((s) => s.t === bar.t) : [];
+  const here = bar && p.layers.signals ? p.data.signals.filter((s) => s.t === bar.t) : [];
   const fmt = (v: number) => v.toFixed(decimals);
   return (
     <div className={styles.chartArea}>
       <div ref={boxRef} className={styles.chartBox} />
       <canvas ref={canvasRef} className={styles.overlay} aria-hidden="true" />
+      {tip && (
+        <div
+          className={styles.tip}
+          role="tooltip"
+          style={{
+            left: tip.x,
+            top: tip.y + 14,
+          }}
+        >
+          {tip.text}
+        </div>
+      )}
       {bar && (
         <div className={styles.legend}>
           <div>
@@ -319,14 +363,24 @@ const FootprintChart: React.FC<Props> = (p) => {
               O{fmt(bar.o)} H{fmt(bar.h)} L{fmt(bar.l)} C{fmt(bar.c)}
             </span>
           </div>
-          <div className={styles.legendSub}>
-            Vol {compact(bar.volume)} · Δ{" "}
-            <span className={bar.delta >= 0 ? styles.up : styles.down}>
-              {bar.delta >= 0 ? "+" : ""}
-              {compact(bar.delta)}
-            </span>{" "}
-            · POC {fmt(bar.poc)} · {bar.trades.toLocaleString("en-US")} trades
-          </div>
+          {p.candleOnly.has(bar.t) ? (
+            <div className={styles.legendSub}>
+              Candles only ({p.gapSource}) · Vol {compact(bar.volume)}
+              {p.gapSource.startsWith("Binance")
+                ? ` · Δ ${compact(bar.delta)}`
+                : " · delta unknown"}{" "}
+              · no footprint yet
+            </div>
+          ) : (
+            <div className={styles.legendSub}>
+              Vol {compact(bar.volume)} · Δ{" "}
+              <span className={bar.delta >= 0 ? styles.up : styles.down}>
+                {bar.delta >= 0 ? "+" : ""}
+                {compact(bar.delta)}
+              </span>{" "}
+              · POC {fmt(bar.poc)} · {bar.trades.toLocaleString("en-US")} trades
+            </div>
+          )}
           {here.map((s) => (
             <div key={`${s.kind}${s.direction}`} className={styles.legendSig}>
               <b className={s.direction === "long" ? styles.up : styles.down}>

@@ -6,10 +6,20 @@ import { useFootprint } from "../../custom-hooks/useFootprint";
 import { useLiveCandle } from "../../custom-hooks/useLiveCandle";
 import { loadJson, saveJson } from "../../utils/chartDisplay";
 import { liveBar, replaySlice } from "../../utils/orderflowView";
+import {
+  lessonSteps,
+  pickLesson,
+  withGapCandles,
+  type LessonStep,
+} from "../../utils/orderflowGuide";
 import SymbolSearch from "../../common-components/SymbolSearch";
 import FootprintChart from "./FootprintChart";
 import SidePanel, { type SideTab } from "./SidePanel";
 import HowToUse from "./HowToUse";
+import { SimplePanel } from "./Guide";
+import LearnCoach from "./LearnCoach";
+import ChartLegend from "./ChartLegend";
+import guide from "./Guide.module.scss";
 import type { CellMode, Layers } from "./drawOrderflow";
 import styles from "./OrderFlowPage.module.scss";
 
@@ -22,7 +32,11 @@ const BAR_MS: Record<string, number> = {
   "1h": 3_600_000,
 };
 
+type View = "simple" | "pro";
+
 interface Prefs {
+  /** Simple: yesterday's value area, 4/4 setups and plain words. Pro: everything. */
+  view: View;
   q: OrderflowQuery;
   mode: CellMode;
   layers: Layers;
@@ -32,6 +46,7 @@ interface Prefs {
 }
 
 const DEFAULT: Prefs = {
+  view: "simple",
   q: { bars: "5m", days: 2, ratio: 3, stacked: 3, big: "strong", rows: null },
   mode: "bidask",
   layers: {
@@ -42,6 +57,8 @@ const DEFAULT: Prefs = {
     bigTrades: true,
     profile: true,
     model: true,
+    extraLevels: true,
+    plainLabels: false,
   },
   cvd: true,
   stats: true,
@@ -58,8 +75,24 @@ function parsePrefs(v: unknown): Prefs {
   };
 }
 
+/** Simple mode draws yesterday's value area and confirmed setups only, in plain words. */
+const SIMPLE_LAYERS: Layers = {
+  levels: true,
+  nodes: false,
+  signals: false,
+  stacks: false,
+  bigTrades: false,
+  profile: false,
+  model: true,
+  extraLevels: false,
+  plainLabels: true,
+};
+const NO_CANDLES: ReadonlySet<number> = new Set();
+const hm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+
 const LAYER_LABEL: [keyof Layers, string][] = [
-  ["levels", "Session levels (POC / VAH / VAL, IB, naked POC)"],
+  ["levels", "Yesterday's POC / VAH / VAL"],
+  ["extraLevels", "Today's levels, IB, composite and naked POCs"],
   ["nodes", "Composite HVN / LVN"],
   ["profile", "Session volume profile"],
   ["stacks", "Stacked imbalance zones"],
@@ -84,12 +117,20 @@ const OrderFlowPage: React.FC = () => {
   const setQ = (x: Partial<OrderflowQuery>) => patch({ q: { ...q, ...x } });
   const [search, setSearch] = useState(false);
   const [help, setHelp] = useState(false);
+  const [gapNoteOff, setGapNoteOff] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [selected, setSelected] = useState<ConfirmationOut | null>(null);
   const [focusT, setFocusT] = useState<number | null>(null);
   const [replay, setReplay] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const [lesson, setLesson] = useState<{
+    c: ConfirmationOut;
+    steps: LessonStep[];
+    k: number;
+  } | null>(null);
+  const pro = prefs.view === "pro";
+  const layers = pro ? { ...prefs.layers, plainLabels: false } : SIMPLE_LAYERS;
 
   const res = useOrderflow(symbol, q);
   const data = res.data && res.data.symbol === symbol ? res.data : null;
@@ -123,6 +164,36 @@ const OrderFlowPage: React.FC = () => {
     [data, replay],
   );
   const viewBars = replay !== null && view ? view.bars : bars;
+  // Tick-less hours (today before the recorder started) as plain candles, live view only.
+  const shown = useMemo(
+    () =>
+      replay === null && data
+        ? withGapCandles(viewBars, data.gapCandles ?? [])
+        : { bars: viewBars, candleOnly: NO_CANDLES },
+    [viewBars, data, replay],
+  );
+  const gapSource = data?.gapSource === "binance" ? "Binance" : "OKX";
+  const price = bars.length ? bars[bars.length - 1].c : null;
+  const lessonPick = useMemo(() => (data ? pickLesson(data.confirmations) : null), [data]);
+  const startLearn = () => {
+    if (!data || !lessonPick) return;
+    const steps = lessonSteps(lessonPick, data.bars);
+    setPlaying(false);
+    setLesson({ c: lessonPick, steps, k: 0 });
+    setSelected(lessonPick);
+    setFocusT(null);
+    setReplay(steps[0].bar);
+  };
+  const stepLearn = (k: number) => {
+    if (!lesson) return;
+    setLesson({ ...lesson, k });
+    setReplay(lesson.steps[k].bar);
+  };
+  const endLearn = () => {
+    setLesson(null);
+    setSelected(null);
+    setReplay(null);
+  };
   useEffect(() => {
     if (!playing || replay === null || !data) return;
     const timer = setInterval(
@@ -229,8 +300,37 @@ const OrderFlowPage: React.FC = () => {
         >
           🔍 {symbol}
         </button>
+        <div className={styles.seg} role="group" aria-label="View">
+          {(
+            [
+              [
+                "simple",
+                "Simple",
+                "Only what matters: yesterday's value area, 4/4 setups, plain words",
+              ],
+              [
+                "pro",
+                "Pro",
+                "Everything: footprint settings, all levels, signals, CVD, statistics",
+              ],
+            ] as const
+          ).map(([v, label, tip]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={prefs.view === v}
+              onClick={() => patch({ view: v })}
+              title={tip}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className={styles.seg} role="group" aria-label="Bars">
-          {(["1m", "5m", "15m", "30m", "1h", "vol"] as const).map((b) => (
+          {(pro
+            ? (["1m", "5m", "15m", "30m", "1h", "vol"] as const)
+            : (["5m", "15m", "1h"] as const)
+          ).map((b) => (
             <button
               key={b}
               type="button"
@@ -249,115 +349,141 @@ const OrderFlowPage: React.FC = () => {
             </button>
           ))}
         </div>
-        <span className={styles.sep} />
-        <label className={styles.ctl}>
-          Cells
-          <select value={prefs.mode} onChange={(e) => patch({ mode: e.target.value as CellMode })}>
-            <option value="bidask">Bid × Ask</option>
-            <option value="delta">Delta</option>
-            <option value="volume">Volume</option>
-            <option value="profile">Profile</option>
-          </select>
-        </label>
-        <label
-          className={styles.ctl}
-          title="Imbalance: buyers at a row against sellers one row lower (and the mirror)"
-        >
-          Imbalance
-          <select value={q.ratio} onChange={(e) => setQ({ ratio: Number(e.target.value) })}>
-            {[1.5, 2, 3, 4].map((r) => (
-              <option key={r} value={r}>
-                {r * 100}%
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.ctl} title="Consecutive imbalanced rows for a stacked zone">
-          Stack
-          <select value={q.stacked} onChange={(e) => setQ({ stacked: Number(e.target.value) })}>
-            {[2, 3, 4, 5].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label
-          className={styles.ctl}
-          title="Big trades auto filter (share of the day's order sizes)"
-        >
-          Big
-          <select
-            value={q.big}
-            onChange={(e) => setQ({ big: e.target.value as OrderflowQuery["big"] })}
-          >
-            <option value="strong">Strong (top 0.1%)</option>
-            <option value="medium">Medium (top 1%)</option>
-            <option value="weak">Weak (top 2%)</option>
-          </select>
-        </label>
-        <label className={styles.ctl}>
-          Days
-          <select
-            value={q.days}
-            onChange={(e) => {
-              setReplay(null);
-              setQ({ days: Number(e.target.value) });
-            }}
-          >
-            {[1, 2, 3, 5].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className={styles.sep} />
-        <div className={styles.dd}>
-          <button type="button" aria-expanded={layersOpen} onClick={() => setLayersOpen((o) => !o)}>
-            Layers ▾
-          </button>
-          {layersOpen && (
-            <div className={styles.menu}>
-              {LAYER_LABEL.map(([k, label]) => (
-                <label key={k}>
-                  <input
-                    type="checkbox"
-                    checked={prefs.layers[k]}
-                    onChange={() => patch({ layers: { ...prefs.layers, [k]: !prefs.layers[k] } })}
-                  />{" "}
-                  {label}
-                </label>
-              ))}
-              <label>
-                <input
-                  type="checkbox"
-                  checked={prefs.cvd}
-                  onChange={() => patch({ cvd: !prefs.cvd })}
-                />{" "}
-                CVD pane (+ big orders)
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={prefs.stats}
-                  onChange={() => patch({ stats: !prefs.stats })}
-                />{" "}
-                Cluster statistics
-              </label>
+        {pro && (
+          <>
+            <span className={styles.sep} />
+            <label className={styles.ctl}>
+              Cells
+              <select
+                value={prefs.mode}
+                onChange={(e) => patch({ mode: e.target.value as CellMode })}
+              >
+                <option value="bidask">Bid × Ask</option>
+                <option value="delta">Delta</option>
+                <option value="volume">Volume</option>
+                <option value="profile">Profile</option>
+              </select>
+            </label>
+            <label
+              className={styles.ctl}
+              title="Imbalance: buyers at a row against sellers one row lower (and the mirror)"
+            >
+              Imbalance
+              <select value={q.ratio} onChange={(e) => setQ({ ratio: Number(e.target.value) })}>
+                {[1.5, 2, 3, 4].map((r) => (
+                  <option key={r} value={r}>
+                    {r * 100}%
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.ctl} title="Consecutive imbalanced rows for a stacked zone">
+              Stack
+              <select value={q.stacked} onChange={(e) => setQ({ stacked: Number(e.target.value) })}>
+                {[2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label
+              className={styles.ctl}
+              title="Big trades auto filter (share of the day's order sizes)"
+            >
+              Big
+              <select
+                value={q.big}
+                onChange={(e) => setQ({ big: e.target.value as OrderflowQuery["big"] })}
+              >
+                <option value="strong">Strong (top 0.1%)</option>
+                <option value="medium">Medium (top 1%)</option>
+                <option value="weak">Weak (top 2%)</option>
+              </select>
+            </label>
+            <label className={styles.ctl}>
+              Days
+              <select
+                value={q.days}
+                onChange={(e) => {
+                  setReplay(null);
+                  setQ({ days: Number(e.target.value) });
+                }}
+              >
+                {[1, 2, 3, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className={styles.sep} />
+            <div className={styles.dd}>
+              <button
+                type="button"
+                aria-expanded={layersOpen}
+                onClick={() => setLayersOpen((o) => !o)}
+              >
+                Layers ▾
+              </button>
+              {layersOpen && (
+                <div className={styles.menu}>
+                  {LAYER_LABEL.map(([k, label]) => (
+                    <label key={k}>
+                      <input
+                        type="checkbox"
+                        checked={prefs.layers[k]}
+                        onChange={() =>
+                          patch({ layers: { ...prefs.layers, [k]: !prefs.layers[k] } })
+                        }
+                      />{" "}
+                      {label}
+                    </label>
+                  ))}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={prefs.cvd}
+                      onChange={() => patch({ cvd: !prefs.cvd })}
+                    />{" "}
+                    CVD pane (+ big orders)
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={prefs.stats}
+                      onChange={() => patch({ stats: !prefs.stats })}
+                    />{" "}
+                    Cluster statistics
+                  </label>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+            <button
+              type="button"
+              aria-pressed={replay !== null}
+              onClick={() => {
+                setPlaying(false);
+                setReplay(replay === null && data ? Math.max(0, data.bars.length - 60) : null);
+              }}
+              title="Replay: step through the bars as they were known"
+            >
+              ⏵ Replay
+            </button>
+          </>
+        )}
         <button
           type="button"
-          aria-pressed={replay !== null}
-          onClick={() => {
-            setPlaying(false);
-            setReplay(replay === null && data ? Math.max(0, data.bars.length - 60) : null);
-          }}
-          title="Replay: step through the bars as they were known"
+          aria-pressed={lesson !== null}
+          disabled={!lessonPick}
+          onClick={() => (lesson ? endLearn() : startLearn())}
+          title={
+            lessonPick
+              ? "Learn: replay a real level test from the loaded days, step by step"
+              : "Learn needs at least one level test in the loaded days"
+          }
         >
-          ⏵ Replay
+          🎓 Learn
         </button>
         <span className={styles.grow} />
         <button type="button" onClick={() => setHelp(true)} title="How to use this page">
@@ -373,60 +499,125 @@ const OrderFlowPage: React.FC = () => {
       </div>
 
       <div className={styles.body}>
-        <div className={styles.main}>
-          {view && viewBars.length > 0 ? (
-            <FootprintChart
-              key={`${prefs.cvd}${prefs.stats}`}
-              symbol={symbol}
-              data={view}
-              bars={viewBars}
-              mode={prefs.mode}
-              layers={prefs.layers}
-              showCvd={prefs.cvd}
-              showStats={prefs.stats}
-              selected={selected}
-              focusT={focusT}
-              fitKey={`${symbol}|${q.bars}|${q.days}|${replay === null}|${data?.days.length ?? 0}`}
-            />
-          ) : null}
-          {loadingInfo?.onScreen && replay === null && (
-            <div className={styles.card} role="status">
-              <span className={styles.spinner} />
-              <b>
-                Downloading {symbol} trade history: {loadingInfo.ready} of {loadingInfo.total} days
-                ready
-              </b>
-              <i className={styles.progress}>
-                <i style={{ width: `${(loadingInfo.ready / loadingInfo.total) * 100}%` }} />
-              </i>
-              <span className={styles.mute}>
-                First time only (BTC is about 25 MB per day). Yesterday comes first; the chart fills
-                in by itself.
-              </span>
-            </div>
-          )}
-          {!loadingInfo?.onScreen &&
-            todayFrom &&
-            replay === null &&
-            viewBars.length > 0 &&
-            viewBars.length < 12 && (
-              <div className={styles.note} role="status">
-                Today is recorded live since {todayFrom} UTC (when the engine started). Earlier
-                hours arrive tomorrow from Binance's archive. Set Days to 2+ to see yesterday.
+        <div className={styles.mainCol}>
+          <div className={styles.main}>
+            {view && viewBars.length > 0 ? (
+              <FootprintChart
+                key={`${pro && prefs.cvd}${pro && prefs.stats}`}
+                symbol={symbol}
+                data={view}
+                bars={shown.bars}
+                mode={pro ? prefs.mode : "bidask"}
+                layers={layers}
+                showCvd={pro && prefs.cvd}
+                showStats={pro && prefs.stats}
+                candleOnly={shown.candleOnly}
+                gapSource={gapSource}
+                centerOn={lesson ? lesson.steps[lesson.k].bar : null}
+                selected={selected}
+                focusT={focusT}
+                fitKey={`${symbol}|${q.bars}|${q.days}|${replay === null}|${data?.days.length ?? 0}`}
+              />
+            ) : null}
+            {loadingInfo?.onScreen && replay === null && (
+              <div className={styles.card} role="status">
+                <span className={styles.spinner} />
+                <b>
+                  Downloading {symbol} trade history: {loadingInfo.ready} of {loadingInfo.total}{" "}
+                  days ready
+                </b>
+                <i className={styles.progress}>
+                  <i style={{ width: `${(loadingInfo.ready / loadingInfo.total) * 100}%` }} />
+                </i>
+                <span className={styles.mute}>
+                  First time only (BTC is about 25 MB per day). Yesterday comes first; the chart
+                  fills in by itself.
+                </span>
               </div>
             )}
-          {!(view && viewBars.length > 0) && (
-            <div className={styles.loading}>
-              <span className={styles.spinner} />
-              {res.error
-                ? `GreenMTM engine: ${res.error}`
-                : data?.pending.length
-                  ? `Downloading Binance tick archive: ${data.pending.length} day(s) left…`
-                  : "Loading order flow…"}
-            </div>
+            {!loadingInfo?.onScreen &&
+              replay === null &&
+              data &&
+              !gapNoteOff &&
+              (todayFrom || data.backfill?.state === "running") && (
+                <div className={guide.gapNote} role="status">
+                  {data.backfill?.state === "running" ? (
+                    <>
+                      <b>
+                        Downloading today's missing ticks from Binance:{" "}
+                        {Math.round(data.backfill.progress * 100)}%
+                      </b>{" "}
+                      ({hm(data.backfill.start)}–{hm(data.backfill.end)} UTC). Until then those
+                      hours show{" "}
+                      {data.gapCandles?.length
+                        ? `${gapSource} candles without a footprint`
+                        : "no data"}
+                      .
+                    </>
+                  ) : data.gapCandles?.length ? (
+                    <>
+                      <b>Today 00:00–{todayFrom} UTC: candles only.</b> No tick data for those hours
+                      {data.backfill?.state === "failed"
+                        ? " (Binance REST refused; retrying in 5 min)"
+                        : ""}
+                      , so they show {gapSource} candles without a footprint.
+                    </>
+                  ) : data.gapPending ? (
+                    <>
+                      <b>Filling 00:00–{todayFrom} UTC</b> with exchange candles…
+                    </>
+                  ) : (
+                    <>
+                      <b>No data 00:00–{todayFrom} UTC.</b> The price jump is missing data, not a
+                      move.
+                    </>
+                  )}{" "}
+                  <span className={styles.mute}>
+                    Tip: keep the engine running 24/7 (npm start) and there are no gaps.
+                  </span>
+                  <button type="button" onClick={() => setGapNoteOff(true)} aria-label="Hide">
+                    ✕
+                  </button>
+                </div>
+              )}
+            {lesson && data && (
+              <LearnCoach
+                lesson={lesson.c}
+                steps={lesson.steps}
+                k={lesson.k}
+                record={data.record}
+                onStep={stepLearn}
+                onClose={endLearn}
+              />
+            )}
+            {!(view && viewBars.length > 0) && (
+              <div className={styles.loading}>
+                <span className={styles.spinner} />
+                {res.error
+                  ? `GreenMTM engine: ${res.error}`
+                  : data?.pending.length
+                    ? `Downloading Binance tick archive: ${data.pending.length} day(s) left…`
+                    : "Loading order flow…"}
+              </div>
+            )}
+          </div>
+          {view && viewBars.length > 0 && (
+            <ChartLegend pro={pro} candles={shown.candleOnly.size > 0} signals={layers.signals} />
           )}
         </div>
-        {view && (
+        {view && !pro && (
+          <SimplePanel
+            data={view}
+            price={price}
+            selected={selected}
+            onSelect={(c) => {
+              setSelected(c);
+              setFocusT(null);
+            }}
+            onLearn={startLearn}
+          />
+        )}
+        {view && pro && (
           <SidePanel
             tab={prefs.tab}
             onTab={(tab) => patch({ tab })}
@@ -443,6 +634,7 @@ const OrderFlowPage: React.FC = () => {
               setSelected(null);
             }}
             traded={traded}
+            price={price}
           />
         )}
       </div>
@@ -497,10 +689,11 @@ const OrderFlowPage: React.FC = () => {
               type="button"
               onClick={() => {
                 setPlaying(false);
-                setReplay(null);
+                if (lesson) endLearn();
+                else setReplay(null);
               }}
             >
-              Exit replay
+              {lesson ? "Exit Learn" : "Exit replay"}
             </button>
           </div>
         ) : (
@@ -548,7 +741,19 @@ const OrderFlowPage: React.FC = () => {
         )}
       </div>
 
-      {help && <HowToUse onClose={() => setHelp(false)} />}
+      {help && (
+        <HowToUse
+          onClose={() => setHelp(false)}
+          onLearn={
+            lessonPick
+              ? () => {
+                  setHelp(false);
+                  startLearn();
+                }
+              : null
+          }
+        />
+      )}
       {search && (
         <SymbolSearch
           title="Search coins"

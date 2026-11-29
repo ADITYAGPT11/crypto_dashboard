@@ -589,3 +589,24 @@
   font-weight: 700;
   letter-spacing: 3px;
 }
+.mainCol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.tip {
+  position: absolute;
+  z-index: 7;
+  max-width: 280px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(30, 34, 45, 0.98);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}

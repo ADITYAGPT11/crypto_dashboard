@@ -7,6 +7,7 @@ import { useLiquidity } from "../../custom-hooks/useLiquidity";
 import { useNow } from "../../custom-hooks/useNow";
 import { compact, groupTape, tapeSpeed, type TapeOrder } from "../../utils/orderflowView";
 import { SIGNAL_NAME } from "./drawOrderflow";
+import { LatestTestCard, NowCard } from "./Guide";
 import styles from "./OrderFlowPage.module.scss";
 
 export type SideTab = "confirm" | "signals" | "tape" | "dom";
@@ -34,15 +35,19 @@ function RecordLine({ label, r }: { label: string; r: RecordOut }) {
 
 function ConfirmTab(p: {
   data: OrderflowOut;
+  price: number | null;
   selected: ConfirmationOut | null;
   onSelect: (c: ConfirmationOut | null) => void;
 }) {
-  const [onlyFull, setOnlyFull] = useState(false);
+  // Most touches fail a step: show confirmed setups first, every touch on request.
+  const [onlyFull, setOnlyFull] = useState(true);
   const items = [...p.data.confirmations]
     .filter((c) => !onlyFull || c.score === 4)
     .sort((a, b) => b.t - a.t);
   return (
     <div className={styles.tabBody}>
+      <NowCard data={p.data} price={p.price} />
+      <LatestTestCard data={p.data} onShow={(c) => p.onSelect(c)} />
       <div className={styles.model}>
         <b>Context → Arrival → Reaction → Invalidation</b>
         <p>Any step failing ends it. A bounce is not a reaction.</p>
@@ -58,8 +63,8 @@ function ConfirmTab(p: {
         </div>
       </div>
       <label className={styles.check}>
-        <input type="checkbox" checked={onlyFull} onChange={() => setOnlyFull((v) => !v)} /> Only
-        4/4
+        <input type="checkbox" checked={!onlyFull} onChange={() => setOnlyFull((v) => !v)} /> Show
+        every touch ({p.data.confirmations.length}), not only 4/4
       </label>
       <ul className={styles.list}>
         {items.map((c) => {
@@ -129,7 +134,13 @@ function ConfirmTab(p: {
             </li>
           );
         })}
-        {items.length === 0 && <li className={styles.empty}>No level touched in view yet.</li>}
+        {items.length === 0 && (
+          <li className={styles.empty}>
+            {onlyFull
+              ? "No confirmed (4/4) setup in view. Most touches fail a step: that is the filter working."
+              : "No level touched in view yet."}
+          </li>
+        )}
       </ul>
     </div>
   );
@@ -356,6 +367,7 @@ const SidePanel: React.FC<{
   focus: number | null;
   onFocus: (t: number) => void;
   traded: Map<number, [number, number]>;
+  price: number | null;
 }> = (p) => (
   <aside className={styles.side}>
     <div className={styles.tabs} role="tablist">
@@ -379,7 +391,7 @@ const SidePanel: React.FC<{
       ))}
     </div>
     {p.tab === "confirm" && (
-      <ConfirmTab data={p.data} selected={p.selected} onSelect={p.onSelect} />
+      <ConfirmTab data={p.data} price={p.price} selected={p.selected} onSelect={p.onSelect} />
     )}
     {p.tab === "signals" && (
       <SignalsTab signals={p.data.signals} focus={p.focus} onFocus={p.onFocus} />
