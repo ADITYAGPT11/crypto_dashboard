@@ -11,6 +11,9 @@ statistics, no execution.
 
 ## Next up (details in `ROADMAP.md`)
 
+0. **Order flow & volume module (M10)**: research done (poxisFX method + ATAS tools), spec and
+   5-phase plan in `docs/product/modules/M10-order-flow.md`; next is phase 1, the footprint
+   engine (aggTrades collector + history).
 1. Owner: try the new symbol search and the one-pattern chart on live data.
 2. Owner: run `npm start` where Binance is reachable; check the heatmap recorder goes live.
 3. Measure the double-confirmation rule (backtest + Wilson range) before calling it an edge.

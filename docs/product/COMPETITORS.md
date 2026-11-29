@@ -125,6 +125,9 @@ heatmap rendering per the flowmap candidate in TOOLING.
 
 ## 4. Rebuild order (free, crypto, measured)
 
+Superseded in detail by `modules/M10-order-flow.md` (ATAS settings and the poxisFX method, read
+2026-11-29); the order below still holds.
+
 Ordered by value ÷ effort. Each detector that produces a signal goes through `engine.analyze`,
 gets a mirrored twin and invariant tests, and shows up in Pattern stats; display-only views do not.
 
