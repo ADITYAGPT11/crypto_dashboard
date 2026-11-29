@@ -4,7 +4,8 @@
 > confirmations** backed by deep research, historical backtesting, forward testing, mathematical
 > edge, statistical probability, technical analysis, news impact and risk management.
 >
-> **Today it is:** a React app (crypto only) with two pages, **Dashboard** (overview, market table, scanner) and **Chart** (one
+> **Today it is:** a React app (crypto only): **Dashboard** (overview, market table, scanner),
+> **Order Flow** (ATAS-style footprint + poxisFX confirmation model, M10) and **Chart** (one
 > pattern at a time, smart symbol search), plus the **GreenMTM engine** (`backend/`, Python) that
 > owns every rule: patterns, zones, order blocks and a six-item checklist shown as "4/6". No
 > trade plan, no win-rate statistics. Read `docs/context/STATUS.md` first.

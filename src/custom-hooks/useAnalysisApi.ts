@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { ApiResource, ResourceState } from "../services/ApiResource";
 import { analysisApi, analysisKey, scannerKey } from "../services/AnalysisApi";
-import type { AnalysisOut, CatalogOut, ScannerOut } from "../api/schema";
+import type { AnalysisOut, CatalogOut, OrderflowOut, ScannerOut } from "../api/schema";
 import type { CandleInterval } from "../types/marketData";
 
 const IDLE: ResourceState<never> = { data: null, error: null, loading: false, updatedAt: null };
@@ -34,4 +34,34 @@ export function useScanner(
   symbols: readonly string[],
 ): ResourceState<ScannerOut> {
   return useResource(analysisApi().scanner, scannerKey(tf, zoneTf, symbols));
+}
+
+/** Order-flow query sent to the engine (see `/api/v1/orderflow`). */
+export interface OrderflowQuery {
+  bars: "1m" | "5m" | "15m" | "30m" | "1h" | "vol";
+  days: number;
+  ratio: number;
+  stacked: number;
+  big: "strong" | "medium" | "weak";
+  /** Row size in ticks (null: automatic). */
+  rows: number | null;
+}
+
+export function orderflowKey(symbol: string, q: OrderflowQuery): string {
+  const p = new URLSearchParams({
+    bars: q.bars,
+    days: String(q.days),
+    ratio: String(q.ratio),
+    stacked: String(q.stacked),
+    big: q.big,
+  });
+  if (q.rows) p.set("rows", String(q.rows));
+  return `${symbol}?${p.toString()}`;
+}
+
+export function useOrderflow(
+  symbol: string | null,
+  q: OrderflowQuery,
+): ResourceState<OrderflowOut> {
+  return useResource(analysisApi().orderflow, symbol ? orderflowKey(symbol, q) : null);
 }

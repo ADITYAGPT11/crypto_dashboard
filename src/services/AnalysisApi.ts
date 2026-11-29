@@ -6,7 +6,7 @@
  *   patterns appear as live candles complete;
  * - scanner: after each candle close; catalogue: once.
  */
-import type { AnalysisOut, CatalogOut, ScannerOut } from "../api/schema";
+import type { AnalysisOut, CatalogOut, OrderflowOut, ScannerOut } from "../api/schema";
 import { apiGet } from "../api/client";
 import type { CandleInterval } from "../types/marketData";
 import { setCatalog } from "../utils/patternLabels";
@@ -42,6 +42,18 @@ function createResources() {
         return apiGet<AnalysisOut>(`/analysis/${symbol}`, { tf, zoneTf, limit: CHART_LIMIT });
       },
       refreshIn: (_d, key, now) => untilNextClose(key.split("|")[1] as CandleInterval, now),
+    }),
+    // Order flow (M10): key = "SYMBOL?query". Every 3 s while archive days download, then
+    // every 20 s (today's trades are recorded live by the engine).
+    orderflow: new ApiResource<OrderflowOut>({
+      fetch: (key) => {
+        const [symbol, query] = key.split("?");
+        return apiGet<OrderflowOut>(
+          `/orderflow/${symbol}`,
+          Object.fromEntries(new URLSearchParams(query)),
+        );
+      },
+      refreshIn: (d) => (d.pending.length ? 3_000 : 20_000),
     }),
     scanner: new ApiResource<ScannerOut>({
       fetch: (key) => {

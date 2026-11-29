@@ -13,14 +13,29 @@ from typing import Literal
 from greenmtm.analysis.candlesticks import detect_candlesticks
 from greenmtm.analysis.chart_patterns import detect_chart_patterns
 from greenmtm.analysis.checklist import Checklist, checker, formation_volume
+from greenmtm.analysis.confirmation import COMPOSITE_SESSIONS, ModelResult
+from greenmtm.analysis.confirmation import run as run_model
 from greenmtm.analysis.indicators import atr
 from greenmtm.analysis.location import locate
+from greenmtm.analysis.orderflow import (
+    BigTrade,
+    Signal,
+    Stack,
+    big_trades,
+    cell_floors,
+    detect,
+    failed_auctions,
+)
+from greenmtm.analysis.orderflow import Params as FlowParams
+from greenmtm.analysis.profile import Profile, SessionInfo, composite, naked_pocs, session_infos
 from greenmtm.analysis.smc import detect_fvgs, detect_structure
 from greenmtm.analysis.sweeps import detect_sweeps
 from greenmtm.analysis.trendlines import detect_trendline_patterns
 from greenmtm.analysis.types import Levels, Location, PatternHit
 from greenmtm.analysis.zones import detect_zones
-from greenmtm.common.series import Series, mirror
+from greenmtm.common.series import FloatArray, Series, mirror
+from greenmtm.orderflow.footprint import Footprint
+from greenmtm.orderflow.ticks import DayData
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,3 +100,46 @@ def analyze(
             Occurrence(hit, location, check(hit, location), formation_volume(s, hit))
         )
     return Analysis(s, lv_series, occurrences, lv)
+
+
+# ------------------------------------------------------------------ order flow (M10)
+
+
+@dataclass(frozen=True, slots=True)
+class OrderflowAnalysis:
+    fp: Footprint
+    sessions: list[SessionInfo]
+    composite: Profile | None
+    #: (price, session start) of POCs no later bar traded through.
+    naked: list[tuple[float, int]]
+    signals: list[Signal]
+    stacks: list[Stack]
+    big_trades: list[BigTrade]
+    model: ModelResult
+    #: Imbalance volume floor per bar (the trailing 70th percentile of cell sizes).
+    floors: FloatArray
+
+
+def analyze_orderflow(
+    fp: Footprint, days: list[DayData], params: FlowParams | None = None, intensity: float = 99.9
+) -> OrderflowAnalysis:
+    """The ONE entry point for order-flow rules: profiles and state, footprint detectors,
+    failed auctions, big trades and the confirmation model, all on the same footprint."""
+    params = params or FlowParams()
+    infos = session_infos(fp)
+    signals, stacks = detect(fp, params)
+    signals = sorted(
+        [*signals, *failed_auctions(fp, infos)], key=lambda s: (s.known, s.bar, s.kind)
+    )
+    end = fp.bars[-1].end if fp.bars else 0
+    return OrderflowAnalysis(
+        fp=fp,
+        sessions=infos,
+        composite=composite(fp, infos, len(infos), COMPOSITE_SESSIONS),
+        naked=naked_pocs(fp, infos, end),
+        signals=signals,
+        stacks=stacks,
+        big_trades=big_trades(fp, days, intensity),
+        model=run_model(fp, infos, signals, stacks),
+        floors=cell_floors(fp),
+    )

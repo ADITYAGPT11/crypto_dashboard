@@ -8,8 +8,11 @@ from collections.abc import AsyncGenerator
 from typing import Annotated
 
 from fastapi import APIRouter, FastAPI, HTTPException, Query
+from fastapi.middleware.gzip import GZipMiddleware
 
 from greenmtm.analysis.catalog import RULESET_VERSION
+from greenmtm.analysis.orderflow import Params as FlowParams
+from greenmtm.api.orderflow_service import OrderflowService
 from greenmtm.api.schemas import (
     AnalysisOut,
     CandlesOut,
@@ -18,6 +21,7 @@ from greenmtm.api.schemas import (
     DepthFeedOut,
     DepthOut,
     HealthOut,
+    OrderflowOut,
     ScannerOut,
 )
 from greenmtm.api.service import BadRequest, Service, now_ms
@@ -25,6 +29,9 @@ from greenmtm.common.timeframes import Timeframe, parse_timeframe
 from greenmtm.common.universe import is_canonical
 from greenmtm.config import Settings
 from greenmtm.depth.recorder import DepthRecorder
+from greenmtm.orderflow.footprint import BAR_MINUTES, BarType
+from greenmtm.orderflow.recorder import TradeRecorder
+from greenmtm.orderflow.ticks import BinanceTickArchive
 
 log = logging.getLogger(__name__)
 
@@ -47,22 +54,36 @@ def create_app(
     settings: Settings | None = None,
     service: Service | None = None,
     recorder: DepthRecorder | None = None,
+    orderflow: OrderflowService | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     svc = service or Service(settings)
     depth = recorder
     if depth is None and settings.record_depth:
         depth = DepthRecorder(svc.store, settings.depth_symbols, retention_days=settings.depth_days)
+    flow = orderflow
+    if flow is None:
+        trades = TradeRecorder(settings.depth_symbols) if settings.record_trades else None
+        flow = OrderflowService(
+            settings.db_path.parent / "orderflow",
+            BinanceTickArchive(),
+            trades,
+            history_days=settings.orderflow_days,
+        )
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         if depth:
             await depth.start()
+        if flow.recorder:
+            await flow.recorder.start()
         try:
             yield
         finally:
             if depth:
                 await depth.stop()
+            if flow.recorder:
+                await flow.recorder.stop()
 
     app = FastAPI(
         title="GreenMTM analysis API",
@@ -71,6 +92,7 @@ def create_app(
         "Read-only: no orders, no predictions; a human decides.",
         lifespan=lifespan,
     )
+    app.add_middleware(GZipMiddleware, minimum_size=4096)
     r = APIRouter(prefix="/api/v1")
 
     @r.get("/health")
@@ -133,6 +155,26 @@ def create_app(
             return svc.analysis(_symbol(symbol), t, _tf(zone_tf) if zone_tf else t, limit)
         except BadRequest as err:
             raise HTTPException(422, str(err)) from err
+
+    @r.get("/orderflow/{symbol}")
+    def orderflow_route(
+        symbol: str,
+        bars: str = "5m",
+        days: Annotated[int, Query(ge=1, le=5)] = 2,
+        rows: Annotated[int | None, Query(ge=1, le=100_000)] = None,
+        volume: Annotated[float | None, Query(gt=0)] = None,
+        ratio: Annotated[float, Query(ge=1.1, le=10)] = 3.0,
+        stacked: Annotated[int, Query(ge=2, le=10)] = 3,
+        zeros: bool = True,
+        big: str = "strong",
+    ) -> OrderflowOut:
+        if bars not in (*BAR_MINUTES, "vol"):
+            raise HTTPException(422, "bars must be 1m, 5m, 15m, 30m, 1h or vol")
+        bar_type: BarType = bars  # type: ignore[assignment]
+        return flow.orderflow(
+            _symbol(symbol), bar_type, days, rows, volume,
+            FlowParams(ratio=ratio, stacked=stacked, count_zero=zeros), big,
+        )  # fmt: skip
 
     @r.get("/scanner")
     def scanner(

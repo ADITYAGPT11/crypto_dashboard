@@ -17,6 +17,16 @@ export interface AnalysisOut {
   structure: StructureOut[];
 }
 
+export interface BigTradeOut {
+  t: number;
+  price: number;
+  qty: number;
+  direction: "long" | "short";
+  low: number;
+  high: number;
+  where: "high" | "low" | "body" | "upperWick" | "lowerWick";
+}
+
 export interface CandlesOut {
   symbol: string;
   tf: string;
@@ -37,6 +47,20 @@ export interface CheckOut {
   label: string;
   passed: boolean;
   detail: string;
+}
+
+export interface ConfirmationOut {
+  t: number;
+  known: number;
+  direction: "long" | "short";
+  levelKind: string;
+  levelLabel: string;
+  levelPrice: number;
+  checks: ModelCheckOut[];
+  score: number;
+  entry: number | null;
+  stop: number | null;
+  outcome: "win" | "loss" | "open" | null;
 }
 
 export interface CoverageOut {
@@ -74,6 +98,43 @@ export interface DepthOut {
   columns: DepthColumnOut[];
 }
 
+export interface FlowSignalOut {
+  kind:
+    | "absorption"
+    | "absorptionRetest"
+    | "exhaustion"
+    | "stackedImbalance"
+    | "trapped"
+    | "divergence"
+    | "failedAuction";
+  direction: "long" | "short";
+  t: number;
+  known: number;
+  price: number;
+  low: number;
+  high: number;
+  detail: string;
+}
+
+export interface FpBarOut {
+  t: number;
+  end: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  volume: number;
+  delta: number;
+  dmax: number;
+  dmin: number;
+  trades: number;
+  bigDelta: number;
+  poc: number;
+  rows: [number, number, number, number][];
+  buyImb: number[];
+  sellImb: number[];
+}
+
 export interface FvgOut {
   kind: "bullish" | "bearish";
   low: number;
@@ -92,6 +153,12 @@ export interface LineOut {
   a: PointOut;
   b: PointOut;
   label: string;
+}
+
+export interface ModelCheckOut {
+  id: "context" | "arrival" | "reaction" | "invalidation";
+  passed: boolean;
+  detail: string;
 }
 
 export interface OccurrenceOut {
@@ -120,6 +187,29 @@ export interface OrderBlockOut {
   broke: number;
 }
 
+export interface OrderflowOut {
+  symbol: string;
+  barType: "1m" | "5m" | "15m" | "30m" | "1h" | "vol";
+  step: number;
+  tick: number;
+  barVolume: number;
+  ruleset: string;
+  days: string[];
+  pending: string[];
+  recording: boolean;
+  bars: FpBarOut[];
+  sessions: SessionOut[];
+  composite: SessionOut | null;
+  nakedPocs: [number, number][];
+  stacks: StackOut[];
+  signals: FlowSignalOut[];
+  bigTrades: BigTradeOut[];
+  confirmations: ConfirmationOut[];
+  record: RecordOut;
+  baseline: RecordOut;
+  byLevel: Record<string, RecordOut>;
+}
+
 export interface PatternOut {
   id: string;
   label: string;
@@ -135,6 +225,14 @@ export interface PointOut {
   label: string;
 }
 
+export interface RecordOut {
+  n: number;
+  wins: number;
+  low: number;
+  high: number;
+  breakEven: number;
+}
+
 export interface ScannerItemOut {
   symbol: string;
   occurrence: OccurrenceOut;
@@ -147,6 +245,33 @@ export interface ScannerOut {
   bars: number;
   items: ScannerItemOut[];
   failed: string[];
+}
+
+export interface SessionOut {
+  start: number;
+  end: number;
+  poc: number;
+  vah: number;
+  val: number;
+  high: number;
+  low: number;
+  hvn: number[];
+  lvn: number[];
+  ibHigh: number | null;
+  ibLow: number | null;
+  singles: [number, number][];
+  complete: boolean;
+  state: "balance" | "imbalanceUp" | "imbalanceDown" | "unknown";
+  reason: string;
+  rows: [number, number][];
+}
+
+export interface StackOut {
+  t: number;
+  direction: "long" | "short";
+  low: number;
+  high: number;
+  broken: number | null;
 }
 
 export interface StructureOut {

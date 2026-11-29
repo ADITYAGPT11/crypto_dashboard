@@ -56,6 +56,7 @@ def settings(tmp_path: Path) -> Settings:
         db_path=tmp_path / "t.sqlite3",
         universe=("AAA-USDT", "BBB-USDT"),
         record_depth=False,
+        record_trades=False,
     )
 
 

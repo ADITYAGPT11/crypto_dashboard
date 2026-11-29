@@ -7,6 +7,7 @@ import DashboardPage from "./components/DashboardPage";
 
 // The chart library is large; load it only when the Chart page opens.
 const ChartPage = lazy(() => import("./components/ChartPage"));
+const OrderFlowPage = lazy(() => import("./components/OrderFlowPage"));
 
 function App() {
   return (
@@ -17,6 +18,8 @@ function App() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/chart" element={<ChartPage />} />
           <Route path="/chart/:symbol" element={<ChartPage />} />
+          <Route path="/orderflow" element={<OrderFlowPage />} />
+          <Route path="/orderflow/:symbol" element={<OrderFlowPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

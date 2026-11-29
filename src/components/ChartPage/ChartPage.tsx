@@ -312,6 +312,7 @@ const ChartPage: React.FC = () => {
           patternsSummary={detectionSummary(config, catalog ?? null)}
           onPatterns={() => setSheet("patterns")}
           onScreenshot={screenshot}
+          onOrderflow={() => navigate(`/orderflow/${symbol}`)}
           onFullscreen={() => void chartCardRef.current?.requestFullscreen?.()}
         />
         <div className={styles.tvBody}>

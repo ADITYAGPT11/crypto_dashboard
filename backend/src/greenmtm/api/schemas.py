@@ -196,3 +196,145 @@ class DepthOut(Out):
     retention_days: int
     feeds: dict[str, DepthFeedOut]
     columns: list[DepthColumnOut]
+
+
+# ------------------------------------------------------------------ order flow (M10)
+
+
+class FpBarOut(Out):
+    """One footprint bar. Rows: [row bottom price, bid (sold), ask (bought), prints]."""
+
+    t: int
+    end: int
+    o: float
+    h: float
+    l: float  # noqa: E741
+    c: float
+    volume: float
+    delta: float
+    #: Running delta's extremes inside the bar.
+    dmax: float
+    dmin: float
+    trades: int
+    #: Delta of big taker orders (top 1% of the day's sizes).
+    big_delta: float
+    poc: float
+    rows: list[tuple[float, float, float, int]]
+    #: Row bottoms flagged as buying / selling imbalances (diagonal ratio, volume floor).
+    buy_imb: list[float]
+    sell_imb: list[float]
+
+
+class SessionOut(Out):
+    start: int
+    end: int
+    poc: float
+    vah: float
+    val: float
+    high: float
+    low: float
+    hvn: list[float]
+    lvn: list[float]
+    ib_high: float | None
+    ib_low: float | None
+    singles: list[tuple[float, float]]
+    complete: bool
+    state: Literal["balance", "imbalanceUp", "imbalanceDown", "unknown"]
+    reason: str
+    #: [row bottom price, volume] for the histogram (sent for the last sessions only).
+    rows: list[tuple[float, float]]
+
+
+class StackOut(Out):
+    t: int
+    direction: Literal["long", "short"]
+    low: float
+    high: float
+    #: Bar time that traded through the zone, or null while it holds.
+    broken: int | None
+
+
+class FlowSignalOut(Out):
+    kind: Literal[
+        "absorption",
+        "absorptionRetest",
+        "exhaustion",
+        "stackedImbalance",
+        "trapped",
+        "divergence",
+        "failedAuction",
+    ]
+    direction: Literal["long", "short"]
+    #: Bar the signal describes, and the bar at whose close it is known (open times).
+    t: int
+    known: int
+    price: float
+    low: float
+    high: float
+    detail: str
+
+
+class BigTradeOut(Out):
+    t: int
+    price: float
+    qty: float
+    direction: Literal["long", "short"]
+    low: float
+    high: float
+    where: Literal["high", "low", "body", "upperWick", "lowerWick"]
+
+
+class ModelCheckOut(Out):
+    id: Literal["context", "arrival", "reaction", "invalidation"]
+    passed: bool
+    detail: str
+
+
+class ConfirmationOut(Out):
+    t: int
+    known: int
+    direction: Literal["long", "short"]
+    level_kind: str
+    level_label: str
+    level_price: float
+    checks: list[ModelCheckOut]
+    #: Checks passed in order (0-4); 4 = confirmed.
+    score: int
+    entry: float | None
+    stop: float | None
+    outcome: Literal["win", "loss", "open"] | None
+
+
+class RecordOut(Out):
+    """Reached +1R before the stop: n resolved, wins, Wilson 95% range, break-even rate."""
+
+    n: int
+    wins: int
+    low: float
+    high: float
+    break_even: float
+
+
+class OrderflowOut(Out):
+    symbol: str
+    bar_type: Literal["1m", "5m", "15m", "30m", "1h", "vol"]
+    step: float
+    tick: float
+    bar_volume: float
+    ruleset: str
+    #: Days in the analysis (ISO dates) and those still downloading from the archive.
+    days: list[str]
+    pending: list[str]
+    #: Today comes from the live recorder (since the service started).
+    recording: bool
+    bars: list[FpBarOut]
+    sessions: list[SessionOut]
+    composite: SessionOut | None
+    naked_pocs: list[tuple[float, int]]
+    stacks: list[StackOut]
+    signals: list[FlowSignalOut]
+    big_trades: list[BigTradeOut]
+    confirmations: list[ConfirmationOut]
+    record: RecordOut
+    baseline: RecordOut
+    by_level: dict[str, RecordOut]
