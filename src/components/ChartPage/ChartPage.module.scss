@@ -1,71 +1,5 @@
 @use "../../styles/page" as *;
 
-.page {
-  @include page;
-}
-.pagehead {
-  @include pagehead;
-}
-.meta {
-  font-family: var(--t-font-data);
-  font-size: 12px;
-}
-.col {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-/* watchlist chips above the chart */
-.wStrip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-%chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 13px;
-  text-decoration: none;
-  cursor: pointer;
-}
-.wChip {
-  @extend %chip;
-  border: 1px solid var(--t-line);
-  background: var(--t-surface);
-  color: var(--t-fg);
-  b {
-    font-weight: 600;
-  }
-  &:hover {
-    border-color: var(--t-line-2);
-  }
-  &[aria-current="page"] {
-    border-color: var(--t-signal);
-    background: var(--t-raised);
-  }
-}
-.wAdd {
-  @extend %chip;
-  border: 1px dashed var(--t-line-2);
-  background: transparent;
-  color: var(--t-muted);
-  &[aria-pressed="true"] {
-    color: var(--t-amber);
-  }
-  &:hover {
-    color: var(--t-fg);
-  }
-}
-
 /* Patterns settings in the chart toolbar */
 .patBtn {
   border: 1px solid var(--t-line-2);
@@ -283,9 +217,12 @@
 /* chart */
 .chartCard {
   position: relative;
-  border-radius: var(--t-radius);
-  border: 1px solid var(--t-line);
-  background: var(--t-well);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border-bottom: 1px solid var(--tv-line);
+  background: var(--tv-bg);
   overflow: hidden;
   &:fullscreen {
     border-radius: 0;
@@ -395,10 +332,8 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 620px;
-  @media (max-width: 760px) {
-    height: 480px;
-  }
+  min-height: 0;
+  background: var(--tv-bg);
 }
 .chartBox {
   position: absolute;
@@ -511,7 +446,7 @@
   gap: 2px;
   padding: 4px 8px;
   border-bottom: 1px solid var(--t-line);
-  background: var(--t-surface);
+  background: var(--t-well);
 }
 .sep {
   width: 1px;
@@ -614,7 +549,10 @@
 }
 
 .chartWithTools {
+  position: relative;
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: stretch;
 }
 .drawBar {
@@ -624,7 +562,7 @@
   gap: 2px;
   padding: 6px 4px;
   border-right: 1px solid var(--t-line);
-  background: var(--t-surface);
+  background: var(--t-well);
   @media (max-width: 760px) {
     display: none;
   }
@@ -1107,5 +1045,321 @@
     svg {
       stroke: var(--t-down);
     }
+  }
+}
+
+/* ---- TradingView-style workspace ---------------------------------------- */
+.tv {
+  /* TradingView dark theme */
+  --tv-bg: #131722;
+  --tv-panel: #1e222d;
+  --tv-line: #2a2e39;
+  --tv-hover: #2a2e39;
+  --tv-text: #d1d4dc;
+  --tv-muted: #787b86;
+  --tv-blue: #2962ff;
+  --tv-up: #089981;
+  --tv-down: #f23645;
+  /* the page's own tokens, re-pointed so toolbars, menus and dialogs match */
+  --t-surface: #1e222d;
+  --t-well: #131722;
+  --t-raised: #2a2e39;
+  --t-line: #2a2e39;
+  --t-line-2: #363a45;
+  --t-inner: #2a2e39;
+  --t-fg: #d1d4dc;
+  --t-muted: #9598a1;
+  --t-faint: #787b86;
+  --t-signal: #2962ff;
+  --t-info-bg: rgba(41, 98, 255, 0.15);
+  --t-up: #089981;
+  --t-down: #f23645;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 65px);
+  min-height: 520px;
+  background: var(--tv-bg);
+  color: var(--tv-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
+  font-size: 13px;
+  @media (max-width: 760px) {
+    height: auto;
+    .chartCard {
+      height: 560px;
+      flex: none;
+    }
+  }
+}
+.tvPanelOpen .chartCard {
+  flex: 1 1 66%;
+}
+.tvBody {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.chartLoading {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid var(--tv-line);
+  border-top-color: var(--tv-blue);
+  animation: tvSpin 0.8s linear infinite;
+}
+@keyframes tvSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.toLatest {
+  position: absolute;
+  z-index: 4;
+  right: 76px;
+  bottom: 38px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--tv-line);
+  background: var(--tv-panel);
+  color: var(--tv-text);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  &:hover {
+    background: var(--tv-hover);
+  }
+}
+.chartError {
+  position: absolute;
+  z-index: 5;
+  top: 40%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: min(520px, 90%);
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--tv-line);
+  background: var(--tv-panel);
+  text-align: center;
+}
+
+/* right-hand watchlist */
+.side {
+  flex: none;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--tv-line);
+  background: var(--tv-bg);
+  @media (max-width: 1000px) {
+    display: none;
+  }
+}
+.sideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--tv-line);
+  b {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  button {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--tv-text);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    &:hover {
+      background: var(--tv-hover);
+    }
+  }
+}
+%wlGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 64px;
+  align-items: center;
+  gap: 6px;
+}
+.wlCols {
+  @extend %wlGrid;
+  padding: 6px 12px;
+  color: var(--tv-muted);
+  font-size: 11px;
+  span + span {
+    text-align: right;
+  }
+}
+.wlList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.wlRow,
+.wlRowOn {
+  position: relative;
+  a {
+    @extend %wlGrid;
+    padding: 7px 12px;
+    color: var(--tv-text);
+    text-decoration: none;
+    font-size: 13px;
+    > span + span {
+      text-align: right;
+    }
+  }
+  &:hover {
+    background: var(--tv-hover);
+  }
+  &:hover .wlDel {
+    opacity: 1;
+  }
+}
+.wlRowOn {
+  background: rgba(41, 98, 255, 0.15);
+  &:hover {
+    background: rgba(41, 98, 255, 0.22);
+  }
+}
+.wlSym {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+  i {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #f7a600;
+    color: #131722;
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  small {
+    color: var(--tv-muted);
+    font-weight: 400;
+    font-size: 11px;
+  }
+}
+.wlDel {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  transform: translateY(-50%);
+  width: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--tv-muted);
+  font-size: 10px;
+  opacity: 0;
+  cursor: pointer;
+  &:hover {
+    color: var(--tv-down);
+  }
+}
+.wlEmpty {
+  padding: 16px 12px;
+  color: var(--tv-muted);
+}
+
+/* bottom bar: date ranges, status, clock, scale */
+.rangeBar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 0 6px;
+  border-top: 1px solid var(--tv-line);
+  background: var(--tv-bg);
+  overflow-x: auto;
+  scrollbar-width: none;
+  button {
+    flex: none;
+    height: 26px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--tv-text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    &:hover {
+      background: var(--tv-hover);
+    }
+    &[aria-pressed="true"] {
+      color: var(--tv-blue);
+    }
+  }
+  .sep {
+    height: 18px;
+  }
+}
+.ranges {
+  display: flex;
+  gap: 2px;
+}
+.rangeStatus {
+  min-width: 0;
+  margin-left: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tv-muted);
+  font-size: 12px;
+  &.warn {
+    color: #f0a35e;
+  }
+}
+.rangeClock {
+  flex: none;
+  padding: 0 6px;
+  color: var(--tv-text);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+/* bottom panel: patterns, liquidity */
+.bottomPanel {
+  flex: 0 1 34%;
+  min-height: 160px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--tv-bg);
+  @media (max-width: 760px) {
+    flex: none;
+  }
+  .card {
+    background: var(--tv-panel);
+    border-color: var(--tv-line);
   }
 }

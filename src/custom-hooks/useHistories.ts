@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { HistoryService, nextClose } from "../services/HistoryService";
+import { HistoryService, nextClose, type HistorySource } from "../services/HistoryService";
 import type { Candle, CandleInterval } from "../types/marketData";
 
 export interface TfHistory {
   candles: Candle[];
   loading: boolean;
   error: string | null;
+  /** Exchange the candles came from (null while loading or failed). */
+  source: HistorySource | null;
 }
 
 const EMPTY: Candle[] = [];
-const LOADING: TfHistory = { candles: EMPTY, loading: true, error: null };
+const LOADING: TfHistory = { candles: EMPTY, loading: true, error: null, source: null };
 
 /**
  * Closed-candle history for one symbol on several timeframes at once. Reloaded just
@@ -45,11 +47,12 @@ export function useHistories(
     for (const tf of list) {
       void svc
         .load(symbol, tf)
-        .then((h) => ({ candles: h.candles, loading: false, error: null }))
+        .then((h) => ({ candles: h.candles, loading: false, error: null, source: h.source }))
         .catch((err: unknown) => ({
           candles: EMPTY,
           loading: false,
           error: err instanceof Error ? err.message : String(err),
+          source: null,
         }))
         .then((state: TfHistory) => {
           if (cancelled) return;

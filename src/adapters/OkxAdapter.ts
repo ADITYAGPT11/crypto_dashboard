@@ -1,7 +1,7 @@
 import EventEmitter from "eventemitter3";
 import { stateAfterClose } from "../utils/connectionState";
 import { BaseWebSocketClient } from "../websocket/BaseWebSocketClient";
-import type { CandleData, CandleInterval, GenericMarketData } from "../types/marketData";
+import type { Candle, CandleData, CandleInterval, GenericMarketData } from "../types/marketData";
 import { normalizeHistory, toCanonicalInterval, toCandle } from "../utils/candleUtils";
 import { parseOkxSymbol, formatCanonicalSymbol } from "../utils/symbolUtils";
 import type { ConnectionStatusPayload } from "../types/connection";
@@ -249,37 +249,7 @@ export class OkxAdapter extends EventEmitter {
     limit = 300,
     afterTs?: number,
   ): Promise<CandleData[]> {
-    const instId = type === "SPOT" ? symbol : `${symbol}-SWAP`;
-    const rows: string[][] = [];
-    // `after` makes OKX return records strictly older than the timestamp.
-    let afterParam = afterTs != null ? String(afterTs) : undefined;
-
-    while (rows.length < limit) {
-      const page = await fetchOkxCandlePage(
-        instId,
-        toOkxBar(interval),
-        Math.min(300, limit - rows.length),
-        afterParam,
-      );
-      if (page.length === 0) break;
-      rows.push(...page);
-      // OKX returns latest-first; last row's ts is the older boundary.
-      const oldestTs = parseInt(page[page.length - 1][0], 10);
-      if (!(oldestTs > 0)) break;
-      afterParam = String(oldestTs);
-    }
-
-    const candles = normalizeHistory(
-      rows.map((row) => ({
-        openTime: parseInt(row[0]),
-        open: parseFloat(row[1]),
-        high: parseFloat(row[2]),
-        low: parseFloat(row[3]),
-        close: parseFloat(row[4]),
-        volume: parseFloat(row[5]),
-        closed: row[8] === "1",
-      })),
-    );
+    const candles = await fetchOkxHistory(symbol, interval, type, limit, afterTs);
     return candles.map((candle) => ({
       exchange: "OKX" as const,
       type: type === "SPOT" ? ("SPOT" as const) : ("FUT" as const),
@@ -288,6 +258,51 @@ export class OkxAdapter extends EventEmitter {
       candle,
     }));
   }
+}
+
+/**
+ * OKX REST candle history, ascending (no key). At most 300 rows per request; larger `limit`s
+ * follow `after` (records strictly older than that time).
+ */
+export async function fetchOkxHistory(
+  symbol: string,
+  interval: CandleInterval,
+  type: "SPOT" | "SWAP",
+  limit = 300,
+  afterTs?: number,
+): Promise<Candle[]> {
+  const instId = type === "SPOT" ? symbol : `${symbol}-SWAP`;
+  const rows: string[][] = [];
+  // `after` makes OKX return records strictly older than the timestamp.
+  let afterParam = afterTs != null ? String(afterTs) : undefined;
+
+  while (rows.length < limit) {
+    const page = await fetchOkxCandlePage(
+      instId,
+      toOkxBar(interval),
+      Math.min(300, limit - rows.length),
+      afterParam,
+    );
+    if (page.length === 0) break;
+    rows.push(...page);
+    // OKX returns latest-first; last row's ts is the older boundary.
+    const oldestTs = parseInt(page[page.length - 1][0], 10);
+    if (!(oldestTs > 0)) break;
+    afterParam = String(oldestTs);
+  }
+
+  const candles = normalizeHistory(
+    rows.map((row) => ({
+      openTime: parseInt(row[0]),
+      open: parseFloat(row[1]),
+      high: parseFloat(row[2]),
+      low: parseFloat(row[3]),
+      close: parseFloat(row[4]),
+      volume: parseFloat(row[5]),
+      closed: row[8] === "1",
+    })),
+  );
+  return candles;
 }
 
 /** One OKX candles API request (no more than 300 rows). */

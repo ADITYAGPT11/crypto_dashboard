@@ -103,21 +103,49 @@ describe("HistoryService fallback", () => {
         throw new Error("Binance history HTTP 451");
       },
       () => 3 * H4,
-      async (symbol, tf, limit) => {
-        fallbackCalls.push(`${symbol}|${tf}|${limit}`);
-        return [0, 1, 2, 3].map((i) => ({
-          openTime: i * H4,
-          open: 1,
-          high: 2,
-          low: 0.5,
-          close: 1.5,
-          volume: 10,
-        }));
-      },
+      [
+        {
+          source: "BINANCE",
+          fetch: async (symbol, tf, limit) => {
+            fallbackCalls.push(`${symbol}|${tf}|${limit}`);
+            return [0, 1, 2, 3].map((i) => ({
+              openTime: i * H4,
+              open: 1,
+              high: 2,
+              low: 0.5,
+              close: 1.5,
+              volume: 10,
+            }));
+          },
+        },
+      ],
     );
     const h = await svc.load("BTC-USDT", "4h", 1);
     expect(fallbackCalls).toEqual(["BTC-USDT|4h|1500"]);
     expect(h.candles.map((c) => c.openTime)).toEqual([0, H4, 2 * H4]); // forming candle dropped
+    expect(h.source).toBe("BINANCE");
+  });
+
+  it("falls through to OKX when Binance and the engine have no such coin", async () => {
+    const tried: string[] = [];
+    const bar = { openTime: 0, open: 1, high: 2, low: 0.5, close: 1.5, volume: 10 };
+    const svc = new HistoryService(
+      async () => {
+        throw new Error("Binance history HTTP 400");
+      },
+      () => 3 * H4,
+      [
+        {
+          source: "BINANCE",
+          fetch: async () => (tried.push("engine"), Promise.reject(new Error("x"))),
+        },
+        { source: "OKX", fetch: async () => (tried.push("okx"), []) },
+        { source: "OKX SPOT", fetch: async () => (tried.push("okx spot"), [bar]) },
+      ],
+    );
+    const h = await svc.load("PEPE-USDT", "4h", 1);
+    expect(tried).toEqual(["engine", "okx", "okx spot"]);
+    expect(h.source).toBe("OKX SPOT");
   });
 
   it("reports the exchange's error when the fallback fails too", async () => {
@@ -126,9 +154,14 @@ describe("HistoryService fallback", () => {
         throw new Error("network");
       },
       () => 0,
-      async () => {
-        throw new Error("service offline");
-      },
+      [
+        {
+          source: "BINANCE",
+          fetch: async () => {
+            throw new Error("service offline");
+          },
+        },
+      ],
     );
     await expect(svc.load("BTC-USDT", "4h", 1)).rejects.toThrow("network");
   });

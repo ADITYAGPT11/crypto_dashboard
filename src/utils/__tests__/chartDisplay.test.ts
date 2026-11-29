@@ -6,6 +6,8 @@ import {
   tfLabel,
   tfLongLabel,
   DEFAULT_CHART_PREFS,
+  pricePrecision,
+  rangeStart,
 } from "../chartDisplay";
 
 const c = (open: number, high: number, low: number, close: number): Candle => ({
@@ -44,11 +46,53 @@ describe("parseChartPrefs", () => {
   it("keeps valid values and falls back otherwise", () => {
     expect(
       parseChartPrefs({ favorites: ["1h", "7m", "1d"], chartType: "area", scale: "log" }),
-    ).toEqual({
+    ).toMatchObject({
       favorites: ["1h", "1d"],
       chartType: "area",
       scale: "log",
     });
     expect(parseChartPrefs(null)).toEqual(DEFAULT_CHART_PREFS);
+  });
+});
+
+describe("pricePrecision", () => {
+  const k = (close: number): Candle => ({
+    openTime: 0,
+    open: close,
+    high: close,
+    low: close,
+    close,
+    volume: 1,
+  });
+  it("reads the tick from exchange prices", () => {
+    expect(pricePrecision([k(59107.1), k(59100), k(59111.3)])).toBe(1);
+    expect(pricePrecision([k(1647.25), k(1650.1)])).toBe(2);
+    expect(pricePrecision([k(0.0000123), k(0.0000121)])).toBe(7);
+    expect(pricePrecision([k(1.2e-7)])).toBe(8);
+  });
+  it("ignores float noise and falls back for whole numbers", () => {
+    expect(pricePrecision([k(0.1 + 0.2)])).toBe(1);
+    expect(pricePrecision([k(60000)])).toBe(2);
+    expect(pricePrecision([])).toBe(0);
+  });
+});
+
+describe("ranges", () => {
+  it("YTD starts on 1 January UTC, 5D five days back, All at zero", () => {
+    const now = Date.UTC(2026, 10, 29, 12);
+    expect(rangeStart("YTD", now)).toBe(Date.UTC(2026, 0, 1));
+    expect(rangeStart("5D", now)).toBe(now - 5 * 86_400_000);
+    expect(rangeStart("All", now)).toBe(0);
+  });
+});
+
+describe("chart prefs", () => {
+  it("remembers interval and panels, with safe defaults", () => {
+    expect(parseChartPrefs({ viewTf: "1h", sidebar: false })).toMatchObject({
+      viewTf: "1h",
+      sidebar: false,
+      bottomPanel: true,
+    });
+    expect(parseChartPrefs({ viewTf: "7x" }).viewTf).toBe("4h");
   });
 });

@@ -2,6 +2,7 @@ import type { Candle, CandleInterval } from "../types/marketData";
 import type { CandlesOut } from "../api/schema";
 import { apiGet } from "../api/client";
 import { INTERVAL_TO_MS, normalizeHistory } from "../utils/candleUtils";
+import { fetchOkxHistory } from "../adapters/OkxAdapter";
 
 /**
  * Deep candle history for analysis (patterns, zones, setup statistics).
@@ -10,8 +11,12 @@ import { INTERVAL_TO_MS, normalizeHistory } from "../utils/candleUtils";
  * backwards, cached per symbol × interval for the session. When Binance is not
  * reachable from the browser, the analysis service's stored candles (`/api/v1/candles`,
  * the same exchange's klines) are used instead, so the chart still shows what the
- * patterns were found on.
+ * patterns were found on. Coins Binance has no perp for (PEPE is `1000PEPE` there, spot-only
+ * listings) come from OKX: its perp, else its spot market.
  */
+
+/** Where a history came from (the chart's legend says so). */
+export type HistorySource = "BINANCE" | "OKX" | "OKX SPOT";
 
 export const INTERVAL_MS: Record<CandleInterval, number> = INTERVAL_TO_MS;
 
@@ -25,6 +30,7 @@ export interface History {
   /** Closed candles only, ascending. */
   candles: Candle[];
   fetchedAt: number;
+  source: HistorySource;
 }
 
 type Fetcher = (url: string) => Promise<unknown>;
@@ -50,6 +56,26 @@ export type Fallback = (
 ) => Promise<Candle[]>;
 
 const BACKEND_TFS: readonly CandleInterval[] = ["15m", "1h", "4h", "1d"];
+
+/** Tried in order when Binance fails; the first with candles wins. */
+export interface SourcedFallback {
+  source: HistorySource;
+  fetch: Fallback;
+}
+
+const OKX_LIMIT = 1440; // OKX's recent-candles endpoint serves about this many rows
+
+export const DEFAULT_FALLBACKS: readonly SourcedFallback[] = [
+  { source: "BINANCE", fetch: (s, tf, limit) => backendFallback(s, tf, limit) },
+  {
+    source: "OKX",
+    fetch: (s, tf, limit) => fetchOkxHistory(s, tf, "SWAP", Math.min(limit, OKX_LIMIT)),
+  },
+  {
+    source: "OKX SPOT",
+    fetch: (s, tf, limit) => fetchOkxHistory(s, tf, "SPOT", Math.min(limit, OKX_LIMIT)),
+  },
+];
 
 export const backendFallback: Fallback = async (symbol, interval, limit) => {
   if (!BACKEND_TFS.includes(interval)) throw new Error(`no stored ${interval} history`);
@@ -86,12 +112,12 @@ export class HistoryService {
   constructor(
     private fetcher: Fetcher = defaultFetcher,
     private now: () => number = Date.now,
-    private fallback: Fallback | null = null,
+    private fallbacks: readonly SourcedFallback[] = [],
   ) {}
 
   static getInstance(): HistoryService {
     if (!HistoryService.instance)
-      HistoryService.instance = new HistoryService(defaultFetcher, Date.now, backendFallback);
+      HistoryService.instance = new HistoryService(defaultFetcher, Date.now, DEFAULT_FALLBACKS);
     return HistoryService.instance;
   }
 
@@ -112,16 +138,18 @@ export class HistoryService {
     this.fetchedAt.delete(key);
     const p = this.fetchPages(symbol, interval, pages)
       .catch(async (err: unknown) => {
-        if (!this.fallback) throw err;
-        try {
-          const candles = await this.fallback(symbol, interval, pages * PAGE_LIMIT);
-          const cutoff = this.now();
-          const closed = candles.filter((c) => c.openTime + INTERVAL_MS[interval] <= cutoff);
-          if (closed.length === 0) throw err;
-          return { symbol, interval, candles: closed, fetchedAt: cutoff };
-        } catch {
-          throw err; // report the exchange's error, not the fallback's
+        for (const fb of this.fallbacks) {
+          try {
+            const candles = await fb.fetch(symbol, interval, pages * PAGE_LIMIT);
+            const cutoff = this.now();
+            const closed = candles.filter((c) => c.openTime + INTERVAL_MS[interval] <= cutoff);
+            if (closed.length > 0)
+              return { symbol, interval, candles: closed, fetchedAt: cutoff, source: fb.source };
+          } catch {
+            // next source
+          }
         }
+        throw err; // report the exchange's error, not the fallbacks'
       })
       .then(
         (h) => {
@@ -170,7 +198,7 @@ export class HistoryService {
     }
     const cutoff = this.now();
     const closed = all.filter((c) => c.openTime + INTERVAL_MS[interval] <= cutoff);
-    return { symbol, interval, candles: closed, fetchedAt: cutoff };
+    return { symbol, interval, candles: closed, fetchedAt: cutoff, source: "BINANCE" };
   }
 }
 
