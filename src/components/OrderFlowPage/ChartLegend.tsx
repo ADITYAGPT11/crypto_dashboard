@@ -52,7 +52,7 @@ const ChartLegend: React.FC<{ show: LegendShow }> = ({ show }) => (
       </span>
     )}
     {show.liqs && (
-      <span title="Liquidations: positions the exchange force-closed (red = longs sold, green = shorts bought), sized by USD. Binance + OKX.">
+      <span title="Liquidations: positions the exchange force-closed (red = longs sold, green = shorts bought), sized by USD. Binance, OKX and Bybit.">
         <i className={styles.swBox} style={{ background: "transparent", color: "#f23645" }}>
           ✕
         </i>

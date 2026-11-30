@@ -7,11 +7,12 @@ import logging
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import APIRouter, FastAPI, HTTPException, Query
+from fastapi import APIRouter, FastAPI, HTTPException, Query, WebSocket
 from fastapi.middleware.gzip import GZipMiddleware
 
 from greenmtm.analysis.catalog import RULESET_VERSION
 from greenmtm.analysis.orderflow import Params as FlowParams
+from greenmtm.api import flow_service
 from greenmtm.api.orderflow_service import OrderflowService
 from greenmtm.api.schemas import (
     AnalysisOut,
@@ -20,6 +21,7 @@ from greenmtm.api.schemas import (
     DepthColumnOut,
     DepthFeedOut,
     DepthOut,
+    FlowOut,
     HealthOut,
     OrderflowOut,
     ScannerOut,
@@ -29,6 +31,8 @@ from greenmtm.common.timeframes import Timeframe, parse_timeframe
 from greenmtm.common.universe import is_canonical
 from greenmtm.config import Settings
 from greenmtm.depth.recorder import DepthRecorder
+from greenmtm.feeds.collector import FlowCollector
+from greenmtm.feeds.store import FlowStore
 from greenmtm.orderflow.backfill import TickBackfill
 from greenmtm.orderflow.footprint import BAR_MINUTES, BarType
 from greenmtm.orderflow.gapfill import GapFiller
@@ -57,6 +61,7 @@ def create_app(
     service: Service | None = None,
     recorder: DepthRecorder | None = None,
     orderflow: OrderflowService | None = None,
+    collector: FlowCollector | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     svc = service or Service(settings)
@@ -80,12 +85,19 @@ def create_app(
             backfill=backfill,
         )
 
+    feeds = collector
+    if feeds is None and settings.record_flow:
+        bases = tuple(dict.fromkeys(s.split("-")[0] for s in settings.depth_symbols))
+        feeds = FlowCollector(FlowStore(svc.store), bases, retention_days=settings.flow_days)
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         if depth:
             await depth.start()
         if flow.recorder:
             await flow.recorder.start()
+        if feeds:
+            await feeds.start()
         try:
             yield
         finally:
@@ -93,6 +105,8 @@ def create_app(
                 await depth.stop()
             if flow.recorder:
                 await flow.recorder.stop()
+            if feeds:
+                await feeds.stop()
 
     app = FastAPI(
         title="GreenMTM analysis API",
@@ -185,6 +199,18 @@ def create_app(
             FlowParams(ratio=ratio, stacked=stacked, count_zero=zeros), big,
         )  # fmt: skip
 
+    @r.get("/flow/{symbol}")
+    async def flow_history(
+        symbol: str,
+        minutes: Annotated[int, Query(ge=1, le=30 * 1440)] = 1440,
+        step: Annotated[int, Query(ge=1, le=240)] = 1,
+    ) -> FlowOut:
+        """Every venue's taker flow per bucket (USD), open interest, funding, liquidations and
+        feed health for one coin. Asking for a coin not collected yet starts collecting it."""
+        if feeds is None:
+            raise HTTPException(503, "multi-venue flow is off (GREENMTM_FLOW_RECORD=0)")
+        return await flow_service.history(feeds, _symbol(symbol), minutes, step, settings.flow_days)
+
     @r.get("/scanner")
     def scanner(
         tf: str = "4h",
@@ -201,4 +227,13 @@ def create_app(
             raise HTTPException(422, str(err)) from err
 
     app.include_router(r)
+
+    @app.websocket("/api/v1/flow/{symbol}/stream")
+    async def flow_stream(ws: WebSocket, symbol: str) -> None:
+        """Live push of every venue's events for one coin (see ``api/flow_service.py``)."""
+        if feeds is None or not is_canonical(symbol.upper()):
+            await ws.close(code=1008)
+            return
+        await flow_service.stream(ws, feeds, symbol.upper())
+
     return app

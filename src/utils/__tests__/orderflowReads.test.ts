@@ -59,6 +59,7 @@ const input = (x: Partial<ReadsInput> = {}): ReadsInput => ({
   oi: [],
   liqs: [],
   funding: null,
+  venues: null,
   ...x,
 });
 const read = (x: ReadsInput, id: string) => flowReads(x).find((r) => r.id === id)!;
@@ -148,15 +149,27 @@ describe("flowReads", () => {
     const liqs = [
       { t: end - 60_000, price: 100, usd: 5_000, side: "short" as const, ex: "OKX" as const },
     ];
-    const r = read(
-      input({ bars, oi, liqs, funding: { pct: 0.01, next: 0, ex: "BINANCE" } }),
-      "positioning",
-    );
-    expect(r.now).toContain("OI +10.00%");
+    const r = read(input({ bars, oi, liqs, funding: { pct: 0.01, venues: 4 } }), "positioning");
+    expect(r.now).toContain("OI all venues +10.00%");
     expect(r.now).toContain("new positions opening with the rise");
-    expect(r.now).toContain("funding +0.0100%");
+    expect(r.now).toContain("funding avg +0.0100% (4 venues)");
     expect(r.now).toContain("shorts $5");
     expect(r.tone).toBe("up");
+  });
+});
+
+describe("all venues", () => {
+  it("adds perps and spot across venues and says whether they agree", () => {
+    const venues = {
+      perp: { delta: -2_000_000, volume: 10_000_000, venues: 4 },
+      spot: { delta: 500_000, volume: 2_000_000, venues: 3 },
+    };
+    const r = read(input({ venues }), "aggression");
+    expect(r.now).toContain("All venues: perps Δ −$2");
+    expect(r.now).toContain("(buys 40%, 4 venues)");
+    expect(r.now).toContain("spot Δ +$500");
+    expect(r.now).toContain("Spot and perps disagree.");
+    expect(read(input(), "aggression").now).not.toContain("All venues");
   });
 });
 

@@ -56,7 +56,7 @@ const WHO: [string, string][] = [
 const LIMITS = [
   "The edge is short: research finds order-flow imbalance explains moves over seconds to minutes, little over hours or days.",
   "The book can lie: resting orders get spoofed or pulled. What traded beats what is shown.",
-  "Crypto is spread over many exchanges: this footprint is Binance perpetual only, and public feeds carry no order ids (no true icebergs).",
+  "Crypto is spread over many exchanges: the footprint is Binance perpetual only; the Δ Venues pane, OI and the Venues tab sum Binance, OKX, Bybit, Coinbase and Delta. Public feeds carry no order ids (no true icebergs).",
   "It is context, not a signal: nothing here predicts price. The 4/4 tab shows its own record against random touches.",
 ];
 

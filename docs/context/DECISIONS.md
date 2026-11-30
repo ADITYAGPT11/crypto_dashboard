@@ -692,3 +692,20 @@ and raw numbers (sums, shares, the textbook price × OI case), never detects a p
 **Learn removed**: it taught the four-step model, which measured below random touches (SOL 38%
 vs 51%, ETH 46% vs 50%, 13 days, 5m); the model stays as the 4/4 tab with its record, and its
 chart markers are off by default. The engine and rule set are unchanged.
+
+### 2026-11-30 · Multi-venue feeds: native adapters in the engine, push to the page
+
+Owner: collect every public feed from several exchanges into one generic structure, in the
+engine, with low latency; free open-source tools allowed. Chosen: (1) **native adapters**
+(`feeds/venues.py`) over `cryptofeed` (3.x is AGPL and needs Python 3.13; 2.4.1 is permissive
+but frozen and misses current Binance stream paths) and over `ccxt` (MIT, but a heavy unified
+layer on the hot path); each parser is pure and tested against captured messages. (2) The hot
+path does no I/O: read frame → `orjson` → parse → `Hub.publish`, sockets with compression off;
+browsers get a WebSocket push, never polling; a slow browser loses its own oldest events, never
+slowing the feeds. Measured: 7.4 µs per message in the engine; the rest of the delay is network
+to the exchanges, shown on the page rather than claimed. (3) Venues are compared in **USD
+notional**, so contract sizes and `1000PEPE`-style listings sum correctly. (4) **Stored per
+minute** (`flow_minutes`, `flow_liqs`, 30 days), not per tick: exchanges publish no history for
+liquidations or per-venue flow, and minute rows are what the page and a future record need. (5)
+Exchange ids grow to `BINANCE | OKX | BYBIT | COINBASE | DELTA` in the engine's feeds and the flow
+API; adapters in `src/adapters/` are unchanged. The browser-side `DerivativesService` is removed.

@@ -117,6 +117,14 @@ Rules carried over from the source: footprints mean little on thin markets, so a
 minimum traded volume before detectors run; footprints are per exchange (Binance perp by
 default), never mixed across venues.
 
+**Multi-venue feeds (2026-11-30, shipped):** `backend/src/greenmtm/feeds/` collects Binance
+(spot + perp), OKX, Bybit (spot + perp each), Coinbase (spot) and Delta (perp) into one generic
+structure (trades, liquidations, OI, funding; base units, USD notional, ms) and pushes it to the
+page over `/api/v1/flow/{symbol}/stream`. What sums across venues: taker delta (perp and spot
+separately), OI, liquidations, funding (mean). What never does: the footprint. Not yet: order
+books from Bybit / Coinbase (the heatmap still uses Binance + OKX + Delta), a "wall fate" read
+(held / eaten / pulled), and any measured record for the all-venue reads.
+
 ## 4 · Gap: what we have vs ATAS
 
 | Area       | Have                                                                | Missing                                                                                                                                                            |

@@ -42,6 +42,19 @@ export interface ReadsInput {
   oi: readonly OiPoint[];
   liqs: readonly Liq[];
   funding: Funding | null;
+  /** Last hour's taker flow summed over every venue (engine `feeds/`), null while loading. */
+  venues: VenueTotals | null;
+}
+
+export interface MarketTotal {
+  delta: number;
+  volume: number;
+  /** Venues that traded in the window. */
+  venues: number;
+}
+export interface VenueTotals {
+  perp: MarketTotal;
+  spot: MarketTotal;
 }
 
 const HOUR = 3_600_000;
@@ -61,12 +74,32 @@ function lastHour(bars: readonly FpBarOut[]): FpBarOut[] {
   return bars.filter((b) => b.end > end - HOUR);
 }
 
-function aggression(bars: readonly FpBarOut[]): Read {
+const share = (t: MarketTotal) => Math.round(((t.volume + t.delta) / 2 / t.volume) * 100);
+const usd = (x: number) => `${x < 0 ? "−" : "+"}$${compact(Math.abs(x))}`;
+
+/** All venues: perps and spot, and whether they agree (spot-led vs leverage-led moves). */
+function allVenues(v: VenueTotals | null): string {
+  if (!v || (v.perp.volume <= 0 && v.spot.volume <= 0)) return "";
+  const bits: string[] = [];
+  if (v.perp.volume > 0)
+    bits.push(`perps Δ ${usd(v.perp.delta)} (buys ${share(v.perp)}%, ${v.perp.venues} venues)`);
+  if (v.spot.volume > 0)
+    bits.push(`spot Δ ${usd(v.spot.delta)} (buys ${share(v.spot)}%, ${v.spot.venues} venues)`);
+  const both = v.perp.volume > 0 && v.spot.volume > 0 && v.perp.delta !== 0 && v.spot.delta !== 0;
+  const agree = both
+    ? Math.sign(v.perp.delta) === Math.sign(v.spot.delta)
+      ? " Spot and perps agree."
+      : " Spot and perps disagree."
+    : "";
+  return ` All venues: ${bits.join(", ")}.${agree}`;
+}
+
+function aggression(bars: readonly FpBarOut[], venues: VenueTotals | null): Read {
   const base = {
     id: "aggression" as const,
     tool: "Delta / CVD",
     question: "Who is hitting market orders, buyers or sellers?",
-    how: "Delta = market buys − market sells. When price and delta disagree (heavy selling but price holds), the aggressors are being absorbed.",
+    how: "Delta = market buys − market sells. When price and delta disagree (heavy selling but price holds), the aggressors are being absorbed. A move bought on spot is usually read as sturdier than one driven by leveraged perps.",
   };
   const h = lastHour(bars);
   const vol = h.reduce((s, b) => s + b.volume, 0);
@@ -78,8 +111,9 @@ function aggression(bars: readonly FpBarOut[]): Read {
   return {
     ...base,
     now:
-      `Last hour: market buys ${Math.round(buyShare * 100)}% of volume (Δ ${delta >= 0 ? "+" : ""}${compact(delta)}), price ${pct(move)}.` +
-      (disagree ? " Price and delta disagree." : ""),
+      `Last hour, Binance perp: market buys ${Math.round(buyShare * 100)}% of volume (Δ ${delta >= 0 ? "+" : ""}${compact(delta)}), price ${pct(move)}.` +
+      (disagree ? " Price and delta disagree." : "") +
+      allVenues(venues),
     tone: disagree ? "flat" : tone(delta),
   };
 }
@@ -251,10 +285,13 @@ function positioning(
   let t: Read["tone"] = "flat";
   if (h.length && oiChg !== null) {
     const move = ((h[h.length - 1].c - h[0].o) / h[0].o) * 100;
-    parts.push(`1h: price ${pct(move)}, OI ${pct(oiChg)} (${oiReading(move, oiChg)})`);
+    parts.push(`1h: price ${pct(move)}, OI all venues ${pct(oiChg)} (${oiReading(move, oiChg)})`);
     t = oiChg >= 0 ? tone(move) : "flat";
   } else parts.push("Open interest loading or unavailable");
-  if (funding) parts.push(`funding ${funding.pct >= 0 ? "+" : ""}${funding.pct.toFixed(4)}%`);
+  if (funding)
+    parts.push(
+      `funding avg ${funding.pct >= 0 ? "+" : ""}${funding.pct.toFixed(4)}% (${funding.venues} venues)`,
+    );
   const end = bars.length ? bars[bars.length - 1].end : 0;
   const l = liqTotals(liqs, end - HOUR);
   if (l.long + l.short > 0)
@@ -266,7 +303,7 @@ function positioning(
 export function flowReads(x: ReadsInput): Read[] {
   return [
     value(x.data, x.price),
-    aggression(x.bars),
+    aggression(x.bars, x.venues),
     absorption(x.data, x.bars),
     imbalance(x.data, x.price),
     liquidity(x.book, x.price),

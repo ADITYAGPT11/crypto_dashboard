@@ -16,6 +16,7 @@ import type { ConfirmationOut, FpBarOut, OrderflowOut } from "../../api/schema";
 import { bigCvd, clusterStats, compact, cvdCandles } from "../../utils/orderflowView";
 import type { BookSample } from "../../utils/liquidityHeatmap";
 import type { LiqBubble } from "../../utils/derivatives";
+import type { VenueBar } from "../../utils/flowFeed";
 import { clearHeatmap, drawDepthProfile, drawHeatmap } from "../ChartPage/drawHeatmap";
 import {
   drawBigTrades,
@@ -38,6 +39,8 @@ import {
 import styles from "./OrderFlowPage.module.scss";
 
 const t = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp;
+const PERP_C = "#4DD0E1";
+const SPOT_C = "#F7C948";
 const UPC = "#089981";
 const DOWNC = "#F23645";
 
@@ -51,6 +54,9 @@ interface Props {
   footprint: boolean;
   layers: Layers;
   showCvd: boolean;
+  /** All-venue CVD pane (USD, session reset): perps and spot summed over every venue. */
+  showVenues: boolean;
+  venueCvd: readonly VenueBar[];
   /** Open-interest pane, and its value at each bar's close (USD). */
   showOi: boolean;
   oi: readonly { t: number; value: number }[];
@@ -83,6 +89,8 @@ const FootprintChart: React.FC<Props> = (p) => {
   const bigRef = useRef<ISeriesApi<SeriesType> | null>(null);
   const statsRef = useRef<ISeriesApi<SeriesType> | null>(null);
   const oiRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const perpRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const spotRef = useRef<ISeriesApi<SeriesType> | null>(null);
   /** Title per lower pane ("OI" is completed with its source when drawn). */
   const paneTitles = useRef<string[]>([]);
   const drawRef = useRef<() => void>(() => {});
@@ -177,6 +185,21 @@ const FootprintChart: React.FC<Props> = (p) => {
       paneTitles.current[pane] = "Delta / CVD · session reset · orange = big orders only";
       pane++;
     }
+    if (p.showVenues) {
+      const usd = { type: "custom" as const, formatter: (v: number) => `$${compact(v)}` };
+      perpRef.current = chart.addSeries(
+        LineSeries,
+        { color: PERP_C, lineWidth: 2, priceLineVisible: false, priceFormat: usd },
+        pane,
+      );
+      spotRef.current = chart.addSeries(
+        LineSeries,
+        { color: SPOT_C, lineWidth: 2, priceLineVisible: false, priceFormat: usd },
+        pane,
+      );
+      paneTitles.current[pane] = "VENUES";
+      pane++;
+    }
     if (p.showOi) {
       oiRef.current = chart.addSeries(
         LineSeries,
@@ -237,6 +260,7 @@ const FootprintChart: React.FC<Props> = (p) => {
       chart.remove();
       chartRef.current = null;
       cvdRef.current = bigRef.current = statsRef.current = oiRef.current = null;
+      perpRef.current = spotRef.current = null;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -293,6 +317,12 @@ const FootprintChart: React.FC<Props> = (p) => {
     }
     requestAnimationFrame(() => drawRef.current());
   }, [p.bars, decimals, p.fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // All-venue CVD: recomputed per stream update (a few hundred bars), set whole.
+  useEffect(() => {
+    perpRef.current?.setData(p.venueCvd.map((x) => ({ time: t(x.t), value: x.perpCvd })));
+    spotRef.current?.setData(p.venueCvd.map((x) => ({ time: t(x.t), value: x.spotCvd })));
+  }, [p.venueCvd]);
 
   // Open interest changes every few minutes: set it whole (a few hundred points).
   useEffect(() => {
@@ -428,11 +458,26 @@ const FootprintChart: React.FC<Props> = (p) => {
         g.fillStyle = "#9598A1";
         g.textAlign = "left";
         g.textBaseline = "top";
-        const title =
-          raw === "OI"
-            ? `Open interest (USD)${p.oiSource ? ` · ${p.oiSource}` : " · unavailable"}`
-            : raw;
-        g.fillText(title, 8, paneTop + 6);
+        if (raw === "VENUES") {
+          // Coloured key: which line is which.
+          let x = 8;
+          for (const [text, color] of [
+            ["Δ all venues (USD, session) · ", "#9598A1"],
+            ["perps", PERP_C],
+            [" · ", "#9598A1"],
+            ["spot", SPOT_C],
+          ] as const) {
+            g.fillStyle = color;
+            g.fillText(text, x, paneTop + 6);
+            x += g.measureText(text).width;
+          }
+        } else {
+          const title =
+            raw === "OI"
+              ? `Open interest (USD)${p.oiSource ? ` · ${p.oiSource}` : " · waiting for venues"}`
+              : raw;
+          g.fillText(title, 8, paneTop + 6);
+        }
       }
       paneTop += pn.getHeight() + 1;
     });

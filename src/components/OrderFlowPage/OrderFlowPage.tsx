@@ -5,17 +5,19 @@ import { useOrderflow, type OrderflowQuery } from "../../custom-hooks/useAnalysi
 import { useLiveTrades } from "../../custom-hooks/useLiveTrades";
 import { useLiquidity } from "../../custom-hooks/useLiquidity";
 import { useDepthHistory } from "../../custom-hooks/useDepthHistory";
-import { useDerivatives } from "../../custom-hooks/useDerivatives";
+import { useFlow } from "../../custom-hooks/useFlow";
 import { mergeSamples } from "../../utils/liquidityHeatmap";
 import { loadJson, saveJson } from "../../utils/chartDisplay";
 import { mergeLiveTrades, replaySlice } from "../../utils/orderflowView";
 import { withGapCandles } from "../../utils/orderflowGuide";
-import { liqBubbles, oiByBar } from "../../utils/derivatives";
+import { liqBubbles, oiByBar, type Funding, type Liq } from "../../utils/derivatives";
+import { median, totalOi, VENUE_NAME, venueCvdByBar, venueRows } from "../../utils/flowFeed";
 import { flowReads } from "../../utils/orderflowReads";
 import SymbolSearch from "../../common-components/SymbolSearch";
 import FootprintChart from "./FootprintChart";
 import { ConfirmTab, DomTab, SignalsTab, TapeTab } from "./SidePanel";
 import ReadsPanel from "./ReadsPanel";
+import VenuesPanel from "./VenuesPanel";
 import OrderFlowGuide from "./OrderFlowGuide";
 import ChartLegend from "./ChartLegend";
 import guide from "./Guide.module.scss";
@@ -40,6 +42,8 @@ interface Tools {
   oi: boolean;
   liqs: boolean;
   big: boolean;
+  /** Perp and spot CVD summed over every venue (engine feeds). */
+  venues: boolean;
 }
 
 /** Engine overlays on top of the tools. */
@@ -53,7 +57,7 @@ interface Overlays {
   stats: boolean;
 }
 
-type Tab = "reads" | "book" | "tape" | "signals" | "setups";
+type Tab = "reads" | "venues" | "book" | "tape" | "signals" | "setups";
 
 interface Prefs {
   q: OrderflowQuery;
@@ -74,6 +78,7 @@ const DEFAULT: Prefs = {
     oi: true,
     liqs: true,
     big: true,
+    venues: true,
   },
   overlays: {
     levels: true,
@@ -121,14 +126,19 @@ const TOOL_CHIPS: [keyof Tools, string, string][] = [
     "Delta / CVD pane: market buys − sells, added up from the session start. Answers: is aggression growing or fading?",
   ],
   [
+    "venues",
+    "Δ Venues",
+    "All-venue CVD pane: perps and spot summed over Binance, OKX, Bybit, Coinbase and Delta (USD). Answers: is the whole market buying, and is it spot or leverage?",
+  ],
+  [
     "oi",
     "OI",
-    "Open interest pane (Binance, else OKX). Answers: are positions opening or closing?",
+    "Open interest pane: the sum over every venue that reports it. Answers: are positions opening or closing?",
   ],
   [
     "liqs",
     "✕ Liqs",
-    "Liquidations on the chart (Binance + OKX): forced closes. Answers: who is being forced out?",
+    "Liquidations on the chart (Binance, OKX, Bybit): forced closes. Answers: who is being forced out?",
   ],
   [
     "big",
@@ -149,6 +159,7 @@ const OVERLAY_LABEL: [keyof Overlays, string][] = [
 
 const TABS: [Tab, string, string][] = [
   ["reads", "Reads", "What each standard use of order flow shows right now"],
+  ["venues", "Venues", "Every exchange side by side: flow, open interest, funding, latency"],
   ["book", "Book", "Order book (DOM): resting bids and asks, and what traded at each price today"],
   ["tape", "Tape", "Time & sales: every market order, merged per taker, with a size filter"],
   [
@@ -213,7 +224,7 @@ const OrderFlowPage: React.FC = () => {
     () => (tools.heatmap ? mergeSamples(depthHistory.samples, liquidity.samples) : null),
     [tools.heatmap, depthHistory.samples, liquidity.samples],
   );
-  const deriv = useDerivatives(symbol);
+  const flowSnap = useFlow(symbol);
   const liveTrades = useLiveTrades(data && intervalMs && replay === null ? symbol : null, asOf);
   const bars: FpBarOut[] = useMemo(() => {
     if (!data) return [];
@@ -239,13 +250,40 @@ const OrderFlowPage: React.FC = () => {
   const price = viewBars.length ? viewBars[viewBars.length - 1].c : null;
   // Positioning never runs ahead of the bars on screen (replay included).
   const until = viewBars.length ? viewBars[viewBars.length - 1].end : 0;
-  const oiPoints = useMemo(
-    () => deriv.oi.points.filter((p) => p.t <= until),
-    [deriv.oi.points, until],
+  // Every venue (engine `feeds/`): recomputed when a stream frame lands (`flowSnap.version`).
+  const flowMinutes = useMemo(
+    () => [...flowSnap.flow.minutes.values()].filter((m) => m.t < until),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [flowSnap.version, until],
   );
-  const liqList = useMemo(
-    () => deriv.liqs.list.filter((l) => l.t < until),
-    [deriv.liqs.list, until],
+  const oiPoints = useMemo(() => {
+    // Only points summing the same venues as the newest one: a venue that starts reporting
+    // later would otherwise look like a jump in open interest.
+    const pts = totalOi(flowMinutes);
+    const n = pts.length ? pts[pts.length - 1].venues : 0;
+    return pts.filter((p) => p.venues === n);
+  }, [flowMinutes]);
+  const liqList: Liq[] = useMemo(
+    () =>
+      flowSnap.flow.liqs
+        .filter((l) => l.t < until)
+        .map((l) => ({ t: l.t, price: l.px, usd: l.usd, side: l.side, ex: l.venue })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [flowSnap.version, until],
+  );
+  const funding: Funding | null = useMemo(() => {
+    const xs = [...flowSnap.flow.funding.values()].map((f) => f.pct);
+    return xs.length ? { pct: xs.reduce((s, x) => s + x, 0) / xs.length, venues: xs.length } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flowSnap.version]);
+  const venueTotals = useMemo(() => {
+    if (!flowMinutes.length) return null;
+    const r = venueRows(flowMinutes, until);
+    return { perp: r.perp, spot: r.spot };
+  }, [flowMinutes, until]);
+  const venueCvd = useMemo(
+    () => (tools.venues ? venueCvdByBar(shown.bars, flowMinutes) : []),
+    [tools.venues, shown.bars, flowMinutes],
   );
   const oiSeries = useMemo(() => oiByBar(shown.bars, oiPoints), [shown.bars, oiPoints]);
   const bubbles = useMemo(
@@ -263,10 +301,11 @@ const OrderFlowPage: React.FC = () => {
             book,
             oi: oiPoints,
             liqs: liqList,
-            funding: replay === null ? deriv.funding : null,
+            funding: replay === null ? funding : null,
+            venues: venueTotals,
           })
         : [],
-    [view, viewBars, price, book, oiPoints, liqList, deriv.funding, replay],
+    [view, viewBars, price, book, oiPoints, liqList, funding, venueTotals, replay],
   );
 
   useEffect(() => {
@@ -361,12 +400,17 @@ const OrderFlowPage: React.FC = () => {
     imbalanceDown: "Imbalance ↓",
     unknown: "State unknown",
   }[state];
-  const oiSource =
-    deriv.oi.ex === "BINANCE"
-      ? "Binance"
-      : deriv.oi.ex === "OKX"
-        ? "OKX, since page open (Binance refused)"
-        : "";
+  // Which venues the total open interest sums (the newest minute each reported).
+  const oiVenues = useMemo(() => {
+    const seen = new Set<string>();
+    for (const m of flowMinutes)
+      if (m.market === "FUT" && m.oi !== null && m.oi !== undefined) seen.add(m.venue);
+    return [...seen].map((v) => VENUE_NAME[v] ?? v).sort();
+  }, [flowMinutes]);
+  const oiSource = oiVenues.length ? `sum of ${oiVenues.join(", ")}` : "";
+  const liveVenues = flowSnap.flow.venues.filter((v) => v.feeds.some((f) => f.state === "live"));
+  const lagTotal = median(flowSnap.flow.lagTotal);
+  const lagEngine = median(flowSnap.flow.lagEngine);
   const ready = view && viewBars.length > 0;
 
   return (
@@ -457,9 +501,9 @@ const OrderFlowPage: React.FC = () => {
             type="button"
             aria-expanded={menu === "settings"}
             onClick={() => setMenu((m) => (m === "settings" ? null : "settings"))}
-            title="Imbalance ratio, stack size, big-trade filter, days shown"
+            title="Settings: imbalance ratio, stack size, big-trade filter, days shown"
           >
-            ⚙ Settings ▾
+            ⚙ ▾
           </button>
           {menu === "settings" && (
             <div className={styles.menu}>
@@ -528,8 +572,12 @@ const OrderFlowPage: React.FC = () => {
           ⏵ Replay
         </button>
         <span className={styles.grow} />
-        <button type="button" onClick={() => setHelp(true)} title="The idea, the tools, the uses">
-          ? What is order flow
+        <button
+          type="button"
+          onClick={() => setHelp(true)}
+          title="What is order flow: the idea, the seven tools, how traders use them, the limits"
+        >
+          ? Guide
         </button>
         <button
           type="button"
@@ -545,7 +593,7 @@ const OrderFlowPage: React.FC = () => {
           <div className={styles.main}>
             {view && ready ? (
               <FootprintChart
-                key={`${tools.cvd}${tools.oi}${overlays.stats}`}
+                key={`${tools.cvd}${tools.venues}${tools.oi}${overlays.stats}`}
                 symbol={symbol}
                 data={view}
                 bars={shown.bars}
@@ -553,6 +601,8 @@ const OrderFlowPage: React.FC = () => {
                 footprint={tools.footprint}
                 layers={layers}
                 showCvd={tools.cvd}
+                showVenues={tools.venues}
+                venueCvd={venueCvd}
                 showOi={tools.oi}
                 oi={oiSeries}
                 oiSource={oiSource}
@@ -689,6 +739,9 @@ const OrderFlowPage: React.FC = () => {
                 }}
               />
             )}
+            {prefs.tab === "venues" && (
+              <VenuesPanel flow={flowSnap.flow} conn={flowSnap.conn} until={until} />
+            )}
             {prefs.tab === "setups" && (
               <ConfirmTab
                 data={view}
@@ -796,17 +849,19 @@ const OrderFlowPage: React.FC = () => {
                   </span>
                 );
               })}
-              <span
+              <button
+                type="button"
                 className={
                   styles[
-                    `feed_${deriv.oi.state === "ok" ? "live" : deriv.oi.state === "loading" ? "connecting" : "down"}`
+                    `feed_${flowSnap.conn === "live" && liveVenues.length ? "live" : flowSnap.conn === "offline" ? "down" : "connecting"}`
                   ]
                 }
-                title={`Open interest: ${deriv.oi.state}${oiSource ? ` from ${oiSource}` : ""}. Liquidations: Binance ${deriv.liqs.feeds.BINANCE}, OKX ${deriv.liqs.feeds.OKX}.`}
+                onClick={() => patch({ tab: "venues" })}
+                title={`Engine venue stream: ${flowSnap.conn}${flowSnap.error ? ` (${flowSnap.error})` : ""}. ${liveVenues.length} of ${flowSnap.flow.venues.length} venues live. Median delay: exchange → this page ${lagTotal === null ? "–" : `${Math.round(lagTotal)} ms`}, engine → this page ${lagEngine === null ? "–" : `${Math.round(lagEngine)} ms`}. Includes clock differences between the exchange and this computer.`}
               >
-                <i />
-                OI · liqs
-              </span>
+                <i />⚡ {liveVenues.length}/{flowSnap.flow.venues.length || 5} venues
+                {lagTotal !== null ? ` · ${Math.round(lagTotal)} ms` : ""}
+              </button>
             </span>
             <span className={styles.grow} />
             {data && (

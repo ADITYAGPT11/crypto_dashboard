@@ -1,0 +1,82 @@
+/* Venues: every exchange side by side (inside the Order Flow side panel). */
+.panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.flow {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  caption {
+    margin-bottom: 4px;
+    color: #b2b5be;
+    font-size: 11px;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  th {
+    color: #9598a1;
+    font-weight: 400;
+    text-align: right;
+    padding: 3px 4px;
+    border-bottom: 1px solid #2a2e39;
+  }
+  td {
+    padding: 4px;
+    text-align: right;
+    white-space: nowrap;
+    border-bottom: 1px solid rgba(42, 46, 57, 0.6);
+  }
+  th:first-child,
+  td:first-child {
+    text-align: left;
+  }
+  small {
+    color: #9598a1;
+  }
+}
+.total td {
+  font-weight: 700;
+  border-top: 1px solid #2a2e39;
+}
+.up {
+  color: #089981;
+}
+.down {
+  color: #f23645;
+}
+.mute {
+  color: #9598a1;
+}
+%dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.dotLive {
+  @extend %dot;
+  background: #089981;
+}
+.dotPart {
+  @extend %dot;
+  background: #f0a35e;
+}
+.dotDown {
+  @extend %dot;
+  background: #f23645;
+}
+.foot {
+  margin: 0;
+  color: #9598a1;
+  font-size: 11px;
+  line-height: 1.45;
+}

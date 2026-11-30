@@ -10,7 +10,7 @@ export default defineConfig({
     port: 3000,
     // Dev only, same origin for the browser: /api/v1 is the GreenMTM engine (:8000, `npm run api`).
     proxy: {
-      "/api/v1": { target: "http://localhost:8000" },
+      "/api/v1": { target: "http://localhost:8000", ws: true },
     },
   },
   lint: {

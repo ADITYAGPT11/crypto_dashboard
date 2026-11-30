@@ -25,9 +25,9 @@ statistics, no execution.
 | Check               | State                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                    |
-| `npm test`          | ✅ 305 tests, 36 files                                                                |
+| `npm test`          | ✅ 305 tests, 37 files                                                                |
 | `npm run build`     | ✅                                                                                    |
-| `npm run api:check` | ✅ 229 tests                                                                          |
+| `npm run api:check` | ✅ 246 tests                                                                          |
 | App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)                |
 | Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX |
 | Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                         |
@@ -62,18 +62,27 @@ statistics, no execution.
 - **Order Flow** (`/orderflow/:symbol`, M10), organised by the **seven standard tools**, each a
   toolbar chip (hover = the question it answers): **Footprint** (Bid × Ask / Delta / Volume /
   Profile cells, 1m–1h or volume bars), **▦ Heatmap** (Binance + OKX + Delta books), **▤ Profile**,
-  **Δ CVD** pane (session reset + big-order CVD), **OI** pane (Binance history, else OKX snapshots
-  since page open), **✕ Liqs** (Binance stream + OKX, sized ✕ markers), **● Big** trades.
-  **Overlays ▾**: yesterday's / today's levels, HVN / LVN, stacked zones, engine signals
-  (A R E T D F), 4/4 setups (off by default), cluster statistics. **⚙ Settings ▾**: imbalance
-  ratio, stack, big filter, days. Side tabs: **Reads** (one observation per standard use: value,
-  aggression, absorption, imbalance, liquidity, big players, positioning incl. funding and the
-  price × OI textbook case; "Show ↗" jumps to the bar), **Book** (DOM), **Tape**, **Signals**,
-  **4/4** (the model, with its record vs every touch). **? What is order flow** = the idea, the
-  tools, how traders use them, the limits. Replay keeps OI and liquidations at the replayed bar.
+  **Δ CVD** pane (Binance perp, session reset + big-order CVD), **Δ Venues** pane (perp and spot
+  CVD summed over every venue, USD), **OI** pane (sum of every venue that reports it), **✕ Liqs**
+  (Binance, OKX, Bybit; sized ✕ markers), **● Big** trades. **Overlays ▾**: yesterday's / today's
+  levels, HVN / LVN, stacked zones, engine signals (A R E T D F), 4/4 setups (off by default),
+  cluster statistics. **⚙ ▾** settings: imbalance ratio, stack, big filter, days. Side tabs:
+  **Reads** (one observation per standard use: value, aggression incl. all venues and spot vs
+  perps, absorption, imbalance, liquidity, big players, positioning incl. average funding and the
+  price × OI textbook case; "Show ↗" jumps to the bar), **Venues** (every exchange side by side:
+  last hour's flow, OI, funding, liquidations, feed health, latency), **Book** (DOM), **Tape**,
+  **Signals**, **4/4** (the model, with its record vs every touch). Status bar **⚡ n/5 venues ·
+  ms** (median exchange → page delay). **? Guide** = what order flow is, the tools, the uses, the
+  limits. Replay keeps OI and liquidations at the replayed bar.
+- **Multi-venue feeds** (engine `feeds/`, 24/7 in the API process): Binance (spot + perp),
+  OKX, Bybit (spot + perp each), Coinbase (spot), Delta (perp) → one generic structure (trades,
+  liquidations, open interest, funding); pushed to the page over a WebSocket (no polling) and kept
+  per minute in SQLite (`flow_minutes`, `flow_liqs`, 30 days). Engine work per message 7.4 µs;
+  exchange → engine median 30–150 ms by venue (network, from the sandbox).
   History: Binance aggTrades archive (12 days); today from the live recorder; hours with no
   ticks show **candles only** (Binance 1m klines, else OKX), hatched, never analysed.
-- **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth}` on :8000.
+- **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow}` on
+  :8000, plus the WebSocket `/api/v1/flow/{symbol}/stream`.
 - **Claude Code skills** (`.claude/skills/`): `visual-brief` (replies: visual + ≤ 5 bullets),
   `double-confirm` (crypto: pattern 4+/6, then a later close beyond the signal candle on 1.5×
   volume). Crypto only.
@@ -86,9 +95,22 @@ statistics, no execution.
 2. **The checklist and the double confirmation are not measured**: observations, not
    probabilities.
 3. Order-book heatmap adds Binance + OKX + Delta within ±2% of mid; Delta is USD-quoted.
-4. Delta funding-rate units unverified.
+4. Delta funding-rate units unverified (treated as percent; its values sit with the other
+   venues' at that reading).
+5. Multi-venue flow starts when the engine starts: no history before that (exchanges publish
+   none for liquidations or per-venue flow). Binance open interest is a 10 s REST poll; Binance
+   liquidations are at most one per second (its rule), so a floor. Binance spot + OI not
+   verified live (sandbox 451).
 
 ## History
+
+- 2026-11-30 · **Multi-venue feeds in the engine** (owner: all public feeds, one generic
+  structure, collected in the engine, low latency): `feeds/` adapters for Binance, OKX, Bybit,
+  Coinbase and Delta, hub with push stream and minute buckets, SQLite store, `/flow` API; the
+  page's browser-side derivatives polling is gone (`FlowService` reads the engine). New: Δ Venues
+  pane, Venues tab, latency chip; OI and liquidations now sum every venue. Live run (SOL, BTC):
+  5/5 venues live, exchange → page median ~150 ms, engine 7.4 µs per message. `cryptofeed`
+  rejected (AGPL 3.x), see TOOLING.
 
 - 2026-11-30 · **Order Flow rebuilt around the seven standard tools** (owner: reimagine the
   module from what order flow is in the industry): tool chips replace Simple / Pro; new **open

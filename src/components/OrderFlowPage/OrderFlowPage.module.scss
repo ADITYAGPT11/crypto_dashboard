@@ -564,11 +564,22 @@
 .feeds {
   display: inline-flex;
   gap: 10px;
-  span {
+  span,
+  button {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     cursor: help;
+  }
+  button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+    &:hover {
+      text-decoration: underline;
+    }
   }
   i {
     width: 7px;
