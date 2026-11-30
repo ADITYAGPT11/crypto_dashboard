@@ -30,7 +30,9 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   `location.py`, `checklist.py` (six checks → "4/6"), `engine.py`, `types.py`.
   Rules in words: `docs/product/patterns.md`.
 - `marketdata/`: `binance.py` (REST klines + `data.binance.vision` zips), `history.py`
-- `depth/`: `books.py`, `sampler.py`, `recorder.py` (order-book recorder for the heatmap;
+- `depth/`: `books.py` (sequence-checked sync: Binance, OKX, Bybit, Coinbase; Delta snapshots),
+  `sampler.py`, `recorder.py` (order-book recorder for the heatmap; `live()` = all books added
+  up now, pushed on the flow stream as a `book` frame;
   `GREENMTM_DEPTH_RECORD`, `GREENMTM_DEPTH_SYMBOLS`, `GREENMTM_DEPTH_DAYS`)
 - `store/sqlite.py`: candles and depth (WAL), default `data/greenmtm.sqlite3`
 - `api/`: `app.py` (`/api/v1/{health,patterns,candles,analysis,scanner,depth}`), `service.py`,
@@ -98,7 +100,7 @@ source fails on its own).
 `chartDisplay`, `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
-**UI**: `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (tool chips + side tabs; `FootprintChart` (price, CVD, all-venue CVD, OI and stats panes), `VenuesPanel/` (every exchange side by side, latency), `drawOrderflow` (cells, levels, signals, big trades, liquidations), `SidePanel` (Book / Tape / Signals / 4/4 tabs, also used by `FlowPanel`), `ReadsPanel/`, `OrderFlowGuide/` ("What is order flow" + pictures), `Guide` (Flow panel cards), `ChartLegend`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
+**UI**: `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (tool chips + side tabs; `FootprintChart` (price, CVD, all-venue CVD, OI and stats panes), `VenuesPanel/` (every exchange side by side, latency), `drawOrderflow` (cells, levels, signals, big trades, liquidations), `SidePanel` (Book / Tape / Signals / 4/4 tabs, also used by `FlowPanel`; `DomLadder` draws any combined book), `BookShares/` (resting within 1% per exchange), `ReadsPanel/`, `OrderFlowGuide/` ("What is order flow" + pictures), `Guide` (Flow panel cards), `ChartLegend`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,

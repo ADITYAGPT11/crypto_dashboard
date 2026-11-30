@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import math
 from collections.abc import AsyncGenerator, AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -176,8 +177,34 @@ def test_flow_api_history_and_stream(tmp_path: Path) -> None:
     }
     with client.websocket_connect("/api/v1/flow/BTC-USDT/stream") as ws:
         first = json.loads(ws.receive_text())
-        assert first["k"] == "status"
+        assert first["k"] == "status"  # no book recorder in this app: status comes first
         col.hub.publish(trade(T0 + 5, 10, sell=True))
         ev = json.loads(ws.receive_text())
         assert ev["k"] == "ev" and ev["e"][0][:4] == ["t", "BYBIT", "FUT", T0 + 5]
         assert ev["e"][0][7] == 1
+
+
+def test_flow_stream_pushes_the_combined_live_book(tmp_path: Path) -> None:
+    from greenmtm.depth.books import BybitBookMsg, CoinbaseBookMsg
+    from greenmtm.depth.recorder import DepthRecorder, SymbolBooks
+
+    settings = Settings(db_path=tmp_path / "b.sqlite3", record_depth=False, record_trades=False)
+    store = Store(settings.db_path)
+    rec = DepthRecorder(store, ())
+    b = rec.books["BTC-USDT"] = SymbolBooks()
+    b.bybit.handle(BybitBookMsg("snapshot", 1, [(99.5, 2.0)], [(100.5, 1.0)]))
+    b.coinbase.handle(CoinbaseBookMsg("snapshot", [(99.5, 1.0)], [(100.5, 3.0)]))
+    b.feeds["BYBIT"].set("live")
+    b.feeds["COINBASE"].set("live")
+    col = FlowCollector(None, (), venues=("BYBIT",))
+    col.ensure = lambda base: True  # type: ignore[method-assign]
+    client = TestClient(create_app(settings, recorder=rec, collector=col))
+    with client.websocket_connect("/api/v1/flow/BTC-USDT/stream") as ws:
+        book = json.loads(ws.receive_text())
+        assert book["k"] == "book" and book["mid"] == 100.0
+        k = math.floor(99.5 / book["bucket"])
+        assert dict((int(x), v) for x, v in book["bids"])[k] == 3 * 99.5
+        assert book["near"]["COINBASE"] == [99.5, 3 * 100.5]
+        assert book["feeds"]["BYBIT"]["state"] == "live"
+        assert book["feeds"]["BINANCE"]["state"] == "connecting"
+        assert json.loads(ws.receive_text())["k"] == "status"

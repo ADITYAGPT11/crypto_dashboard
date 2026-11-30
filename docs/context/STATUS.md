@@ -25,9 +25,9 @@ statistics, no execution.
 | Check               | State                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                    |
-| `npm test`          | ✅ 305 tests, 37 files                                                                |
+| `npm test`          | ✅ 306 tests, 37 files                                                                |
 | `npm run build`     | ✅                                                                                    |
-| `npm run api:check` | ✅ 246 tests                                                                          |
+| `npm run api:check` | ✅ 252 tests                                                                          |
 | App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)                |
 | Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX |
 | Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                         |
@@ -61,7 +61,7 @@ statistics, no execution.
   Binance perpetual whatever the pick.
 - **Order Flow** (`/orderflow/:symbol`, M10), organised by the **seven standard tools**, each a
   toolbar chip (hover = the question it answers): **Footprint** (Bid × Ask / Delta / Volume /
-  Profile cells, 1m–1h or volume bars), **▦ Heatmap** (Binance + OKX + Delta books), **▤ Profile**,
+  Profile cells, 1m–1h or volume bars), **▦ Heatmap** (Binance, OKX, Bybit, Coinbase and Delta books added up by the engine), **▤ Profile**,
   **Δ CVD** pane (Binance perp, session reset + big-order CVD), **Δ Venues** pane (perp and spot
   CVD summed over every venue, USD), **OI** pane (sum of every venue that reports it), **✕ Liqs**
   (Binance, OKX, Bybit; sized ✕ markers), **● Big** trades. **Overlays ▾**: yesterday's / today's
@@ -94,7 +94,9 @@ statistics, no execution.
    Binance spot prices show "–". Not an issue where Binance is reachable.
 2. **The checklist and the double confirmation are not measured**: observations, not
    probabilities.
-3. Order-book heatmap adds Binance + OKX + Delta within ±2% of mid; Delta is USD-quoted.
+3. Order-book heatmap, Book tab and liquidity Read add Binance + OKX + Bybit + Coinbase (spot,
+   USD) + Delta within ±2% of mid, all from the engine; Delta is USD-quoted and its shown book is
+   deep for its size (BTC ~$100M+ within 1% vs ~$50M open interest): quotes, not positions.
 4. Delta funding-rate units unverified (treated as percent; its values sit with the other
    venues' at that reading).
 5. Multi-venue flow starts when the engine starts: no history before that (exchanges publish
@@ -103,6 +105,14 @@ statistics, no execution.
    verified live (sandbox 451).
 
 ## History
+
+- 2026-11-30 · **Bybit and Coinbase order books** (owner): the engine's book recorder adds
+  Bybit perpetual (1 000 levels, update-id checked, resubscribe on a gap) and Coinbase spot (full
+  book; no sequence in the public feed, so rebuilt on connect and when found crossed). The engine
+  pushes all five books added up once a second; the Order Flow page's heatmap, Book tab and
+  liquidity Read now use it and open no exchange sockets of their own (the Chart page's panel
+  still does). New: "resting within ±1% by exchange" bars in the Book tab, five book dots in the
+  status bar. Live (BTC): OKX, Bybit, Coinbase (~38 000 levels), Delta live; Binance refused here.
 
 - 2026-11-30 · **Multi-venue feeds in the engine** (owner: all public feeds, one generic
   structure, collected in the engine, low latency): `feeds/` adapters for Binance, OKX, Bybit,

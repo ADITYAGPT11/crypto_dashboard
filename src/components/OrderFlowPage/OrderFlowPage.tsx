@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "react-router-dom";
 import type { ConfirmationOut, FpBarOut } from "../../api/schema";
 import { useOrderflow, type OrderflowQuery } from "../../custom-hooks/useAnalysisApi";
 import { useLiveTrades } from "../../custom-hooks/useLiveTrades";
-import { useLiquidity } from "../../custom-hooks/useLiquidity";
 import { useDepthHistory } from "../../custom-hooks/useDepthHistory";
 import { useFlow } from "../../custom-hooks/useFlow";
 import { mergeSamples } from "../../utils/liquidityHeatmap";
@@ -15,7 +14,8 @@ import { median, totalOi, VENUE_NAME, venueCvdByBar, venueRows } from "../../uti
 import { flowReads } from "../../utils/orderflowReads";
 import SymbolSearch from "../../common-components/SymbolSearch";
 import FootprintChart from "./FootprintChart";
-import { ConfirmTab, DomTab, SignalsTab, TapeTab } from "./SidePanel";
+import { ConfirmTab, DomLadder, SignalsTab, TapeTab } from "./SidePanel";
+import BookShares from "./BookShares";
 import ReadsPanel from "./ReadsPanel";
 import VenuesPanel from "./VenuesPanel";
 import OrderFlowGuide from "./OrderFlowGuide";
@@ -113,7 +113,7 @@ const TOOL_CHIPS: [keyof Tools, string, string][] = [
   [
     "heatmap",
     "▦ Heatmap",
-    "Liquidity heatmap: resting limit orders over time (Binance + OKX + Delta books). Answers: did that wall stay, get pulled or get eaten?",
+    "Liquidity heatmap: resting limit orders over time, Binance, OKX, Bybit, Coinbase and Delta books added up (engine). Answers: did that wall stay, get pulled or get eaten?",
   ],
   [
     "profile",
@@ -171,6 +171,8 @@ const TABS: [Tab, string, string][] = [
 ];
 
 const NO_CANDLES: ReadonlySet<number> = new Set();
+/** Exchanges whose order books the engine adds up (`depth/recorder.py`). */
+const BOOK_EXCHANGES = ["BINANCE", "OKX", "BYBIT", "COINBASE", "DELTA"] as const;
 const hm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
 
 /** Order flow workspace, organised by the seven standard tools: tape, book, heatmap, footprint,
@@ -216,15 +218,15 @@ const OrderFlowPage: React.FC = () => {
   // Tick by tick: the browser's own Binance trades after the engine's newest one (time bars).
   const intervalMs = BAR_MS[q.bars] ?? 0;
   const asOf = data?.asOf ?? 0;
-  // Resting orders: recorded history from the engine, then this tab's live book samples. The
-  // books stay connected for the Book tab and the Reads even with the heatmap off.
-  const depthHistory = useDepthHistory(tools.heatmap ? symbol : null);
-  const liquidity = useLiquidity(symbol);
-  const heat = useMemo(
-    () => (tools.heatmap ? mergeSamples(depthHistory.samples, liquidity.samples) : null),
-    [tools.heatmap, depthHistory.samples, liquidity.samples],
-  );
+  // Every venue from the engine: flow, positioning and the five exchanges' combined book.
   const flowSnap = useFlow(symbol);
+  // Resting orders: the engine's recorded minutes, then its live book (once a second).
+  const depthHistory = useDepthHistory(tools.heatmap ? symbol : null);
+  const heat = useMemo(
+    () => (tools.heatmap ? mergeSamples(depthHistory.samples, flowSnap.flow.books) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tools.heatmap, depthHistory.samples, flowSnap.version],
+  );
   const liveTrades = useLiveTrades(data && intervalMs && replay === null ? symbol : null, asOf);
   const bars: FpBarOut[] = useMemo(() => {
     if (!data) return [];
@@ -290,7 +292,7 @@ const OrderFlowPage: React.FC = () => {
     () => (tools.liqs ? liqBubbles(shown.bars, liqList) : null),
     [tools.liqs, shown.bars, liqList],
   );
-  const book = replay === null ? (liquidity.samples[liquidity.samples.length - 1] ?? null) : null;
+  const book = replay === null ? flowSnap.flow.book : null;
   const reads = useMemo(
     () =>
       view
@@ -727,7 +729,17 @@ const OrderFlowPage: React.FC = () => {
                 }}
               />
             )}
-            {prefs.tab === "book" && <DomTab symbol={symbol} traded={traded} step={view.step} />}
+            {prefs.tab === "book" && (
+              <DomLadder
+                sample={flowSnap.flow.book}
+                feeds={BOOK_EXCHANGES.map(
+                  (ex) => `${VENUE_NAME[ex]} ${flowSnap.flow.bookFeeds[ex]?.state ?? "connecting"}`,
+                ).join(" · ")}
+                traded={traded}
+                step={view.step}
+                footer={<BookShares near={flowSnap.flow.bookNear} />}
+              />
+            )}
             {prefs.tab === "tape" && <TapeTab symbol={symbol} />}
             {prefs.tab === "signals" && (
               <SignalsTab
@@ -836,16 +848,20 @@ const OrderFlowPage: React.FC = () => {
               </span>
             )}
             <span className={styles.feeds} aria-label="Data connections">
-              {(["BINANCE", "OKX", "DELTA"] as const).map((ex) => {
-                const f = liquidity.feeds[ex];
+              {BOOK_EXCHANGES.map((ex) => {
+                const f = flowSnap.flow.bookFeeds[ex] ?? {
+                  state: "connecting",
+                  levels: 0,
+                  error: null,
+                };
                 return (
                   <span
                     key={ex}
                     className={styles[`feed_${f.state}`]}
-                    title={`${ex} order book: ${f.state}${f.error ? ` (${f.error})` : ""}${f.levels ? ` · ${f.levels} levels` : ""}. Footprint, tape and history come from Binance perpetual trades.`}
+                    title={`${VENUE_NAME[ex]} order book (engine): ${f.state}${f.error ? ` (${f.error})` : ""}${f.levels ? ` · ${f.levels} levels` : ""}. Footprint and tape come from Binance perpetual trades.`}
                   >
                     <i />
-                    {ex === "BINANCE" ? "Binance" : ex === "OKX" ? "OKX" : "Delta"}
+                    {VENUE_NAME[ex]}
                   </span>
                 );
               })}

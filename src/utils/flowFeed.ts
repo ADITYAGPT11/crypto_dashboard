@@ -4,6 +4,7 @@
  * socket. Money is USD notional throughout (venues list coins in different units).
  */
 import type { FlowLiqOut, FlowMinuteOut, FlowOut, FlowVenueOut } from "../api/schema";
+import type { BookSample } from "./liquidityHeatmap";
 
 export type Venue = FlowVenueOut["venue"];
 export type Market = FlowMinuteOut["market"];
@@ -34,7 +35,23 @@ export interface FlowState {
   dropped: number;
   /** Newest event time seen (ms). */
   asOf: number;
+  /** Every exchange's book added up (engine, once a second): the newest, and the last
+   * `BOOK_KEEP_MS` of them for the heatmap's live edge. */
+  book: BookSample | null;
+  books: BookSample[];
+  /** Per exchange: [bids, asks] USD resting within ±1% of the mid, and its book feed. */
+  bookNear: Record<string, [number, number]>;
+  bookFeeds: Record<string, BookFeed>;
 }
+
+export interface BookFeed {
+  state: "connecting" | "live" | "down";
+  levels: number;
+  error: string | null;
+}
+
+/** Live book samples kept in the browser; older minutes come from the engine's recording. */
+export const BOOK_KEEP_MS = 15 * 60_000;
 
 const key = (venue: string, market: string, t: number) => `${venue}|${market}|${t}`;
 const LAG_KEEP = 500;
@@ -51,6 +68,10 @@ export function emptyFlow(base: string): FlowState {
     lagEngine: [],
     dropped: 0,
     asOf: 0,
+    book: null,
+    books: [],
+    bookNear: {},
+    bookFeeds: {},
   };
 }
 
@@ -73,11 +94,31 @@ export function fromHistory(h: FlowOut): FlowState {
 /** A stream frame, as sent by `api/flow_service.py`. */
 export type FlowFrame =
   | { k: "ev"; s: number; d: number; e: unknown[][] }
-  | { k: "status"; s: number; v: FlowVenueOut[] };
+  | { k: "status"; s: number; v: FlowVenueOut[] }
+  | {
+      k: "book";
+      s: number;
+      t?: number;
+      mid?: number;
+      bucket?: number;
+      bids?: [number, number][];
+      asks?: [number, number][];
+      near?: Record<string, [number, number]>;
+      feeds: Record<string, BookFeed>;
+    };
 
 export function parseFrame(raw: unknown): FlowFrame | null {
-  const o = raw as { k?: unknown; s?: unknown; e?: unknown; v?: unknown; d?: unknown } | null;
+  const o = raw as {
+    k?: unknown;
+    s?: unknown;
+    e?: unknown;
+    v?: unknown;
+    d?: unknown;
+    feeds?: unknown;
+  } | null;
   if (!o || typeof o.s !== "number") return null;
+  if (o.k === "book" && typeof o.feeds === "object" && o.feeds !== null)
+    return o as unknown as FlowFrame;
   if (o.k === "ev" && Array.isArray(o.e))
     return { k: "ev", s: o.s, d: typeof o.d === "number" ? o.d : 0, e: o.e as unknown[][] };
   if (o.k === "status" && Array.isArray(o.v))
@@ -112,6 +153,24 @@ export function applyFrame(
 ): void {
   if (f.k === "status") {
     s.venues = f.v;
+    return;
+  }
+  if (f.k === "book") {
+    s.bookFeeds = f.feeds;
+    if (f.mid === undefined || f.bucket === undefined || f.t === undefined) return;
+    const sample: BookSample = {
+      time: f.t,
+      span: 1_000,
+      mid: f.mid,
+      bucket: f.bucket,
+      bids: new Map(f.bids ?? []),
+      asks: new Map(f.asks ?? []),
+    };
+    s.book = sample;
+    s.bookNear = f.near ?? {};
+    s.books.push(sample);
+    const cut = f.t - BOOK_KEEP_MS;
+    if (s.books[0].time < cut) s.books = s.books.filter((x) => x.time >= cut);
     return;
   }
   pushLag(s.lagEngine, now - f.s);

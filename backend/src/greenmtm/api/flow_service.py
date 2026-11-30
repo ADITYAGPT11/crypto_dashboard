@@ -8,6 +8,9 @@ Stream frames (JSON text), sent as soon as events arrive, never on a timer:
   ``["l", venue, t, recv, px, usd, side]``, open interest ``["o", venue, t, recv, usd]``,
   funding ``["f", venue, t, recv, pct, next]``.
 - ``{"k": "status", "s": sent_ms, "v": [FlowVenueOut...]}``: every 2 s (feed states, latency).
+- ``{"k": "book", "s", "t", "mid", "bucket", "bids": [[k, usd]], "asks", "near", "feeds"}``:
+  every 1 s, every exchange's synced book added up (``k`` = ``floor(price / bucket)``, within
+  ±2% of the mid), ``near`` = each exchange's resting USD within ±1%.
 """
 
 from __future__ import annotations
@@ -20,11 +23,13 @@ import orjson
 from fastapi import WebSocket, WebSocketDisconnect
 
 from greenmtm.api.schemas import FlowFeedOut, FlowLiqOut, FlowMinuteOut, FlowOut, FlowVenueOut
+from greenmtm.depth.recorder import DepthRecorder
 from greenmtm.feeds.collector import FlowCollector, now_ms
 from greenmtm.feeds.hub import Minute
 from greenmtm.feeds.model import VENUES
 
 STATUS_S = 2.0
+BOOK_S = 1.0
 BATCH_MAX = 5_000
 
 
@@ -128,22 +133,68 @@ def _status_frame(c: FlowCollector, base: str) -> str:
     return orjson.dumps({"k": "status", "s": now_ms(), "v": v}).decode()
 
 
-async def stream(ws: WebSocket, c: FlowCollector, symbol: str) -> None:
+def _book_frame(depth: DepthRecorder, symbol: str) -> str | None:
+    """The combined live book of every exchange (see ``DepthRecorder.live``), with each
+    exchange's feed state and resting USD within 1% of the mid."""
+    lb = depth.live(symbol)
+    books = depth.books.get(symbol)
+    feeds = {
+        ex: {"state": f.state, "levels": f.levels, "error": f.error}
+        for ex, f in (books.feeds.items() if books else [])
+    }
+    if lb is None:
+        return orjson.dumps({"k": "book", "s": now_ms(), "feeds": feeds}).decode()
+    return orjson.dumps(
+        {
+            "k": "book",
+            "s": now_ms(),
+            "t": lb.time,
+            "mid": lb.mid,
+            "bucket": lb.bucket,
+            "bids": sorted(lb.bids.items()),
+            "asks": sorted(lb.asks.items()),
+            "near": {ex: [b, a] for ex, (b, a) in lb.near.items()},
+            "feeds": feeds,
+        }
+    ).decode()
+
+
+async def stream(
+    ws: WebSocket, c: FlowCollector, symbol: str, depth: DepthRecorder | None = None
+) -> None:
     await ws.accept()
     base = symbol.split("-")[0]
     c.ensure(base)
+    if depth:
+        depth.ensure(symbol)
     sub = c.hub.subscribe(base)
     q = sub.queue
+    loop = asyncio.get_running_loop()
+    ticks = 0
+
+    async def tick() -> None:
+        # Book every second, venue status every second tick.
+        nonlocal ticks
+        ticks += 1
+        if depth:
+            # On the event loop: the books are mutated there (a worker thread could read a
+            # dict mid-update). About 5 ms for BTC; cached per second across viewers.
+            frame = _book_frame(depth, symbol)
+            if frame:
+                await ws.send_text(frame)
+        if ticks % round(STATUS_S / BOOK_S) == 1:
+            await ws.send_text(_status_frame(c, base))
+
     try:
-        await ws.send_text(_status_frame(c, base))
-        next_status = asyncio.get_running_loop().time() + STATUS_S
+        await tick()
+        next_tick = loop.time() + BOOK_S
         while True:
-            wait = max(0.0, next_status - asyncio.get_running_loop().time())
+            wait = max(0.0, next_tick - loop.time())
             try:
                 first = await asyncio.wait_for(q.get(), wait)
             except TimeoutError:
-                await ws.send_text(_status_frame(c, base))
-                next_status = asyncio.get_running_loop().time() + STATUS_S
+                await tick()
+                next_tick = loop.time() + BOOK_S
                 continue
             batch: list[Any] = [first]
             while len(batch) < BATCH_MAX:
@@ -154,9 +205,9 @@ async def stream(ws: WebSocket, c: FlowCollector, symbol: str) -> None:
             await ws.send_text(
                 orjson.dumps({"k": "ev", "s": now_ms(), "d": sub.dropped, "e": batch}).decode()
             )
-            if asyncio.get_running_loop().time() >= next_status:
-                await ws.send_text(_status_frame(c, base))
-                next_status = asyncio.get_running_loop().time() + STATUS_S
+            if loop.time() >= next_tick:
+                await tick()
+                next_tick = loop.time() + BOOK_S
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:

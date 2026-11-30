@@ -709,3 +709,15 @@ minute** (`flow_minutes`, `flow_liqs`, 30 days), not per tick: exchanges publish
 liquidations or per-venue flow, and minute rows are what the page and a future record need. (5)
 Exchange ids grow to `BINANCE | OKX | BYBIT | COINBASE | DELTA` in the engine's feeds and the flow
 API; adapters in `src/adapters/` are unchanged. The browser-side `DerivativesService` is removed.
+
+### 2026-11-30 · Bybit and Coinbase books in the engine; the page reads the engine's book
+
+Owner: add Bybit and Coinbase order books. Chosen: (1) in the existing `depth/recorder.py` next to
+Binance / OKX / Delta, so the heatmap history, the live book and the Book tab share one synced
+copy per exchange; (2) Bybit perpetual `orderbook.1000` (500 is not offered for linear) with an
+update-id + 1 check and resubscribe on a gap; Coinbase spot `level2_batch`, which has no sequence
+numbers, so the book is rebuilt on every connect and when a sample finds it crossed (checked per
+sample, not per update: ~38 000 levels); (3) the engine pushes the books added up once a second on
+the flow stream (computed on the event loop, cached per second, ~5 ms for BTC), and the Order
+Flow page stops opening its own exchange book sockets. The Chart page's ⚡ Flow panel keeps the
+browser books for now. Coinbase is spot and USD-quoted: added to the same price buckets, labelled.

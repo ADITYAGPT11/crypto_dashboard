@@ -179,8 +179,8 @@ class FakeSocket:
 def fake_connect(sockets: dict[str, FakeSocket]) -> Any:
     @contextlib.asynccontextmanager
     async def connect(url: str) -> AsyncGenerator[FakeSocket]:
-        key = "okx" if "okx" in url else "delta" if "delta" in url else "binance"
-        yield sockets[key]
+        key = next((k for k in ("okx", "delta", "bybit", "coinbase") if k in url), "binance")
+        yield sockets.get(key) or FakeSocket([])
 
     return connect
 
@@ -206,7 +206,7 @@ async def fake_fetch(url: str, params: dict[str, str]) -> Any:
     return {"data": [{"ctVal": "0.01"}]}
 
 
-def test_recorder_adds_up_all_three_exchanges(tmp_path: Path) -> None:
+def test_recorder_adds_up_all_five_exchanges(tmp_path: Path) -> None:
     store = Store(tmp_path / "d.sqlite3")
     sockets = {
         "binance": FakeSocket([diff(99, 102, 95, [["98", "1"]], [])]),
@@ -233,6 +233,23 @@ def test_recorder_adds_up_all_three_exchanges(tmp_path: Path) -> None:
                 },
             ]
         ),
+        "bybit": FakeSocket(
+            [
+                {"success": True, "op": "subscribe"},
+                {
+                    "topic": "orderbook.1000.BTCUSDT",
+                    "type": "snapshot",
+                    "data": {"s": "BTCUSDT", "b": [["99", "1"]], "a": [["101", "1"]], "u": 7},
+                },
+            ]
+        ),
+        "coinbase": FakeSocket(
+            [
+                {"type": "subscriptions"},
+                {"type": "snapshot", "bids": [["99", "0.2"]], "asks": [["101", "1"]]},
+                {"type": "l2update", "changes": [["buy", "99", "0.5"]]},
+            ]
+        ),
     }
     clock = {"t": 0}
 
@@ -255,9 +272,11 @@ def test_recorder_adds_up_all_three_exchanges(tmp_path: Path) -> None:
             await asyncio.sleep(0.01)
             if len(store.depth("BTC-USDT", 0)) >= 2:
                 break
+        live.append(rec.live("BTC-USDT"))
         await rec.stop()
         return rec
 
+    live: list[Any] = []
     rec = asyncio.run(run())
     feeds = rec.books["BTC-USDT"].feeds
     assert all(f.state == "live" for f in feeds.values()), {k: f.error for k, f in feeds.items()}
@@ -272,8 +291,19 @@ def test_recorder_adds_up_all_three_exchanges(tmp_path: Path) -> None:
     assert len(cols) >= 2
     c = cols[-1]
     k = lambda p: math.floor(p / c.bucket)  # noqa: E731
-    # At 99 all three add up: Binance 2 + OKX 100 x 0.01 + Delta 4 000 x 0.001 = 7.
-    assert c.bids[k(99)] == pytest.approx(7 * 99)
+    # At 99 all five add up: Binance 2 + OKX 100 x 0.01 + Delta 4 000 x 0.001 + Bybit 1
+    # + Coinbase 0.5 (its update replaced the snapshot's 0.2) = 8.5.
+    assert c.bids[k(99)] == pytest.approx(8.5 * 99)
+    assert json.loads(sockets["bybit"].sent[0]) == {
+        "op": "subscribe",
+        "args": ["orderbook.1000.BTCUSDT"],
+    }
+    assert json.loads(sockets["coinbase"].sent[0])["product_ids"] == ["BTC-USD"]
+    # The live book: the same sum now, and each exchange's resting USD within 1% of the mid.
+    lb = live[0]
+    assert lb is not None and lb.bids[math.floor(99 / lb.bucket)] == pytest.approx(8.5 * 99)
+    assert lb.near["COINBASE"] == pytest.approx((0.5 * 99, 101.0))
+    assert set(lb.near) == {"BINANCE", "OKX", "BYBIT", "COINBASE", "DELTA"}
     assert c.bids[k(98)] == pytest.approx(98)  # Binance's diff
     # OKX's deep book adds only levels beyond its own live book (its 99 is ignored).
     assert c.bids[k(98.5)] == pytest.approx(5 * 98.5)

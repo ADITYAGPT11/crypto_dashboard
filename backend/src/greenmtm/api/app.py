@@ -234,6 +234,6 @@ def create_app(
         if feeds is None or not is_canonical(symbol.upper()):
             await ws.close(code=1008)
             return
-        await flow_service.stream(ws, feeds, symbol.upper())
+        await flow_service.stream(ws, feeds, symbol.upper(), depth)
 
     return app

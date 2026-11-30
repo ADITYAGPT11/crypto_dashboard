@@ -91,6 +91,12 @@ class Entry {
     try {
       const h = await this.load(this.symbol);
       const flow = fromHistory(h);
+      // The live book is not part of the history: keep what the stream already sent.
+      const old = this.snap.flow;
+      flow.book = old.book;
+      flow.books = old.books;
+      flow.bookNear = old.bookNear;
+      flow.bookFeeds = old.bookFeeds;
       this.historyAsOf = h.asOf;
       const now = this.now();
       for (const f of this.buffer) applyFrame(flow, f, now, this.historyAsOf);

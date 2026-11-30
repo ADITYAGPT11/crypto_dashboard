@@ -1,0 +1,44 @@
+/* Each exchange's resting bids / asks near price, mirrored bars (Book tab). */
+.shares {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  caption {
+    margin-bottom: 4px;
+    color: #b2b5be;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  th {
+    width: 64px;
+    padding: 2px 6px;
+    color: #d1d4dc;
+    font-weight: 400;
+    text-align: center;
+  }
+  td {
+    padding: 2px 0;
+  }
+  i {
+    display: block;
+    height: 8px;
+    border-radius: 2px;
+  }
+}
+.num {
+  width: 48px;
+  color: #9598a1;
+  text-align: right;
+  &:last-child {
+    text-align: left;
+  }
+}
+.barL i {
+  margin-left: auto;
+  background: rgba(8, 153, 129, 0.6);
+}
+.barR i {
+  background: rgba(242, 54, 69, 0.6);
+}

@@ -79,6 +79,36 @@ describe("flow state", () => {
     expect(parseFrame({ nope: 1 })).toBeNull();
   });
 
+  it("keeps the newest combined book and a short live history of them", () => {
+    const s = fromHistory(history());
+    const frame = (t: number) =>
+      parseFrame({
+        k: "book",
+        s: t,
+        t,
+        mid: 100,
+        bucket: 0.5,
+        bids: [[199, 1_000]],
+        asks: [[201, 2_000]],
+        near: { BYBIT: [1_000, 2_000] },
+        feeds: { BYBIT: { state: "live", levels: 2000, error: null } },
+      })!;
+    applyFrame(s, frame(T0), T0);
+    expect(s.book).toMatchObject({ time: T0, mid: 100, bucket: 0.5, span: 1_000 });
+    expect(s.book?.bids.get(199)).toBe(1_000);
+    expect(s.bookNear.BYBIT).toEqual([1_000, 2_000]);
+    applyFrame(s, frame(T0 + 16 * MIN), T0 + 16 * MIN);
+    expect(s.books.map((b) => b.time)).toEqual([T0 + 16 * MIN]); // older than 15 min dropped
+    // A frame without a book (nothing synced yet) still updates the feed states.
+    applyFrame(
+      s,
+      parseFrame({ k: "book", s: 1, feeds: { OKX: { state: "down", levels: 0, error: "x" } } })!,
+      1,
+    );
+    expect(s.bookFeeds.OKX.state).toBe("down");
+    expect(s.book?.time).toBe(T0 + 16 * MIN);
+  });
+
   it("sums perp and spot CVD across venues per bar, with a session reset", () => {
     const bars = [0, 1, 2].map((k) => ({ t: T0 - 5 * MIN + k * 5 * MIN, end: T0 + k * 5 * MIN }));
     const ms = [
