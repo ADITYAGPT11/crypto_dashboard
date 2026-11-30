@@ -73,15 +73,17 @@ adapters → stores), `LiveMarketDataService`, `CandleService`, `OrderBookServic
 `LiquidityHistoryService`, `TradeService`, `TickerStatsService`, `LiquidityService` (heatmap
 books), `HistoryService` (closed candles: Binance perp → engine archive → OKX perp → OKX spot, with `source`), `AnalysisApi` + `ApiResource` (engine resources),
 `MarketOverviewService` (Dashboard market data: tickers, funding, OI, long/short, Fear &
-Greed, dominance, liquidations; polls only while subscribed), `SymbolService` (every USDT instrument: Binance spot + perp, OKX spot + swap, Delta perps; each
+Greed, dominance, liquidations; polls only while subscribed), `DerivativesService` (Order Flow:
+one symbol's open interest, funding, liquidations; Binance, else OKX; polls only while
+subscribed; hook `useDerivatives`), `SymbolService` (every USDT instrument: Binance spot + perp, OKX spot + swap, Delta perps; each
 source fails on its own).
 
 **Hooks** (`custom-hooks/`): `useAnalysisApi` (`useCatalog`, `useAnalysis`, `useScanner`), `useMarketOverview`, `useSymbolListings`, `useUniverseCandles`,
 `useHistories`, `useLiveCandle`, `useLivePrice`, `useLiveFundingRate`, `useDataFreshness`,
-`useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useFootprint`,
+`useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useDerivatives`, `useFootprint`,
 `useBigTrades`, `useNow`.
 
-**Pure utils** (tests in `utils/__tests__/`): `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge, Learn lesson steps), `marketStats`, `marketOverview`, `marketRows`,
+**Pure utils** (tests in `utils/__tests__/`): `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / funding / liquidation parsers, per-bar alignment), `marketStats`, `marketOverview`, `marketRows`,
 `indicators`, `symbolSearch` (query parsing, ranking, filters),
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,
@@ -89,7 +91,7 @@ source fails on its own).
 `chartDisplay`, `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
-**UI**: `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (`FootprintChart`, `drawOrderflow`, `SidePanel`, `Guide` (Simple panel, Now / latest-test cards), `LearnCoach`, `ChartLegend`, `HowToUse` (picture guide)), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
+**UI**: `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (tool chips + side tabs; `FootprintChart` (price, CVD, OI and stats panes), `drawOrderflow` (cells, levels, signals, big trades, liquidations), `SidePanel` (Book / Tape / Signals / 4/4 tabs, also used by `FlowPanel`), `ReadsPanel/`, `OrderFlowGuide/` ("What is order flow" + pictures), `Guide` (Flow panel cards), `ChartLegend`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,

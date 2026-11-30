@@ -1,5 +1,6 @@
 /**
- * Plain-English helpers for the Order Flow page's Simple mode, legend and Learn walkthrough.
+ * Plain-English helpers for the Order Flow page (value read, legend, 4/4 tab) and the Chart's
+ * ⚡ Flow panel.
  * Display only: every level, signal and model answer comes from the GreenMTM engine; this file
  * words them and picks which to show. No rule lives here.
  */
@@ -171,84 +172,6 @@ export function testVerdict(c: ConfirmationOut): string {
   if (fail.detail.startsWith("waiting"))
     return `Waiting at ${STEP_HELP[fail.id].title}: ${fail.detail}.`;
   return `Stopped at ${STEP_HELP[fail.id].title} (${c.score}/4): no setup. ${fail.detail}.`;
-}
-
-/** The example for Learn mode: the newest resolved 4/4, else the newest 4/4, else the newest
- * touch that got furthest through the steps. */
-export function pickLesson(confs: readonly ConfirmationOut[]): ConfirmationOut | null {
-  const by = (xs: ConfirmationOut[]) => xs.sort((a, b) => b.t - a.t)[0] ?? null;
-  // Prefer yesterday's value-area lines: the ones Simple mode draws.
-  const drawn = (c: ConfirmationOut) => c.levelKind.startsWith("prev");
-  return (
-    by(
-      confs.filter((c) => c.score === 4 && c.outcome !== "open" && c.outcome !== null && drawn(c)),
-    ) ??
-    by(confs.filter((c) => c.score === 4 && (c.outcome === "win" || c.outcome === "loss"))) ??
-    by(confs.filter((c) => c.score === 4)) ??
-    by([...confs].sort((a, b) => b.score - a.score).filter((c, _, all) => c.score === all[0].score))
-  );
-}
-
-export interface LessonStep {
-  id: StepId | "intro" | "outcome";
-  title: string;
-  /** Replay position (engine bar index): only what was known then is drawn. */
-  bar: number;
-  plain: string;
-  /** What the engine saw (its own words), when the step has a check. */
-  saw: string | null;
-  passed: boolean | null;
-}
-
-/** The walkthrough for one level test, in time order (no step shows a later bar's answer). */
-export function lessonSteps(c: ConfirmationOut, bars: readonly FpBarOut[]): LessonStep[] {
-  const idx = (t: number) => {
-    const i = bars.findIndex((b) => b.t >= t);
-    return i < 0 ? bars.length - 1 : i;
-  };
-  const touch = idx(c.t);
-  const known = Math.max(touch, idx(c.known));
-  const check = (id: StepId) => c.checks.find((k) => k.id === id) ?? null;
-  const side = c.direction === "long" ? "a long (buy)" : "a short (sell)";
-  const steps: LessonStep[] = [
-    {
-      id: "intro",
-      title: "A real example",
-      bar: Math.max(0, touch - 6),
-      plain: `Price is heading to ${c.levelLabel} (${c.levelPrice}). We'll replay what happened, bar by bar, and check the four steps for ${side}.`,
-      saw: null,
-      passed: null,
-    },
-  ];
-  STEP_ORDER.forEach((id) => {
-    const k = check(id);
-    if (!k) return;
-    steps.push({
-      id,
-      title: STEP_HELP[id].title,
-      bar: id === "context" ? Math.max(0, touch - 1) : id === "arrival" ? touch : known,
-      plain: STEP_HELP[id].plain,
-      saw: k.detail,
-      passed: k.passed,
-    });
-  });
-  const after = Math.min(bars.length - 1, known + 12);
-  steps.push({
-    id: "outcome",
-    title: "What happened next",
-    bar: after,
-    plain:
-      c.score === 4
-        ? c.outcome === "win"
-          ? `It reached +1R (the same distance as the stop) before the stop. One example proves nothing: check the record below.`
-          : c.outcome === "loss"
-            ? "The stop was hit before +1R. Losses are normal; only the record over many setups matters."
-            : "Still open: neither +1R nor the stop has been reached yet."
-        : `It stopped at ${c.score}/4, so there was no setup. Skipping it was the lesson.`,
-    saw: null,
-    passed: null,
-  });
-  return steps;
 }
 
 /** A horizontal line for the pattern chart's Order Flow layer. */

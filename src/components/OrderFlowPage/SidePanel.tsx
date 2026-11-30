@@ -33,7 +33,7 @@ function RecordLine({ label, r }: { label: string; r: RecordOut }) {
   );
 }
 
-function ConfirmTab(p: {
+export function ConfirmTab(p: {
   data: OrderflowOut;
   price: number | null;
   selected: ConfirmationOut | null;
@@ -146,7 +146,7 @@ function ConfirmTab(p: {
   );
 }
 
-function SignalsTab(p: {
+export function SignalsTab(p: {
   signals: FlowSignalOut[];
   focus: number | null;
   onFocus: (t: number) => void;
@@ -195,7 +195,7 @@ function SignalsTab(p: {
 }
 
 /** Smart Tape: prints of one taker order merged, a size filter, tape speed. */
-function TapeTab({ symbol }: { symbol: string }) {
+export function TapeTab({ symbol }: { symbol: string }) {
   const [trades, setTrades] = useState<TradeEvent[]>([]);
   const [minQ, setMinQ] = useState(0);
   const now = useNow(1_000);
@@ -275,7 +275,7 @@ function TapeTab({ symbol }: { symbol: string }) {
 
 /** DOM ladder: resting liquidity of Binance + OKX + Delta perpetuals (USD per price band, from
  * the heatmap's live books) and what traded in each band today (sold x bought). */
-function DomTab({
+export function DomTab({
   symbol,
   traded,
   step,

@@ -1,0 +1,77 @@
+/* Reads: one card per standard use of order flow (inside the Order Flow side panel). */
+.reads {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card {
+  padding: 8px 10px;
+  border: 1px solid #2a2e39;
+  border-left: 3px solid #4a4f5c;
+  border-radius: 6px;
+  background: #1a1e29;
+  &[data-tone="up"] {
+    border-left-color: #089981;
+  }
+  &[data-tone="down"] {
+    border-left-color: #f23645;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #b2b5be;
+  }
+  button {
+    height: 22px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #2962ff;
+    font: inherit;
+    text-transform: none;
+    letter-spacing: 0;
+    cursor: pointer;
+    &:hover {
+      background: #2a2e39;
+    }
+  }
+  details {
+    margin-top: 4px;
+    color: #9598a1;
+    font-size: 12px;
+  }
+  summary {
+    cursor: pointer;
+  }
+  details p {
+    margin: 4px 0 0;
+    line-height: 1.45;
+  }
+}
+.q {
+  margin: 2px 0 4px;
+  color: #9598a1;
+  font-size: 12px;
+}
+.now {
+  margin: 0;
+  color: #d1d4dc;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.foot {
+  margin: 2px 0 0;
+  color: #9598a1;
+  font-size: 11px;
+  line-height: 1.4;
+}

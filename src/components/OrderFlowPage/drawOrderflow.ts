@@ -13,6 +13,7 @@ import type {
 } from "../../api/schema";
 import { compact, STAT_LABEL, STAT_ROWS, type StatRow } from "../../utils/orderflowView";
 import { LINE_HELP, SIGNAL_HELP } from "../../utils/orderflowGuide";
+import type { LiqBubble } from "../../utils/derivatives";
 
 export type CellMode = "bidask" | "delta" | "volume" | "profile";
 
@@ -804,4 +805,37 @@ function banner(geo: Geo, xm: number, top: number, lines: string[], rgb: string)
     g.fillStyle = k === 0 ? `rgb(${rgb})` : TEXT;
     g.fillText(l, lx + 10, top + 13 + k * 15);
   });
+}
+
+/** Liquidations per bar and side: ✕ markers at their USD-weighted price, sized by USD.
+ * Red = longs force-sold, green = shorts force-bought (the usual crypto colours). */
+export function drawLiquidations(geo: Geo, bubbles: readonly LiqBubble[]): void {
+  const { g, x, y } = geo;
+  if (!bubbles.length) return;
+  const maxU = Math.max(...bubbles.map((b) => b.usd));
+  g.save();
+  for (const b of bubbles) {
+    if (b.i < geo.from || b.i > geo.to) continue;
+    const cx = x(b.i);
+    const yy = y(b.price);
+    if (cx === null || yy === null) continue;
+    const r = 3 + 9 * Math.sqrt(b.usd / (maxU || 1));
+    const rgb = b.side === "long" ? DOWN : UP;
+    g.strokeStyle = `rgba(${rgb},0.95)`;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(cx - r, yy - r);
+    g.lineTo(cx + r, yy + r);
+    g.moveTo(cx + r, yy - r);
+    g.lineTo(cx - r, yy + r);
+    g.stroke();
+    geo.hits.push({
+      x0: cx - r - 2,
+      x1: cx + r + 2,
+      y0: yy - r - 2,
+      y1: yy + r + 2,
+      text: `Liquidated ${b.side === "long" ? "longs (forced sells)" : "shorts (forced buys)"}: $${compact(b.usd)} in ${b.n} order${b.n === 1 ? "" : "s"} near ${b.price.toFixed(geo.decimals)}. Forced orders often mark the end of a push.`,
+    });
+  }
+  g.restore();
 }

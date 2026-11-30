@@ -142,9 +142,12 @@ default), never mixed across venues.
 
 Order of value: 1 → 2 → 3 → 4 deliver the poxisFX workflow end to end; 5 is ATAS polish.
 
-**Usability (2026-11-29, shipped):** Simple / Pro views (Simple default), Learn walkthrough over a
-real past touch, picture guide, always-visible legend and hover tips, Confirm tab 4/4-first, and
-display-only candles (Binance klines, else OKX) for hours that have no ticks yet.
+**Layout (2026-11-30, shipped):** the page is organised by the seven standard tools (toolbar
+chips), plus crypto positioning (open interest pane, liquidation markers, funding; Binance,
+else OKX), a Reads tab (one observation per standard use) and a "What is order flow" guide.
+Simple / Pro and Learn were removed (Learn taught the 4/4 model, which measured below random
+touches); the model stays as the 4/4 tab. Kept from 2026-11-29: always-visible legend and hover
+tips, display-only candles for tick-less hours.
 
 ## Acceptance (module)
 

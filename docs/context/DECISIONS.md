@@ -677,3 +677,18 @@ modal, and the Order Flow page kept as the full workspace (replay, Learn, Pro). 
 existing Footprint layer switches to the engine's footprint (tick history) on 1m–1h instead of
 adding a second footprint drawing; the one-pattern rule is unchanged (flow lines are levels, not
 patterns).
+
+### 2026-11-30 · Order Flow organised by the seven standard tools; Learn removed
+
+Owner: reimagine the module from what order flow is in the industry, not from our own model.
+Chosen: (1) the page is laid out by the standard tools (tape, book, heatmap, footprint, delta /
+CVD, volume profile, crypto positioning), each a toolbar chip naming the question it answers,
+instead of Simple / Pro; (2) crypto positioning added in the browser (`DerivativesService`):
+open interest, funding and liquidations from Binance (same venue as the footprint), OKX as the
+fallback. OKX's OI history endpoint sends no CORS header, so the OKX fallback collects
+snapshots while the page is open rather than adding an engine proxy; (3) a **Reads** tab words
+each standard use as one observation (`utils/orderflowReads.ts`); it only quotes engine output
+and raw numbers (sums, shares, the textbook price × OI case), never detects a pattern; (4)
+**Learn removed**: it taught the four-step model, which measured below random touches (SOL 38%
+vs 51%, ETH 46% vs 50%, 13 days, 5m); the model stays as the 4/4 tab with its record, and its
+chart markers are off by default. The engine and rule set are unchanged.
