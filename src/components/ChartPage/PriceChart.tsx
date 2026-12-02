@@ -29,6 +29,7 @@ import { clearHeatmap, drawDepthProfile, drawHeatmap } from "./drawHeatmap";
 import { TF_MS } from "../../utils/timeframeMapping";
 import { drawBigTrades } from "./drawBigTrades";
 import { drawFootprint } from "./drawFootprint";
+import { SoftCandleSeries, softBarColor } from "./softCandleSeries";
 import type { Footprint } from "../../custom-hooks/useFootprint";
 import type { FlowLine } from "../../utils/orderflowGuide";
 import type { BigTrades } from "../../custom-hooks/useBigTrades";
@@ -165,6 +166,8 @@ function mainSeriesFor(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType
         bottomColor: "rgba(41,98,255,0.02)",
         lineWidth: 2,
       });
+    case "soft3d":
+      return chart.addCustomSeries(new SoftCandleSeries());
     case "hollow":
       return chart.addSeries(CandlestickSeries, {
         upColor: "rgba(0,0,0,0)",
@@ -190,9 +193,9 @@ function mainSeriesFor(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType
 const fixed = (v: number, precision: number) => v.toFixed(precision);
 
 function toBar(c: Candle, type: ChartType) {
-  return type === "line" || type === "area"
-    ? { time: t(c.openTime), value: c.close }
-    : { time: t(c.openTime), open: c.open, high: c.high, low: c.low, close: c.close };
+  if (type === "line" || type === "area") return { time: t(c.openTime), value: c.close };
+  const bar = { time: t(c.openTime), open: c.open, high: c.high, low: c.low, close: c.close };
+  return type === "soft3d" ? { ...bar, color: softBarColor(c.open, c.close) } : bar;
 }
 
 const PriceChart: React.FC<Props> = ({

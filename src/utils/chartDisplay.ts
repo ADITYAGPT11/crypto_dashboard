@@ -49,10 +49,11 @@ export const TF_GROUPS: { label: string; tfs: CandleInterval[] }[] = [
   { label: "Days", tfs: ["1d", "3d", "1w"] },
 ];
 
-export type ChartType = "candles" | "hollow" | "heikinAshi" | "bars" | "line" | "area";
+export type ChartType = "candles" | "hollow" | "soft3d" | "heikinAshi" | "bars" | "line" | "area";
 export const CHART_TYPES: { id: ChartType; label: string }[] = [
   { id: "candles", label: "Candles" },
   { id: "hollow", label: "Hollow candles" },
+  { id: "soft3d", label: "3D candles" },
   { id: "heikinAshi", label: "Heikin Ashi" },
   { id: "bars", label: "Bars" },
   { id: "line", label: "Line" },

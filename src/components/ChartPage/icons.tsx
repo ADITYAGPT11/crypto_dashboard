@@ -21,6 +21,7 @@ const P: Record<string, string> = {
   fullscreen: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   candles: "M7 4v16M17 4v16M5 8h4v7H5zM15 6h4v9h-4z",
   hollow: "M7 4v16M17 4v16M5 8h4v7H5zM15 6h4v9h-4z",
+  soft3d: "M7 4v4M7 17v3M5 8h4v9H5zM9 8l2-2v9l-2 2M17 3v3M17 15v5M15 6h4v9h-4zM19 6l2-2v9l-2 2",
   heikinAshi: "M7 3v18M17 3v18M5 7h4v9H5zM15 5h4v11h-4zM5 11h4M15 10h4",
   bars: "M7 4v16M4 8h3M7 15h3M17 4v16M14 7h3M17 13h3",
   line: "M3 17l5-6 4 3 5-8 4 5",
