@@ -210,7 +210,7 @@ in the lockfile.
 2. **P1 start:** `backend/` is scaffolded (2026-11-04: uv, FastAPI, pattern library on
    in-memory Binance history). Still to do: `git mv` the frontend to `apps/web/`; add
    `infra/docker-compose.yml` with QuestDB; collector writes candles/funding. Port the Telegram
-   client and replay ideas to Python (the `src/backend/` prototype is gone; see git history).
+   client and replay ideas from `src/backend/` to Python, then delete `src/backend/`.
 3. **P1 end:** UI's connection badges read `/health` from the API; browser WebSockets remain only
    for the live price table until the API streams prices.
 4. **P3:** UI switches fully to the backend API/WS; browser exchange adapters are deleted.
