@@ -734,3 +734,14 @@ OKX, Bybit and Delta (free public REST, no keys); one venue failing never blocks
 chart draws a wall only where it was recorded (no look-ahead). Deribit added to the environment's
 allowed hosts (www.deribit.com). Bybit options refuse the dev sandbox (CloudFront geo rule):
 parser tested on its documented format only. Binance options left out (per-expiry calls, small).
+
+### 2026-12-02 · How the wall record is measured
+
+Owner: measure how price behaves at the walls. Chosen, before any result: (1) held vs broke by
+the same 1 ATR either way, so break-even is a plain 50% and matches the 4/4 record's style;
+(2) the control is every other round level, not random prices, because walls are always round
+strikes: the question is whether open interest adds anything over roundness; (3) OKX 1m candles
+(reachable everywhere the engine runs; Binance REST refuses the sandbox), 5m bars; (4) no
+backfill: venues publish no history of OI by strike, so the record starts at n 0 and grows
+while the engine runs. Historical OI from a third party (e.g. Tardis.dev) is an owner decision
+(guardrail 2) and not used.

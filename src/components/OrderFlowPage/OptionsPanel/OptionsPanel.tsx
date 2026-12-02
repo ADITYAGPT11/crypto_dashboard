@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef } from "react";
-import type { OptionsOut } from "../../../api/schema";
+import type { OptionsOut, RecordOut, WallRecordOut } from "../../../api/schema";
 import { price } from "../../../utils/format";
 import { compact } from "../../../utils/orderflowView";
 import { fromSpot, strikeLadder, WALL_EXPIRIES, type WallExpiry } from "../../../utils/optionWalls";
@@ -19,8 +19,16 @@ const when = (ms: number) =>
     .slice(5, 22)
     .replace(/ \d{4}/, "");
 
+/** Fewer resolved touches than this: the rate is shown but called too early to read. */
+const MIN_N = 30;
+const rate = (r: RecordOut) =>
+  r.n
+    ? `${Math.round((r.wins / r.n) * 100)}% (${Math.round(r.low * 100)}–${Math.round(r.high * 100)}%) · n ${r.n}`
+    : "n 0";
+
 interface Props {
   data: OptionsOut | null;
+  record: WallRecordOut | null;
   error: string | null;
   expiry: WallExpiry;
   onExpiry: (e: WallExpiry) => void;
@@ -28,7 +36,7 @@ interface Props {
 
 /** Options tab: the call / put walls, open interest by strike and each venue's share. All of it
  * from the engine (`/api/v1/options`, every venue polled once a minute). */
-const OptionsPanel: React.FC<Props> = ({ data, error, expiry, onExpiry }) => {
+const OptionsPanel: React.FC<Props> = ({ data, record, error, expiry, onExpiry }) => {
   const spot = data?.spot ?? null;
   const ladder = strikeLadder(data?.strikes ?? [], spot);
   const spotAt = spot === null ? -1 : ladder.rows.findIndex((r) => r.strike < spot);
@@ -175,6 +183,47 @@ const OptionsPanel: React.FC<Props> = ({ data, error, expiry, onExpiry }) => {
             })}
           </tbody>
         </table>
+      )}
+
+      {record && (
+        <table className={styles.venues}>
+          <caption title="5m bars. A touch = price comes within 0.1 ATR of the wall known at that moment. Held = it then moves 1 ATR back away first; broke = 1 ATR through first (a bar doing both = broke). Control = the same rule at every other round price. Break-even 50%: same distance either way.">
+            Record at the walls (held 1 ATR before breaking 1 ATR)
+          </caption>
+          <tbody>
+            <tr>
+              <td>Walls</td>
+              <td>{rate(record.walls)}</td>
+            </tr>
+            <tr>
+              <td className={styles.call}>Call walls</td>
+              <td>{rate(record.call)}</td>
+            </tr>
+            <tr>
+              <td className={styles.put}>Put walls</td>
+              <td>{rate(record.put)}</td>
+            </tr>
+            <tr>
+              <td>Other round levels</td>
+              <td className={styles.mute}>{rate(record.controls)}</td>
+            </tr>
+          </tbody>
+        </table>
+      )}
+      {record && (
+        <p className={styles.meta}>
+          {record.walls.n < MIN_N ? (
+            <b>
+              Too early to read: n {record.walls.n} of at least {MIN_N}.{" "}
+            </b>
+          ) : null}
+          Break-even 50% · {record.open} unresolved ·{" "}
+          {record.since
+            ? `recorded since ${when(record.since)} UTC (${(((record.until ?? record.since) - record.since) / 86_400_000).toFixed(1)} days)`
+            : "no walls recorded yet"}
+          . Venues keep no history of open interest by strike, so the record grows only while the
+          engine runs (npm start).
+        </p>
       )}
 
       <p className={styles.foot}>

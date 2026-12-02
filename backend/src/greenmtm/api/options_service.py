@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+from greenmtm.analysis.catalog import RULESET_VERSION
+from greenmtm.analysis.confirmation import Record
 from greenmtm.analysis.options import Expiry, profile, select, walls
-from greenmtm.api.schemas import OptionsOut, OptionStrikeOut, OptionVenueOut, OptionWallPointOut
+from greenmtm.api.schemas import (
+    OptionsOut,
+    OptionStrikeOut,
+    OptionVenueOut,
+    OptionWallPointOut,
+    RecordOut,
+    WallRecordOut,
+    WallTouchOut,
+)
 from greenmtm.options.collector import Coin, OptionsCollector, now_ms
+from greenmtm.options.record import WallRecords
 
 FIRST_POLL_S = 20.0
 
@@ -68,4 +79,31 @@ async def options(c: OptionsCollector, symbol: str, expiry: Expiry, minutes: int
         venues=venues,
         history=history,
         poll_s=c.poll_s,
+    )
+
+
+def _rec(r: Record) -> RecordOut:
+    return RecordOut(n=r.n, wins=r.wins, low=r.low, high=r.high, break_even=r.break_even)
+
+
+async def wall_record(recs: WallRecords, symbol: str, expiry: Expiry) -> WallRecordOut:
+    base = symbol.split("-")[0]
+    rec, since, until = await recs.get(symbol, base, expiry, now_ms())
+    at = [x for x in rec.touches if x.wall][::-1][:50]
+    return WallRecordOut(
+        symbol=symbol,
+        expiry=expiry,
+        walls=_rec(rec.walls),
+        controls=_rec(rec.controls),
+        call=_rec(rec.call),
+        put=_rec(rec.put),
+        open=rec.open,
+        bars=rec.bars,
+        since=since or None,
+        until=until or None,
+        touches=[
+            WallTouchOut(t=x.t, side=x.side, level=x.level, wall=x.wall, outcome=x.outcome)
+            for x in at
+        ],
+        ruleset=RULESET_VERSION,
     )

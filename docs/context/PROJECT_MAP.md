@@ -47,8 +47,8 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
 - `options/` (M10 options walls, polled once a minute in the API process): `venues.py` (Deribit
   inverse + USDC, OKX, Bybit, Delta: REST calls + pure parsers → `OptionOi`, base units),
   `collector.py` (all venues at once per coin, `ensure(base)`, stale rows dropped after 10 min),
-  `store.py` (`option_walls`: one row per coin, expiry window and poll); rule in
-  `analysis/options.py`; API `api/options_service.py`: `/api/v1/options/{symbol}?expiry=`.
+  `store.py` (`option_walls`: one row per coin, expiry window and poll), `record.py` (OKX 1m →
+  5m bars, cached, → `analysis/wall_record.py`); rule in `analysis/options.py`; API `api/options_service.py`: `/api/v1/options/{symbol}?expiry=` and `/options/{symbol}/record`.
   `GREENMTM_OPTIONS_RECORD`, `GREENMTM_OPTIONS_DAYS`
 - `orderflow/` (M10): `ticks.py` (aggTrades archive → `DayData`: 1-minute × tick footprint, minute
   OHLC, big-order groups; `.npz` cache in `data/orderflow/`), `footprint.py` (roll-up to time or

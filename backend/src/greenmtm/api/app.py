@@ -27,6 +27,7 @@ from greenmtm.api.schemas import (
     OptionsOut,
     OrderflowOut,
     ScannerOut,
+    WallRecordOut,
 )
 from greenmtm.api.service import BadRequest, Service, now_ms
 from greenmtm.common.timeframes import Timeframe, parse_timeframe
@@ -36,6 +37,7 @@ from greenmtm.depth.recorder import DepthRecorder
 from greenmtm.feeds.collector import FlowCollector
 from greenmtm.feeds.store import FlowStore
 from greenmtm.options.collector import OptionsCollector
+from greenmtm.options.record import WallRecords
 from greenmtm.options.store import OptionsStore
 from greenmtm.orderflow.backfill import TickBackfill
 from greenmtm.orderflow.footprint import BAR_MINUTES, BarType
@@ -67,6 +69,7 @@ def create_app(
     orderflow: OrderflowService | None = None,
     collector: FlowCollector | None = None,
     options: OptionsCollector | None = None,
+    wall_records: WallRecords | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     svc = service or Service(settings)
@@ -101,6 +104,9 @@ def create_app(
         opts = OptionsCollector(
             OptionsStore(svc.store), bases, retention_days=settings.options_days
         )
+    records = wall_records
+    if records is None and opts is not None and opts.store is not None:
+        records = WallRecords(opts.store)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -239,6 +245,15 @@ def create_app(
         if opts is None:
             raise HTTPException(503, "options walls are off (GREENMTM_OPTIONS_RECORD=0)")
         return await options_service.options(opts, _symbol(symbol), expiry, minutes)
+
+    @r.get("/options/{symbol}/record")
+    async def options_record(symbol: str, expiry: Expiry = "all") -> WallRecordOut:
+        """How price behaved at the recorded walls: held (1 ATR back first) vs broke (1 ATR
+        through first) against every other round level, 5m bars (``analysis/wall_record.py``).
+        Recomputed at most every 5 minutes."""
+        if records is None:
+            raise HTTPException(503, "options walls are off (GREENMTM_OPTIONS_RECORD=0)")
+        return await options_service.wall_record(records, _symbol(symbol), expiry)
 
     @r.get("/scanner")
     def scanner(

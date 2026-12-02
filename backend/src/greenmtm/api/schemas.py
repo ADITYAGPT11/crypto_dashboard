@@ -503,3 +503,33 @@ class OptionsOut(Out):
     venues: list[OptionVenueOut]
     history: list[OptionWallPointOut]
     poll_s: float
+
+
+class WallTouchOut(Out):
+    t: int
+    side: Literal["call", "put"]
+    level: float
+    #: The options wall (true) or another round level (the control).
+    wall: bool
+    #: Held = moved 1 ATR back away first; broke = 1 ATR through first; null = unresolved.
+    outcome: Literal["held", "broke"] | None = None
+
+
+class WallRecordOut(Out):
+    """How price behaved at the walls (``analysis/wall_record.py``). ``wins`` = held."""
+
+    symbol: str
+    expiry: Literal["all", "next", "7d", "30d"]
+    walls: RecordOut
+    controls: RecordOut
+    call: RecordOut
+    put: RecordOut
+    #: Unresolved wall touches (still open or neither side reached within the horizon).
+    open: int
+    #: 5m bars measured (a fresh wall snapshot known), and the span covered (ms).
+    bars: int
+    since: int | None = None
+    until: int | None = None
+    #: The newest wall touches, newest first (at most 50).
+    touches: list[WallTouchOut]
+    ruleset: str

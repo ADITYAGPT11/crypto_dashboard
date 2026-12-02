@@ -5,9 +5,17 @@
  * - analysis: refetched just after each candle of its timeframe closes, so new
  *   patterns appear as live candles complete;
  * - scanner: after each candle close; catalogue: once;
- * - options (call / put walls): after each engine poll (once a minute).
+ * - options (call / put walls): after each engine poll (once a minute); their record every
+ *   5 minutes (the engine recomputes it no more often).
  */
-import type { AnalysisOut, CatalogOut, OptionsOut, OrderflowOut, ScannerOut } from "../api/schema";
+import type {
+  AnalysisOut,
+  CatalogOut,
+  OptionsOut,
+  OrderflowOut,
+  ScannerOut,
+  WallRecordOut,
+} from "../api/schema";
 import { apiGet } from "../api/client";
 import type { CandleInterval } from "../types/marketData";
 import { setCatalog } from "../utils/patternLabels";
@@ -64,6 +72,13 @@ function createResources() {
         return apiGet<OptionsOut>(`/options/${symbol}`, { expiry, minutes: 5 * 1440 });
       },
       refreshIn: (d) => d.pollS * 1000,
+    }),
+    wallRecord: new ApiResource<WallRecordOut>({
+      fetch: (key) => {
+        const [symbol, expiry] = key.split("|");
+        return apiGet<WallRecordOut>(`/options/${symbol}/record`, { expiry });
+      },
+      refreshIn: () => 300_000,
     }),
     scanner: new ApiResource<ScannerOut>({
       fetch: (key) => {

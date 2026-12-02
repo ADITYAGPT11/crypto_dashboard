@@ -130,7 +130,9 @@ interest by strike once a minute from Deribit, OKX, Bybit and Delta; `analysis/o
 picks the call wall (most call OI at or above spot) and put wall (most put OI at or below) per
 expiry window; snapshots kept in `option_walls`. Page: **⊤⊥ Walls** chip (step lines, edge tag
 when off screen) and an **Options** tab (walls, P/C, OI by strike, venue shares). Not yet:
-gamma-weighted walls, max pain, Binance options, a measured record of how price behaves at walls. Not yet: a "wall fate" read (held / eaten / pulled), and
+gamma-weighted walls, max pain, Binance options. **Wall record (r16):** `analysis/wall_record.py`,
+`/api/v1/options/{symbol}/record`, shown in the Options tab; n 0 so far (history starts when the
+engine runs). Not yet: a "wall fate" read (held / eaten / pulled), and
 any measured record for the all-venue reads.
 
 ## 4 · Gap: what we have vs ATAS

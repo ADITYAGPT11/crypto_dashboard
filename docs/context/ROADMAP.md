@@ -125,8 +125,8 @@ criteria met.
 ## Parking lot (ideas, not scheduled)
 
 - Options walls, next: gamma-weighted walls (GEX from each venue's IV), max pain, Binance options
-  (`eapi`, per-expiry OI calls), a Read in the Reads tab, and a record of price at walls (n,
-  Wilson 95%, vs random levels) before calling them support / resistance.
+  (`eapi`, per-expiry OI calls), a Read in the Reads tab. The wall record exists (r16) but needs
+  weeks of the engine running (or historical OI by strike) to reach n 30.
 
 - Research harness in the repo (`backend/src/greenmtm/research/`): the filter and exit studies of
   2026-11-18 (momentum / volume / trend filters, 11 exits, random-entry control, year split) as

@@ -1,6 +1,6 @@
 # Project status
 
-_Last verified: 2026-12-02 · options call / put walls · rule set r15_
+_Last verified: 2026-12-02 · options walls + their record · rule set r16_
 
 ## Phase
 
@@ -17,8 +17,10 @@ statistics, no execution.
    coin downloads 12 days of Binance ticks (BTC ≈ 25 MB a day) in the background.
 1. Owner: try the new symbol search and the one-pattern chart on live data.
 2. Owner: run `npm start` where Binance is reachable; check the heatmap recorder goes live.
-3. Measure the double-confirmation rule (backtest + Wilson range) before calling it an edge.
-4. Verify Delta funding-rate units.
+3. Owner: run `npm start` 24/7 so the wall record fills (weeks for n 30), or pick a source of
+   historical OI by strike.
+4. Measure the double-confirmation rule (backtest + Wilson range) before calling it an edge.
+5. Verify Delta funding-rate units.
 
 ## Health (2026-12-02)
 
@@ -27,7 +29,7 @@ statistics, no execution.
 | `npm run check`     | ✅                                                                                    |
 | `npm test`          | ✅ 319 tests, 39 files                                                                |
 | `npm run build`     | ✅                                                                                    |
-| `npm run api:check` | ✅ 267 tests                                                                          |
+| `npm run api:check` | ✅ 277 tests                                                                          |
 | App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)                |
 | Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX |
 | Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                         |
@@ -89,6 +91,8 @@ statistics, no execution.
   USDC alts), OKX, Bybit, Delta open interest by strike → `analysis/options.py` (call wall = most
   call OI at / above spot, put wall = most put OI at / below) → `option_walls` (30 days).
   Live (BTC, all expiries): call wall 70 000 ($1.0B), put wall 50 000 ($0.98B), P/C 0.84.
+  **Wall record** (`analysis/wall_record.py`, r16, Options tab): held 1 ATR vs broke 1 ATR at
+  walls against every other round level, n + Wilson 95%, break-even 50%. **n 0 so far.**
 - **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options}` on
   :8000, plus the WebSocket `/api/v1/flow/{symbol}/stream`.
 - **Claude Code skills** (`.claude/skills/`): `visual-brief` (replies: visual + ≤ 5 bullets),
@@ -107,8 +111,8 @@ statistics, no execution.
    deep for its size (BTC ~$100M+ within 1% vs ~$50M open interest): quotes, not positions.
 4. Delta funding-rate units unverified (treated as percent; its values sit with the other
    venues' at that reading).
-5. **Options walls are not measured**: open interest is observed, the support / resistance reading
-   is an estimate. Bybit options refuse the dev sandbox (geo): parser tested on its documented
+5. **Options walls are not measured yet**: the record exists (r16) but has n 0, because venues
+   keep no history of OI by strike; it fills only while the engine runs. Bybit options refuse the dev sandbox (geo): parser tested on its documented
    format only. Binance options not included. Wall history starts when the engine starts.
 6. Multi-venue flow starts when the engine starts: no history before that (exchanges publish
    none for liquidations or per-venue flow). Binance open interest is a 10 s REST poll; Binance
@@ -116,6 +120,10 @@ statistics, no execution.
    verified live (sandbox 451).
 
 ## History
+
+- 2026-12-02 · **Wall record** (owner: measure price at the walls): `analysis/wall_record.py`
+  (r16), `options/record.py` (OKX 1m → 5m), `/api/v1/options/{symbol}/record`, Options tab
+  section. Live: works end to end, n 0 (2 bars with a recorded wall).
 
 - 2026-12-02 · **Options call / put walls** (owner): engine `options/` polls Deribit, OKX, Bybit and
   Delta options open interest once a minute; rule in `analysis/options.py` (r15); snapshots in
