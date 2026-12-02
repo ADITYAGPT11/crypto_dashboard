@@ -677,3 +677,47 @@ modal, and the Order Flow page kept as the full workspace (replay, Learn, Pro). 
 existing Footprint layer switches to the engine's footprint (tick history) on 1m–1h instead of
 adding a second footprint drawing; the one-pattern rule is unchanged (flow lines are levels, not
 patterns).
+
+### 2026-11-30 · Order Flow organised by the seven standard tools; Learn removed
+
+Owner: reimagine the module from what order flow is in the industry, not from our own model.
+Chosen: (1) the page is laid out by the standard tools (tape, book, heatmap, footprint, delta /
+CVD, volume profile, crypto positioning), each a toolbar chip naming the question it answers,
+instead of Simple / Pro; (2) crypto positioning added in the browser (`DerivativesService`):
+open interest, funding and liquidations from Binance (same venue as the footprint), OKX as the
+fallback. OKX's OI history endpoint sends no CORS header, so the OKX fallback collects
+snapshots while the page is open rather than adding an engine proxy; (3) a **Reads** tab words
+each standard use as one observation (`utils/orderflowReads.ts`); it only quotes engine output
+and raw numbers (sums, shares, the textbook price × OI case), never detects a pattern; (4)
+**Learn removed**: it taught the four-step model, which measured below random touches (SOL 38%
+vs 51%, ETH 46% vs 50%, 13 days, 5m); the model stays as the 4/4 tab with its record, and its
+chart markers are off by default. The engine and rule set are unchanged.
+
+### 2026-11-30 · Multi-venue feeds: native adapters in the engine, push to the page
+
+Owner: collect every public feed from several exchanges into one generic structure, in the
+engine, with low latency; free open-source tools allowed. Chosen: (1) **native adapters**
+(`feeds/venues.py`) over `cryptofeed` (3.x is AGPL and needs Python 3.13; 2.4.1 is permissive
+but frozen and misses current Binance stream paths) and over `ccxt` (MIT, but a heavy unified
+layer on the hot path); each parser is pure and tested against captured messages. (2) The hot
+path does no I/O: read frame → `orjson` → parse → `Hub.publish`, sockets with compression off;
+browsers get a WebSocket push, never polling; a slow browser loses its own oldest events, never
+slowing the feeds. Measured: 7.4 µs per message in the engine; the rest of the delay is network
+to the exchanges, shown on the page rather than claimed. (3) Venues are compared in **USD
+notional**, so contract sizes and `1000PEPE`-style listings sum correctly. (4) **Stored per
+minute** (`flow_minutes`, `flow_liqs`, 30 days), not per tick: exchanges publish no history for
+liquidations or per-venue flow, and minute rows are what the page and a future record need. (5)
+Exchange ids grow to `BINANCE | OKX | BYBIT | COINBASE | DELTA` in the engine's feeds and the flow
+API; adapters in `src/adapters/` are unchanged. The browser-side `DerivativesService` is removed.
+
+### 2026-11-30 · Bybit and Coinbase books in the engine; the page reads the engine's book
+
+Owner: add Bybit and Coinbase order books. Chosen: (1) in the existing `depth/recorder.py` next to
+Binance / OKX / Delta, so the heatmap history, the live book and the Book tab share one synced
+copy per exchange; (2) Bybit perpetual `orderbook.1000` (500 is not offered for linear) with an
+update-id + 1 check and resubscribe on a gap; Coinbase spot `level2_batch`, which has no sequence
+numbers, so the book is rebuilt on every connect and when a sample finds it crossed (checked per
+sample, not per update: ~38 000 levels); (3) the engine pushes the books added up once a second on
+the flow stream (computed on the event loop, cached per second, ~5 ms for BTC), and the Order
+Flow page stops opening its own exchange book sockets. The Chart page's ⚡ Flow panel keeps the
+browser books for now. Coinbase is spot and USD-quoted: added to the same price buckets, labelled.

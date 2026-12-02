@@ -3,29 +3,28 @@ import { useNavigate, useParams } from "react-router-dom";
 import type { ConfirmationOut, FpBarOut } from "../../api/schema";
 import { useOrderflow, type OrderflowQuery } from "../../custom-hooks/useAnalysisApi";
 import { useLiveTrades } from "../../custom-hooks/useLiveTrades";
-import { useLiquidity } from "../../custom-hooks/useLiquidity";
 import { useDepthHistory } from "../../custom-hooks/useDepthHistory";
+import { useFlow } from "../../custom-hooks/useFlow";
 import { mergeSamples } from "../../utils/liquidityHeatmap";
 import { loadJson, saveJson } from "../../utils/chartDisplay";
 import { mergeLiveTrades, replaySlice } from "../../utils/orderflowView";
-import {
-  lessonSteps,
-  pickLesson,
-  withGapCandles,
-  type LessonStep,
-} from "../../utils/orderflowGuide";
+import { withGapCandles } from "../../utils/orderflowGuide";
+import { liqBubbles, oiByBar, type Funding, type Liq } from "../../utils/derivatives";
+import { median, totalOi, VENUE_NAME, venueCvdByBar, venueRows } from "../../utils/flowFeed";
+import { flowReads } from "../../utils/orderflowReads";
 import SymbolSearch from "../../common-components/SymbolSearch";
 import FootprintChart from "./FootprintChart";
-import SidePanel, { type SideTab } from "./SidePanel";
-import HowToUse from "./HowToUse";
-import { SimplePanel } from "./Guide";
-import LearnCoach from "./LearnCoach";
+import { ConfirmTab, DomLadder, SignalsTab, TapeTab } from "./SidePanel";
+import BookShares from "./BookShares";
+import ReadsPanel from "./ReadsPanel";
+import VenuesPanel from "./VenuesPanel";
+import OrderFlowGuide from "./OrderFlowGuide";
 import ChartLegend from "./ChartLegend";
 import guide from "./Guide.module.scss";
 import type { CellMode, Layers } from "./drawOrderflow";
 import styles from "./OrderFlowPage.module.scss";
 
-const PREFS_KEY = "orderflow:prefs";
+const PREFS_KEY = "orderflow:prefs:v2";
 const BAR_MS: Record<string, number> = {
   "1m": 60_000,
   "5m": 300_000,
@@ -34,40 +33,63 @@ const BAR_MS: Record<string, number> = {
   "1h": 3_600_000,
 };
 
-type View = "simple" | "pro";
+/** The seven standard order-flow tools, each switchable on the chart. */
+interface Tools {
+  footprint: boolean;
+  heatmap: boolean;
+  profile: boolean;
+  cvd: boolean;
+  oi: boolean;
+  liqs: boolean;
+  big: boolean;
+  /** Perp and spot CVD summed over every venue (engine feeds). */
+  venues: boolean;
+}
+
+/** Engine overlays on top of the tools. */
+interface Overlays {
+  levels: boolean;
+  extraLevels: boolean;
+  nodes: boolean;
+  stacks: boolean;
+  signals: boolean;
+  model: boolean;
+  stats: boolean;
+}
+
+type Tab = "reads" | "venues" | "book" | "tape" | "signals" | "setups";
 
 interface Prefs {
-  /** Simple: yesterday's value area, 4/4 setups and plain words. Pro: everything. */
-  view: View;
   q: OrderflowQuery;
   mode: CellMode;
-  layers: Layers;
-  cvd: boolean;
-  stats: boolean;
-  /** Resting-order heatmap (Binance + OKX + Delta books) behind the bars. */
-  heat: boolean;
-  tab: SideTab;
+  tools: Tools;
+  overlays: Overlays;
+  tab: Tab;
 }
 
 const DEFAULT: Prefs = {
-  view: "simple",
   q: { bars: "5m", days: 2, ratio: 3, stacked: 3, big: "strong", rows: null },
   mode: "bidask",
-  layers: {
-    levels: true,
-    nodes: false,
-    signals: true,
-    stacks: true,
-    bigTrades: true,
+  tools: {
+    footprint: true,
+    heatmap: true,
     profile: true,
-    model: true,
-    extraLevels: true,
-    plainLabels: false,
+    cvd: true,
+    oi: true,
+    liqs: true,
+    big: true,
+    venues: true,
   },
-  cvd: true,
-  stats: true,
-  heat: true,
-  tab: "confirm",
+  overlays: {
+    levels: true,
+    extraLevels: false,
+    nodes: false,
+    stacks: true,
+    signals: true,
+    model: false,
+    stats: false,
+  },
+  tab: "reads",
 };
 
 function parsePrefs(v: unknown): Prefs {
@@ -76,37 +98,85 @@ function parsePrefs(v: unknown): Prefs {
     ...DEFAULT,
     ...o,
     q: { ...DEFAULT.q, ...o.q },
-    layers: { ...DEFAULT.layers, ...o.layers },
+    tools: { ...DEFAULT.tools, ...o.tools },
+    overlays: { ...DEFAULT.overlays, ...o.overlays },
   };
 }
 
-/** Simple mode draws yesterday's value area and confirmed setups only, in plain words. */
-const SIMPLE_LAYERS: Layers = {
-  levels: true,
-  nodes: false,
-  signals: false,
-  stacks: false,
-  bigTrades: false,
-  profile: false,
-  model: true,
-  extraLevels: false,
-  plainLabels: true,
-};
-const NO_CANDLES: ReadonlySet<number> = new Set();
-const hm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+/** Toolbar chips: label, and the question the tool answers (hover). */
+const TOOL_CHIPS: [keyof Tools, string, string][] = [
+  [
+    "footprint",
+    "Footprint",
+    "Footprint: market buys × sells at each price inside each bar (zoom in). Answers: what happened inside this candle?",
+  ],
+  [
+    "heatmap",
+    "▦ Heatmap",
+    "Liquidity heatmap: resting limit orders over time, Binance, OKX, Bybit, Coinbase and Delta books added up (engine). Answers: did that wall stay, get pulled or get eaten?",
+  ],
+  [
+    "profile",
+    "▤ Profile",
+    "Volume profile of today's session. Answers: where did the market agree on value?",
+  ],
+  [
+    "cvd",
+    "Δ CVD",
+    "Delta / CVD pane: market buys − sells, added up from the session start. Answers: is aggression growing or fading?",
+  ],
+  [
+    "venues",
+    "Δ Venues",
+    "All-venue CVD pane: perps and spot summed over Binance, OKX, Bybit, Coinbase and Delta (USD). Answers: is the whole market buying, and is it spot or leverage?",
+  ],
+  [
+    "oi",
+    "OI",
+    "Open interest pane: the sum over every venue that reports it. Answers: are positions opening or closing?",
+  ],
+  [
+    "liqs",
+    "✕ Liqs",
+    "Liquidations on the chart (Binance, OKX, Bybit): forced closes. Answers: who is being forced out?",
+  ],
+  [
+    "big",
+    "● Big",
+    "Big trades: the day's largest market orders. Answers: are large players hitting, and which way?",
+  ],
+];
 
-const LAYER_LABEL: [keyof Layers, string][] = [
+const OVERLAY_LABEL: [keyof Overlays, string][] = [
   ["levels", "Yesterday's POC / VAH / VAL"],
   ["extraLevels", "Today's levels, IB, composite and naked POCs"],
   ["nodes", "Composite HVN / LVN"],
-  ["profile", "Session volume profile"],
   ["stacks", "Stacked imbalance zones"],
-  ["signals", "Signals (A E T D R F)"],
-  ["bigTrades", "Big trades"],
-  ["model", "Confirmed setups (4/4)"],
+  ["signals", "Engine signals (A R E T D F)"],
+  ["model", "4/4 setups (unproven: see the 4/4 tab)"],
+  ["stats", "Cluster statistics pane"],
 ];
 
-/** ATAS-style order-flow workspace: footprint, profiles, signals and the confirmation model. */
+const TABS: [Tab, string, string][] = [
+  ["reads", "Reads", "What each standard use of order flow shows right now"],
+  ["venues", "Venues", "Every exchange side by side: flow, open interest, funding, latency"],
+  ["book", "Book", "Order book (DOM): resting bids and asks, and what traded at each price today"],
+  ["tape", "Tape", "Time & sales: every market order, merged per taker, with a size filter"],
+  [
+    "signals",
+    "Signals",
+    "Absorption, exhaustion, trapped traders, divergence, failed auctions (engine)",
+  ],
+  ["setups", "4/4", "The four-step confirmation model and its record against random touches"],
+];
+
+const NO_CANDLES: ReadonlySet<number> = new Set();
+/** Exchanges whose order books the engine adds up (`depth/recorder.py`). */
+const BOOK_EXCHANGES = ["BINANCE", "OKX", "BYBIT", "COINBASE", "DELTA"] as const;
+const hm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+
+/** Order flow workspace, organised by the seven standard tools: tape, book, heatmap, footprint,
+ * delta / CVD, volume profile and crypto positioning (open interest, funding, liquidations). */
 const OrderFlowPage: React.FC = () => {
   const params = useParams();
   const navigate = useNavigate();
@@ -118,24 +188,29 @@ const OrderFlowPage: React.FC = () => {
       saveJson(PREFS_KEY, next);
       return next;
     });
-  const q = prefs.q;
+  const { q, tools, overlays } = prefs;
   const setQ = (x: Partial<OrderflowQuery>) => patch({ q: { ...q, ...x } });
   const [search, setSearch] = useState(false);
   const [help, setHelp] = useState(false);
   const [gapNoteOff, setGapNoteOff] = useState(false);
-  const [layersOpen, setLayersOpen] = useState(false);
+  const [menu, setMenu] = useState<"overlays" | "settings" | null>(null);
   const [selected, setSelected] = useState<ConfirmationOut | null>(null);
   const [focusT, setFocusT] = useState<number | null>(null);
   const [replay, setReplay] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [lesson, setLesson] = useState<{
-    c: ConfirmationOut;
-    steps: LessonStep[];
-    k: number;
-  } | null>(null);
-  const pro = prefs.view === "pro";
-  const layers = pro ? { ...prefs.layers, plainLabels: false } : SIMPLE_LAYERS;
+  const layers: Layers = {
+    levels: overlays.levels,
+    extraLevels: overlays.extraLevels,
+    nodes: overlays.nodes,
+    stacks: overlays.stacks,
+    signals: overlays.signals,
+    // A setup picked in the 4/4 tab is drawn even with the overlay off.
+    model: overlays.model || prefs.tab === "setups",
+    profile: tools.profile,
+    bigTrades: tools.big,
+    plainLabels: false,
+  };
 
   const res = useOrderflow(symbol, q);
   const data = res.data && res.data.symbol === symbol ? res.data : null;
@@ -143,13 +218,14 @@ const OrderFlowPage: React.FC = () => {
   // Tick by tick: the browser's own Binance trades after the engine's newest one (time bars).
   const intervalMs = BAR_MS[q.bars] ?? 0;
   const asOf = data?.asOf ?? 0;
-  // Resting orders: recorded history from the engine, then this tab's live book samples. The
-  // books stay connected for the DOM tab and the status strip even with the heatmap off.
-  const depthHistory = useDepthHistory(prefs.heat ? symbol : null);
-  const liquidity = useLiquidity(symbol);
+  // Every venue from the engine: flow, positioning and the five exchanges' combined book.
+  const flowSnap = useFlow(symbol);
+  // Resting orders: the engine's recorded minutes, then its live book (once a second).
+  const depthHistory = useDepthHistory(tools.heatmap ? symbol : null);
   const heat = useMemo(
-    () => (prefs.heat ? mergeSamples(depthHistory.samples, liquidity.samples) : null),
-    [prefs.heat, depthHistory.samples, liquidity.samples],
+    () => (tools.heatmap ? mergeSamples(depthHistory.samples, flowSnap.flow.books) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tools.heatmap, depthHistory.samples, flowSnap.version],
   );
   const liveTrades = useLiveTrades(data && intervalMs && replay === null ? symbol : null, asOf);
   const bars: FpBarOut[] = useMemo(() => {
@@ -173,27 +249,67 @@ const OrderFlowPage: React.FC = () => {
     [viewBars, data, replay],
   );
   const gapSource = data?.gapSource === "binance" ? "Binance" : "OKX";
-  const price = bars.length ? bars[bars.length - 1].c : null;
-  const lessonPick = useMemo(() => (data ? pickLesson(data.confirmations) : null), [data]);
-  const startLearn = () => {
-    if (!data || !lessonPick) return;
-    const steps = lessonSteps(lessonPick, data.bars);
-    setPlaying(false);
-    setLesson({ c: lessonPick, steps, k: 0 });
-    setSelected(lessonPick);
-    setFocusT(null);
-    setReplay(steps[0].bar);
-  };
-  const stepLearn = (k: number) => {
-    if (!lesson) return;
-    setLesson({ ...lesson, k });
-    setReplay(lesson.steps[k].bar);
-  };
-  const endLearn = () => {
-    setLesson(null);
-    setSelected(null);
-    setReplay(null);
-  };
+  const price = viewBars.length ? viewBars[viewBars.length - 1].c : null;
+  // Positioning never runs ahead of the bars on screen (replay included).
+  const until = viewBars.length ? viewBars[viewBars.length - 1].end : 0;
+  // Every venue (engine `feeds/`): recomputed when a stream frame lands (`flowSnap.version`).
+  const flowMinutes = useMemo(
+    () => [...flowSnap.flow.minutes.values()].filter((m) => m.t < until),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [flowSnap.version, until],
+  );
+  const oiPoints = useMemo(() => {
+    // Only points summing the same venues as the newest one: a venue that starts reporting
+    // later would otherwise look like a jump in open interest.
+    const pts = totalOi(flowMinutes);
+    const n = pts.length ? pts[pts.length - 1].venues : 0;
+    return pts.filter((p) => p.venues === n);
+  }, [flowMinutes]);
+  const liqList: Liq[] = useMemo(
+    () =>
+      flowSnap.flow.liqs
+        .filter((l) => l.t < until)
+        .map((l) => ({ t: l.t, price: l.px, usd: l.usd, side: l.side, ex: l.venue })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [flowSnap.version, until],
+  );
+  const funding: Funding | null = useMemo(() => {
+    const xs = [...flowSnap.flow.funding.values()].map((f) => f.pct);
+    return xs.length ? { pct: xs.reduce((s, x) => s + x, 0) / xs.length, venues: xs.length } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flowSnap.version]);
+  const venueTotals = useMemo(() => {
+    if (!flowMinutes.length) return null;
+    const r = venueRows(flowMinutes, until);
+    return { perp: r.perp, spot: r.spot };
+  }, [flowMinutes, until]);
+  const venueCvd = useMemo(
+    () => (tools.venues ? venueCvdByBar(shown.bars, flowMinutes) : []),
+    [tools.venues, shown.bars, flowMinutes],
+  );
+  const oiSeries = useMemo(() => oiByBar(shown.bars, oiPoints), [shown.bars, oiPoints]);
+  const bubbles = useMemo(
+    () => (tools.liqs ? liqBubbles(shown.bars, liqList) : null),
+    [tools.liqs, shown.bars, liqList],
+  );
+  const book = replay === null ? flowSnap.flow.book : null;
+  const reads = useMemo(
+    () =>
+      view
+        ? flowReads({
+            data: view,
+            bars: viewBars,
+            price,
+            book,
+            oi: oiPoints,
+            liqs: liqList,
+            funding: replay === null ? funding : null,
+            venues: venueTotals,
+          })
+        : [],
+    [view, viewBars, price, book, oiPoints, liqList, funding, venueTotals, replay],
+  );
+
   useEffect(() => {
     if (!playing || replay === null || !data) return;
     const timer = setInterval(
@@ -239,11 +355,10 @@ const OrderFlowPage: React.FC = () => {
     return () => ro?.disconnect();
   }, []);
 
-  // What traded at each row today (for the DOM ladder).
+  // What traded at each row today (for the Book tab).
   const traded = useMemo(() => {
     const m = new Map<number, [number, number]>();
     if (!data) return m;
-    // Today = the session of the newest bar.
     const lastT = bars.length ? bars[bars.length - 1].t : 0;
     const day = Math.floor(lastT / 86_400_000) * 86_400_000;
     for (const b of bars)
@@ -256,11 +371,9 @@ const OrderFlowPage: React.FC = () => {
     return m;
   }, [bars, data]);
 
-  // Where today's recorded ticks start (the archive publishes a day only the next day).
   // Download progress, and whether a day on screen is still missing.
   const loadingInfo = useMemo(() => {
     if (!data || !data.pending.length) return null;
-    // Nothing loaded yet: every pending day counts as on screen.
     const lastDay = data.days.length ? data.days[data.days.length - 1] : null;
     const shownFrom = lastDay
       ? new Date(Date.parse(lastDay) - (q.days - 1) * 86_400_000).toISOString().slice(0, 10)
@@ -273,6 +386,7 @@ const OrderFlowPage: React.FC = () => {
     };
   }, [data, q.days]);
 
+  // Where today's recorded ticks start (the archive publishes a day only the next day).
   const todayFrom = useMemo(() => {
     if (!data || !data.bars.length) return null;
     const last = data.bars[data.bars.length - 1];
@@ -288,6 +402,18 @@ const OrderFlowPage: React.FC = () => {
     imbalanceDown: "Imbalance ↓",
     unknown: "State unknown",
   }[state];
+  // Which venues the total open interest sums (the newest minute each reported).
+  const oiVenues = useMemo(() => {
+    const seen = new Set<string>();
+    for (const m of flowMinutes)
+      if (m.market === "FUT" && m.oi !== null && m.oi !== undefined) seen.add(m.venue);
+    return [...seen].map((v) => VENUE_NAME[v] ?? v).sort();
+  }, [flowMinutes]);
+  const oiSource = oiVenues.length ? `sum of ${oiVenues.join(", ")}` : "";
+  const liveVenues = flowSnap.flow.venues.filter((v) => v.feeds.some((f) => f.state === "live"));
+  const lagTotal = median(flowSnap.flow.lagTotal);
+  const lagEngine = median(flowSnap.flow.lagEngine);
+  const ready = view && viewBars.length > 0;
 
   return (
     <main className={styles.page} ref={ref}>
@@ -300,37 +426,8 @@ const OrderFlowPage: React.FC = () => {
         >
           🔍 {symbol}
         </button>
-        <div className={styles.seg} role="group" aria-label="View">
-          {(
-            [
-              [
-                "simple",
-                "Simple",
-                "Only what matters: yesterday's value area, 4/4 setups, plain words",
-              ],
-              [
-                "pro",
-                "Pro",
-                "Everything: footprint settings, all levels, signals, CVD, statistics",
-              ],
-            ] as const
-          ).map(([v, label, tip]) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={prefs.view === v}
-              onClick={() => patch({ view: v })}
-              title={tip}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
         <div className={styles.seg} role="group" aria-label="Bars">
-          {(pro
-            ? (["1m", "5m", "15m", "30m", "1h", "vol"] as const)
-            : (["5m", "15m", "1h"] as const)
-          ).map((b) => (
+          {(["1m", "5m", "15m", "30m", "1h", "vol"] as const).map((b) => (
             <button
               key={b}
               type="button"
@@ -349,153 +446,140 @@ const OrderFlowPage: React.FC = () => {
             </button>
           ))}
         </div>
-        {pro && (
-          <>
-            <span className={styles.sep} />
-            <label className={styles.ctl}>
-              Cells
-              <select
-                value={prefs.mode}
-                onChange={(e) => patch({ mode: e.target.value as CellMode })}
-              >
-                <option value="bidask">Bid × Ask</option>
-                <option value="delta">Delta</option>
-                <option value="volume">Volume</option>
-                <option value="profile">Profile</option>
-              </select>
-            </label>
-            <label
-              className={styles.ctl}
-              title="Imbalance: buyers at a row against sellers one row lower (and the mirror)"
-            >
-              Imbalance
-              <select value={q.ratio} onChange={(e) => setQ({ ratio: Number(e.target.value) })}>
-                {[1.5, 2, 3, 4].map((r) => (
-                  <option key={r} value={r}>
-                    {r * 100}%
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.ctl} title="Consecutive imbalanced rows for a stacked zone">
-              Stack
-              <select value={q.stacked} onChange={(e) => setQ({ stacked: Number(e.target.value) })}>
-                {[2, 3, 4, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label
-              className={styles.ctl}
-              title="Big trades auto filter (share of the day's order sizes)"
-            >
-              Big
-              <select
-                value={q.big}
-                onChange={(e) => setQ({ big: e.target.value as OrderflowQuery["big"] })}
-              >
-                <option value="strong">Strong (top 0.1%)</option>
-                <option value="medium">Medium (top 1%)</option>
-                <option value="weak">Weak (top 2%)</option>
-              </select>
-            </label>
-            <label className={styles.ctl}>
-              Days
-              <select
-                value={q.days}
-                onChange={(e) => {
-                  setReplay(null);
-                  setQ({ days: Number(e.target.value) });
-                }}
-              >
-                {[1, 2, 3, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <span className={styles.sep} />
-            <div className={styles.dd}>
-              <button
-                type="button"
-                aria-expanded={layersOpen}
-                onClick={() => setLayersOpen((o) => !o)}
-              >
-                Layers ▾
-              </button>
-              {layersOpen && (
-                <div className={styles.menu}>
-                  {LAYER_LABEL.map(([k, label]) => (
-                    <label key={k}>
-                      <input
-                        type="checkbox"
-                        checked={prefs.layers[k]}
-                        onChange={() =>
-                          patch({ layers: { ...prefs.layers, [k]: !prefs.layers[k] } })
-                        }
-                      />{" "}
-                      {label}
-                    </label>
-                  ))}
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={prefs.cvd}
-                      onChange={() => patch({ cvd: !prefs.cvd })}
-                    />{" "}
-                    CVD pane (+ big orders)
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={prefs.stats}
-                      onChange={() => patch({ stats: !prefs.stats })}
-                    />{" "}
-                    Cluster statistics
-                  </label>
-                </div>
-              )}
-            </div>
+        <span className={styles.sep} />
+        <div className={styles.seg} role="group" aria-label="Order flow tools">
+          {TOOL_CHIPS.map(([k, label, tip]) => (
             <button
+              key={k}
               type="button"
-              aria-pressed={replay !== null}
-              onClick={() => {
-                setPlaying(false);
-                setReplay(replay === null && data ? Math.max(0, data.bars.length - 60) : null);
-              }}
-              title="Replay: step through the bars as they were known"
+              aria-pressed={tools[k]}
+              onClick={() => patch({ tools: { ...tools, [k]: !tools[k] } })}
+              title={tip}
             >
-              ⏵ Replay
+              {label}
             </button>
-          </>
+          ))}
+        </div>
+        {tools.footprint && (
+          <label className={styles.ctl} title="What each footprint cell shows">
+            Cells
+            <select
+              value={prefs.mode}
+              onChange={(e) => patch({ mode: e.target.value as CellMode })}
+            >
+              <option value="bidask">Bid × Ask</option>
+              <option value="delta">Delta</option>
+              <option value="volume">Volume</option>
+              <option value="profile">Profile</option>
+            </select>
+          </label>
         )}
+        <span className={styles.sep} />
+        <div className={styles.dd}>
+          <button
+            type="button"
+            aria-expanded={menu === "overlays"}
+            onClick={() => setMenu((m) => (m === "overlays" ? null : "overlays"))}
+          >
+            Overlays ▾
+          </button>
+          {menu === "overlays" && (
+            <div className={styles.menu}>
+              {OVERLAY_LABEL.map(([k, label]) => (
+                <label key={k}>
+                  <input
+                    type="checkbox"
+                    checked={overlays[k]}
+                    onChange={() => patch({ overlays: { ...overlays, [k]: !overlays[k] } })}
+                  />{" "}
+                  {label}
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className={styles.dd}>
+          <button
+            type="button"
+            aria-expanded={menu === "settings"}
+            onClick={() => setMenu((m) => (m === "settings" ? null : "settings"))}
+            title="Settings: imbalance ratio, stack size, big-trade filter, days shown"
+          >
+            ⚙ ▾
+          </button>
+          {menu === "settings" && (
+            <div className={styles.menu}>
+              <label title="Imbalance: buyers at a row against sellers one row lower (and the mirror)">
+                Imbalance{" "}
+                <select value={q.ratio} onChange={(e) => setQ({ ratio: Number(e.target.value) })}>
+                  {[1.5, 2, 3, 4].map((r) => (
+                    <option key={r} value={r}>
+                      {r * 100}%
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label title="Consecutive imbalanced rows for a stacked zone">
+                Stack{" "}
+                <select
+                  value={q.stacked}
+                  onChange={(e) => setQ({ stacked: Number(e.target.value) })}
+                >
+                  {[2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n} rows
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label title="Big trades auto filter (share of the day's order sizes)">
+                Big trades{" "}
+                <select
+                  value={q.big}
+                  onChange={(e) => setQ({ big: e.target.value as OrderflowQuery["big"] })}
+                >
+                  <option value="strong">Strong (top 0.1%)</option>
+                  <option value="medium">Medium (top 1%)</option>
+                  <option value="weak">Weak (top 2%)</option>
+                </select>
+              </label>
+              <label>
+                Days shown{" "}
+                <select
+                  value={q.days}
+                  onChange={(e) => {
+                    setReplay(null);
+                    setQ({ days: Number(e.target.value) });
+                  }}
+                >
+                  {[1, 2, 3, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+        </div>
         <button
           type="button"
-          aria-pressed={prefs.heat}
-          onClick={() => patch({ heat: !prefs.heat })}
-          title="Resting-order heatmap: limit orders waiting in the Binance + OKX + Delta books (brighter = more). Orders can be pulled or spoofed."
+          aria-pressed={replay !== null}
+          onClick={() => {
+            setPlaying(false);
+            setReplay(replay === null && data ? Math.max(0, data.bars.length - 60) : null);
+          }}
+          title="Replay: step through the bars as they were known (practice reading the flow)"
         >
-          ▦ Heat
-        </button>
-        <button
-          type="button"
-          aria-pressed={lesson !== null}
-          disabled={!lessonPick}
-          onClick={() => (lesson ? endLearn() : startLearn())}
-          title={
-            lessonPick
-              ? "Learn: replay a real level test from the loaded days, step by step"
-              : "Learn needs at least one level test in the loaded days"
-          }
-        >
-          🎓 Learn
+          ⏵ Replay
         </button>
         <span className={styles.grow} />
-        <button type="button" onClick={() => setHelp(true)} title="How to use this page">
-          ? How to use
+        <button
+          type="button"
+          onClick={() => setHelp(true)}
+          title="What is order flow: the idea, the seven tools, how traders use them, the limits"
+        >
+          ? Guide
         </button>
         <button
           type="button"
@@ -509,20 +593,26 @@ const OrderFlowPage: React.FC = () => {
       <div className={styles.body}>
         <div className={styles.mainCol}>
           <div className={styles.main}>
-            {view && viewBars.length > 0 ? (
+            {view && ready ? (
               <FootprintChart
-                key={`${pro && prefs.cvd}${pro && prefs.stats}`}
+                key={`${tools.cvd}${tools.venues}${tools.oi}${overlays.stats}`}
                 symbol={symbol}
                 data={view}
                 bars={shown.bars}
-                mode={pro ? prefs.mode : "bidask"}
+                mode={prefs.mode}
+                footprint={tools.footprint}
                 layers={layers}
-                showCvd={pro && prefs.cvd}
-                showStats={pro && prefs.stats}
+                showCvd={tools.cvd}
+                showVenues={tools.venues}
+                venueCvd={venueCvd}
+                showOi={tools.oi}
+                oi={oiSeries}
+                oiSource={oiSource}
+                liqs={bubbles}
+                showStats={overlays.stats}
                 candleOnly={shown.candleOnly}
                 heat={replay === null ? heat : null}
                 gapSource={gapSource}
-                centerOn={lesson ? lesson.steps[lesson.k].bar : null}
                 selected={selected}
                 focusT={focusT}
                 fitKey={`${symbol}|${q.bars}|${q.days}|${replay === null}|${data?.days.length ?? 0}`}
@@ -589,17 +679,7 @@ const OrderFlowPage: React.FC = () => {
                   </button>
                 </div>
               )}
-            {lesson && data && (
-              <LearnCoach
-                lesson={lesson.c}
-                steps={lesson.steps}
-                k={lesson.k}
-                record={data.record}
-                onStep={stepLearn}
-                onClose={endLearn}
-              />
-            )}
-            {!(view && viewBars.length > 0) && (
+            {!ready && (
               <div className={styles.loading}>
                 <span className={styles.spinner} />
                 {res.error
@@ -610,41 +690,82 @@ const OrderFlowPage: React.FC = () => {
               </div>
             )}
           </div>
-          {view && viewBars.length > 0 && (
-            <ChartLegend pro={pro} candles={shown.candleOnly.size > 0} signals={layers.signals} />
+          {ready && (
+            <ChartLegend
+              show={{
+                levels: overlays.levels,
+                extraLevels: overlays.extraLevels,
+                signals: overlays.signals,
+                model: layers.model,
+                big: tools.big,
+                liqs: tools.liqs,
+                candles: shown.candleOnly.size > 0,
+              }}
+            />
           )}
         </div>
-        {view && !pro && (
-          <SimplePanel
-            data={view}
-            price={price}
-            selected={selected}
-            onSelect={(c) => {
-              setSelected(c);
-              setFocusT(null);
-            }}
-            onLearn={startLearn}
-          />
-        )}
-        {view && pro && (
-          <SidePanel
-            tab={prefs.tab}
-            onTab={(tab) => patch({ tab })}
-            symbol={symbol}
-            data={view}
-            selected={selected}
-            onSelect={(c) => {
-              setSelected(c);
-              setFocusT(null);
-            }}
-            focus={focusT}
-            onFocus={(t) => {
-              setFocusT(t);
-              setSelected(null);
-            }}
-            traded={traded}
-            price={price}
-          />
+        {view && (
+          <aside className={styles.side}>
+            <div className={styles.tabs} role="tablist">
+              {TABS.map(([id, label, tip]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={prefs.tab === id}
+                  onClick={() => patch({ tab: id })}
+                  title={tip}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {prefs.tab === "reads" && (
+              <ReadsPanel
+                reads={reads}
+                onFocus={(t) => {
+                  setFocusT(t);
+                  setSelected(null);
+                }}
+              />
+            )}
+            {prefs.tab === "book" && (
+              <DomLadder
+                sample={flowSnap.flow.book}
+                feeds={BOOK_EXCHANGES.map(
+                  (ex) => `${VENUE_NAME[ex]} ${flowSnap.flow.bookFeeds[ex]?.state ?? "connecting"}`,
+                ).join(" · ")}
+                traded={traded}
+                step={view.step}
+                footer={<BookShares near={flowSnap.flow.bookNear} />}
+              />
+            )}
+            {prefs.tab === "tape" && <TapeTab symbol={symbol} />}
+            {prefs.tab === "signals" && (
+              <SignalsTab
+                signals={view.signals}
+                focus={focusT}
+                onFocus={(t) => {
+                  setFocusT(t);
+                  setSelected(null);
+                }}
+              />
+            )}
+            {prefs.tab === "venues" && (
+              <VenuesPanel flow={flowSnap.flow} conn={flowSnap.conn} until={until} />
+            )}
+            {prefs.tab === "setups" && (
+              <ConfirmTab
+                data={view}
+                price={price}
+                selected={selected}
+                onSelect={(c) => {
+                  setSelected(c);
+                  setFocusT(null);
+                }}
+              />
+            )}
+          </aside>
         )}
       </div>
 
@@ -698,24 +819,21 @@ const OrderFlowPage: React.FC = () => {
               type="button"
               onClick={() => {
                 setPlaying(false);
-                if (lesson) endLearn();
-                else setReplay(null);
+                setReplay(null);
               }}
             >
-              {lesson ? "Exit Learn" : "Exit replay"}
+              Exit replay
             </button>
           </div>
         ) : (
           <>
             <span
               className={
-                state === "balance"
-                  ? styles.mute
-                  : state === "imbalanceUp"
-                    ? styles.up
-                    : state === "imbalanceDown"
-                      ? styles.down
-                      : styles.mute
+                state === "imbalanceUp"
+                  ? styles.up
+                  : state === "imbalanceDown"
+                    ? styles.down
+                    : styles.mute
               }
               title={cur?.reason}
             >
@@ -729,26 +847,43 @@ const OrderFlowPage: React.FC = () => {
                 {data.ruleset}
               </span>
             )}
-            <span className={styles.feeds} aria-label="Exchange connections">
-              {(["BINANCE", "OKX", "DELTA"] as const).map((ex) => {
-                const f = liquidity.feeds[ex];
+            <span className={styles.feeds} aria-label="Data connections">
+              {BOOK_EXCHANGES.map((ex) => {
+                const f = flowSnap.flow.bookFeeds[ex] ?? {
+                  state: "connecting",
+                  levels: 0,
+                  error: null,
+                };
                 return (
                   <span
                     key={ex}
                     className={styles[`feed_${f.state}`]}
-                    title={`${ex} order book: ${f.state}${f.error ? ` (${f.error})` : ""}${f.levels ? ` · ${f.levels} levels` : ""}. Footprint, tape and history come from Binance perpetual trades.`}
+                    title={`${VENUE_NAME[ex]} order book (engine): ${f.state}${f.error ? ` (${f.error})` : ""}${f.levels ? ` · ${f.levels} levels` : ""}. Footprint and tape come from Binance perpetual trades.`}
                   >
                     <i />
-                    {ex === "BINANCE" ? "Binance" : ex === "OKX" ? "OKX" : "Delta"}
+                    {VENUE_NAME[ex]}
                   </span>
                 );
               })}
+              <button
+                type="button"
+                className={
+                  styles[
+                    `feed_${flowSnap.conn === "live" && liveVenues.length ? "live" : flowSnap.conn === "offline" ? "down" : "connecting"}`
+                  ]
+                }
+                onClick={() => patch({ tab: "venues" })}
+                title={`Engine venue stream: ${flowSnap.conn}${flowSnap.error ? ` (${flowSnap.error})` : ""}. ${liveVenues.length} of ${flowSnap.flow.venues.length} venues live. Median delay: exchange → this page ${lagTotal === null ? "–" : `${Math.round(lagTotal)} ms`}, engine → this page ${lagEngine === null ? "–" : `${Math.round(lagEngine)} ms`}. Includes clock differences between the exchange and this computer.`}
+              >
+                <i />⚡ {liveVenues.length}/{flowSnap.flow.venues.length || 5} venues
+                {lagTotal !== null ? ` · ${Math.round(lagTotal)} ms` : ""}
+              </button>
             </span>
             <span className={styles.grow} />
             {data && (
               <span
                 className={styles.mute}
-                title="Fully confirmed setups that reached +1R before the stop, with the Wilson 95% range, over the loaded days. An observation, not a forecast."
+                title="The four-step model's setups that reached +1R before the stop, against the same rule on every level touch, over the loaded days. Break-even is 50%. An observation, not a forecast."
               >
                 4/4 record:{" "}
                 {data.record.n
@@ -765,19 +900,7 @@ const OrderFlowPage: React.FC = () => {
         )}
       </div>
 
-      {help && (
-        <HowToUse
-          onClose={() => setHelp(false)}
-          onLearn={
-            lessonPick
-              ? () => {
-                  setHelp(false);
-                  startLearn();
-                }
-              : null
-          }
-        />
-      )}
+      {help && <OrderFlowGuide onClose={() => setHelp(false)} />}
       {search && (
         <SymbolSearch
           title="Search coins"

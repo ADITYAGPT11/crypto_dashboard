@@ -3,6 +3,7 @@ import type { ConfirmationOut, FlowSignalOut, OrderflowOut, RecordOut } from "..
 import { TradeService } from "../../services/TradeService";
 import { MarketDataService } from "../../services/MarketDataService";
 import type { TradeEvent } from "../../types/marketData";
+import type { BookSample } from "../../utils/liquidityHeatmap";
 import { useLiquidity } from "../../custom-hooks/useLiquidity";
 import { useNow } from "../../custom-hooks/useNow";
 import { compact, groupTape, tapeSpeed, type TapeOrder } from "../../utils/orderflowView";
@@ -33,7 +34,7 @@ function RecordLine({ label, r }: { label: string; r: RecordOut }) {
   );
 }
 
-function ConfirmTab(p: {
+export function ConfirmTab(p: {
   data: OrderflowOut;
   price: number | null;
   selected: ConfirmationOut | null;
@@ -146,7 +147,7 @@ function ConfirmTab(p: {
   );
 }
 
-function SignalsTab(p: {
+export function SignalsTab(p: {
   signals: FlowSignalOut[];
   focus: number | null;
   onFocus: (t: number) => void;
@@ -195,7 +196,7 @@ function SignalsTab(p: {
 }
 
 /** Smart Tape: prints of one taker order merged, a size filter, tape speed. */
-function TapeTab({ symbol }: { symbol: string }) {
+export function TapeTab({ symbol }: { symbol: string }) {
   const [trades, setTrades] = useState<TradeEvent[]>([]);
   const [minQ, setMinQ] = useState(0);
   const now = useNow(1_000);
@@ -275,7 +276,7 @@ function TapeTab({ symbol }: { symbol: string }) {
 
 /** DOM ladder: resting liquidity of Binance + OKX + Delta perpetuals (USD per price band, from
  * the heatmap's live books) and what traded in each band today (sold x bought). */
-function DomTab({
+export function DomTab({
   symbol,
   traded,
   step,
@@ -285,15 +286,39 @@ function DomTab({
   step: number;
 }) {
   const liq = useLiquidity(symbol);
-  const last = liq.samples[liq.samples.length - 1];
+  return (
+    <DomLadder
+      sample={liq.samples[liq.samples.length - 1] ?? null}
+      feeds={Object.entries(liq.feeds)
+        .map(([ex, f]) => `${ex} ${f.state}`)
+        .join(" · ")}
+      traded={traded}
+      step={step}
+    />
+  );
+}
+
+/** The ladder itself, from any combined book sample (browser books or the engine's). */
+export function DomLadder({
+  sample: last,
+  feeds,
+  traded,
+  step,
+  footer,
+}: {
+  sample: BookSample | null;
+  /** One line naming each exchange's book state. */
+  feeds: string;
+  traded: Map<number, [number, number]>;
+  step: number;
+  footer?: React.ReactNode;
+}) {
   if (!last)
     return (
       <div className={styles.empty}>
-        Connecting to the order books (Binance, OKX, Delta)…
+        Connecting to the order books…
         <br />
-        {Object.entries(liq.feeds)
-          .map(([ex, f]) => `${ex} ${f.state}`)
-          .join(" · ")}
+        {feeds}
       </div>
     );
   const bucket = last.bucket;
@@ -347,11 +372,9 @@ function DomTab({
           })}
         </tbody>
       </table>
+      {footer}
       <p className={styles.mute}>
-        {Object.entries(liq.feeds)
-          .map(([ex, f]) => `${ex} ${f.state}`)
-          .join(" · ")}{" "}
-        · band {bucket}. Visible orders can be pulled or spoofed: context, not a signal.
+        {feeds} · band {bucket}. Visible orders can be pulled or spoofed: context, not a signal.
       </p>
     </div>
   );

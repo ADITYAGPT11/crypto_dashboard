@@ -176,7 +176,7 @@ export function SimplePanel({
         </p>
       </section>
       <button type="button" className={styles.learn} onClick={onLearn}>
-        🎓 Learn with a real example
+        Open the full Order Flow page ↗
       </button>
     </aside>
   );

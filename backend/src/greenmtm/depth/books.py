@@ -8,6 +8,8 @@ A port of ``src/utils/depthBook.ts`` (the browser's heatmap uses the same proced
   otherwise the book is rebuilt.
 - OKX ``books``: a snapshot, then updates whose ``prevSeqId`` must equal the last ``seqId``;
   otherwise resubscribe.
+- Bybit ``orderbook.1000``: a snapshot, then deltas with update id + 1; otherwise resubscribe.
+- Coinbase ``level2_batch``: a full snapshot, then changes; no sequence, so rebuilt on connect.
 
 Sizes are in BASE units (OKX contracts are multiplied by the contract value).
 """
@@ -245,3 +247,117 @@ def parse_delta_l2(msg: Any, contract_value: float) -> LocalBook | None:
     book.apply("bid", parse_levels(rows(buy), contract_value))
     book.apply("ask", parse_levels(rows(sell), contract_value))
     return book
+
+
+# Bybit ------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class BybitBookMsg:
+    action: Literal["snapshot", "delta"]
+    update_id: int
+    bids: list[Level]
+    asks: list[Level]
+
+
+def parse_bybit_book(msg: Any) -> BybitBookMsg | None:
+    """Bybit v5 ``orderbook.{depth}.{symbol}`` (linear: sizes in base units)."""
+    if not isinstance(msg, dict) or not str(msg.get("topic", "")).startswith("orderbook."):
+        return None
+    kind = msg.get("type")
+    d = msg.get("data")
+    if kind not in ("snapshot", "delta") or not isinstance(d, dict):
+        return None
+    try:
+        u = int(d["u"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    action: Literal["snapshot", "delta"] = "snapshot" if kind == "snapshot" else "delta"
+    return BybitBookMsg(action, u, parse_levels(d.get("b")), parse_levels(d.get("a")))
+
+
+class BybitBookSync:
+    """A snapshot, then deltas whose update id is the previous one plus 1; a new snapshot (also
+    ``u = 1`` after a Bybit service restart) replaces the book; any gap means resubscribe."""
+
+    def __init__(self) -> None:
+        self.book = LocalBook()
+        self._u: int | None = None
+
+    @property
+    def ready(self) -> bool:
+        return self._u is not None
+
+    def reset(self) -> None:
+        self.book.clear()
+        self._u = None
+
+    def handle(self, m: BybitBookMsg) -> SyncResult:
+        if m.action == "snapshot":
+            self.book.clear()
+            self.book.apply("bid", m.bids)
+            self.book.apply("ask", m.asks)
+            self._u = m.update_id
+            return "applied"
+        if self._u is None:
+            return "skipped"
+        if m.update_id != self._u + 1:
+            return "resync"
+        self.book.apply("bid", m.bids)
+        self.book.apply("ask", m.asks)
+        self._u = m.update_id
+        return "resync" if self.book.crossed() else "applied"
+
+
+# Coinbase ---------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class CoinbaseBookMsg:
+    action: Literal["snapshot", "update"]
+    bids: list[Level]
+    asks: list[Level]
+
+
+def parse_coinbase_book(msg: Any) -> CoinbaseBookMsg | None:
+    """Coinbase Exchange ``level2_batch`` (served as ``level2_50``): a full snapshot, then
+    ``l2update`` changes ``[side, price, size]`` (size 0 = removed). Spot, sizes in base units."""
+    if not isinstance(msg, dict):
+        return None
+    kind = msg.get("type")
+    if kind == "snapshot":
+        return CoinbaseBookMsg(
+            "snapshot", parse_levels(msg.get("bids")), parse_levels(msg.get("asks"))
+        )
+    if kind != "l2update" or not isinstance(msg.get("changes"), list):
+        return None
+    bids: list[Any] = []
+    asks: list[Any] = []
+    for c in msg["changes"]:
+        if isinstance(c, list) and len(c) >= 3:
+            (bids if c[0] == "buy" else asks if c[0] == "sell" else []).append(c[1:3])
+    return CoinbaseBookMsg("update", parse_levels(bids), parse_levels(asks))
+
+
+class CoinbaseBookSync:
+    """The public level-2 feed carries no sequence numbers, so a gap can't be seen in the
+    stream: the book is rebuilt on every (re)connect, and a crossed book (checked when sampled,
+    not per update: the book holds thousands of levels) forces a reconnect."""
+
+    def __init__(self) -> None:
+        self.book = LocalBook()
+        self.ready = False
+
+    def reset(self) -> None:
+        self.book.clear()
+        self.ready = False
+
+    def handle(self, m: CoinbaseBookMsg) -> SyncResult:
+        if m.action == "snapshot":
+            self.book.clear()
+            self.ready = True
+        elif not self.ready:
+            return "skipped"
+        self.book.apply("bid", m.bids)
+        self.book.apply("ask", m.asks)
+        return "applied"

@@ -49,3 +49,9 @@ class Settings:
     )
     host: str = field(default_factory=lambda: os.environ.get("GREENMTM_HOST", "127.0.0.1"))
     port: int = field(default_factory=lambda: int(os.environ.get("GREENMTM_PORT", "8000")))
+    #: Collect every venue's public trades, liquidations, OI and funding (feeds/) in the API.
+    record_flow: bool = field(
+        default_factory=lambda: os.environ.get("GREENMTM_FLOW_RECORD", "1") != "0"
+    )
+    #: Days of per-minute venue flow and liquidations kept.
+    flow_days: int = field(default_factory=lambda: int(os.environ.get("GREENMTM_FLOW_DAYS", "30")))

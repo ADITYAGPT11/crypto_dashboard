@@ -117,6 +117,15 @@ Rules carried over from the source: footprints mean little on thin markets, so a
 minimum traded volume before detectors run; footprints are per exchange (Binance perp by
 default), never mixed across venues.
 
+**Multi-venue feeds (2026-11-30, shipped):** `backend/src/greenmtm/feeds/` collects Binance
+(spot + perp), OKX, Bybit (spot + perp each), Coinbase (spot) and Delta (perp) into one generic
+structure (trades, liquidations, OI, funding; base units, USD notional, ms) and pushes it to the
+page over `/api/v1/flow/{symbol}/stream`. What sums across venues: taker delta (perp and spot
+separately), OI, liquidations, funding (mean), and resting books (Binance, OKX, Bybit 1 000
+levels, Coinbase spot full book, Delta; `depth/recorder.py`, pushed once a second as a `book`
+frame). What never does: the footprint. Not yet: a "wall fate" read (held / eaten / pulled), and
+any measured record for the all-venue reads.
+
 ## 4 · Gap: what we have vs ATAS
 
 | Area       | Have                                                                | Missing                                                                                                                                                            |
@@ -142,9 +151,12 @@ default), never mixed across venues.
 
 Order of value: 1 → 2 → 3 → 4 deliver the poxisFX workflow end to end; 5 is ATAS polish.
 
-**Usability (2026-11-29, shipped):** Simple / Pro views (Simple default), Learn walkthrough over a
-real past touch, picture guide, always-visible legend and hover tips, Confirm tab 4/4-first, and
-display-only candles (Binance klines, else OKX) for hours that have no ticks yet.
+**Layout (2026-11-30, shipped):** the page is organised by the seven standard tools (toolbar
+chips), plus crypto positioning (open interest pane, liquidation markers, funding; Binance,
+else OKX), a Reads tab (one observation per standard use) and a "What is order flow" guide.
+Simple / Pro and Learn were removed (Learn taught the 4/4 model, which measured below random
+touches); the model stays as the 4/4 tab. Kept from 2026-11-29: always-visible legend and hover
+tips, display-only candles for tick-less hours.
 
 ## Acceptance (module)
 

@@ -106,6 +106,50 @@ export interface DepthOut {
   columns: DepthColumnOut[];
 }
 
+export interface FlowFeedOut {
+  name: string;
+  state: "connecting" | "live" | "down";
+  error?: string | null;
+  since: number;
+  messages: number;
+  last: number;
+}
+
+export interface FlowLiqOut {
+  t: number;
+  venue: "BINANCE" | "OKX" | "BYBIT" | "COINBASE" | "DELTA";
+  px: number;
+  usd: number;
+  side: "long" | "short";
+}
+
+export interface FlowMinuteOut {
+  t: number;
+  venue: "BINANCE" | "OKX" | "BYBIT" | "COINBASE" | "DELTA";
+  market: "SPOT" | "FUT";
+  buy: number;
+  sell: number;
+  bigBuy: number;
+  bigSell: number;
+  n: number;
+  close?: number | null;
+  oi?: number | null;
+  funding?: number | null;
+}
+
+export interface FlowOut {
+  symbol: string;
+  base: string;
+  collecting: boolean;
+  coins: string[];
+  step: number;
+  retentionDays: number;
+  venues: FlowVenueOut[];
+  minutes: FlowMinuteOut[];
+  liquidations: FlowLiqOut[];
+  asOf: number;
+}
+
 export interface FlowSignalOut {
   kind:
     | "absorption"
@@ -122,6 +166,19 @@ export interface FlowSignalOut {
   low: number;
   high: number;
   detail: string;
+}
+
+export interface FlowVenueOut {
+  venue: "BINANCE" | "OKX" | "BYBIT" | "COINBASE" | "DELTA";
+  feeds: FlowFeedOut[];
+  latencyP50?: number | null;
+  latencyP95?: number | null;
+  oiUsd?: number | null;
+  oiT?: number | null;
+  fundingPct?: number | null;
+  nextFunding?: number | null;
+  spotPx?: number | null;
+  perpPx?: number | null;
 }
 
 export interface FpBarOut {

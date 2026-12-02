@@ -80,8 +80,10 @@
 }
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
   button {
     @extend %btn;
+    white-space: nowrap;
   }
 }
 .ctl {
@@ -531,64 +533,6 @@
   font-size: 12px;
   text-align: center;
 }
-.helpBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 8vh 16px 16px;
-  background: rgba(0, 0, 0, 0.55);
-}
-.help {
-  width: 100%;
-  max-width: 620px;
-  max-height: 84vh;
-  overflow-y: auto;
-  padding: 16px 20px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1.5;
-  ol {
-    margin: 8px 0;
-    padding-left: 20px;
-  }
-  li {
-    margin: 10px 0;
-  }
-}
-.helpHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 16px;
-  button {
-    @extend %btn;
-  }
-}
-.helpKey {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 3px 0 3px 4px;
-  i {
-    width: 18px;
-    height: 3px;
-    border-radius: 2px;
-  }
-}
-.helpSteps {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(8, 153, 129, 0.8);
-  color: #fff;
-  font-weight: 700;
-  letter-spacing: 3px;
-}
 .mainCol {
   display: flex;
   flex: 1;
@@ -620,11 +564,22 @@
 .feeds {
   display: inline-flex;
   gap: 10px;
-  span {
+  span,
+  button {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     cursor: help;
+  }
+  button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+    &:hover {
+      text-decoration: underline;
+    }
   }
   i {
     width: 7px;

@@ -1,0 +1,1156 @@
+{
+ "bybit_linear": [
+  {
+   "topic": "tickers.BTCUSDT",
+   "type": "snapshot",
+   "data": {
+    "symbol": "BTCUSDT",
+    "tickDirection": "MinusTick",
+    "price24hPcnt": "-0.016634",
+    "lastPrice": "58843.00",
+    "prevPrice24h": "59838.40",
+    "highPrice24h": "60978.30",
+    "lowPrice24h": "58634.20",
+    "prevPrice1h": "59045.80",
+    "markPrice": "58847.10",
+    "indexPrice": "58875.14",
+    "openInterest": "70400.57",
+    "openInterestValue": "4142869382.85",
+    "turnover24h": "5117466000.2116",
+    "volume24h": "85735.8390",
+    "fundingIntervalHour": "8",
+    "fundingCap": "0.00333",
+    "singleOpenInterest": "35200.285",
+    "singleOpenInterestValue": "2071434691.42",
+    "nextFundingTime": "1796054400000",
+    "fundingRate": "0.00000117",
+    "bid1Price": "58843.00",
+    "bid1Size": "3.120",
+    "ask1Price": "58843.10",
+    "ask1Size": "0.216",
+    "preOpenPrice": "",
+    "preQty": "",
+    "curPreListingPhase": ""
+   },
+   "cs": 858460798537,
+   "ts": 1796051715459
+  },
+  {
+   "topic": "tickers.BTCUSDT",
+   "type": "delta",
+   "data": {
+    "symbol": "BTCUSDT",
+    "tickDirection": "ZeroMinusTick",
+    "turnover24h": "5117480475.5896",
+    "volume24h": "85736.0850",
+    "bid1Price": "58843.00",
+    "bid1Size": "2.877",
+    "ask1Price": "58843.10",
+    "ask1Size": "0.178"
+   },
+   "cs": 858460799074,
+   "ts": 1796051715559
+  },
+  {
+   "topic": "tickers.BTCUSDT",
+   "type": "delta",
+   "data": {
+    "symbol": "BTCUSDT",
+    "turnover24h": "5117481652.4496",
+    "volume24h": "85736.1050",
+    "bid1Price": "58843.00",
+    "bid1Size": "1.020",
+    "ask1Price": "58843.10",
+    "ask1Size": "2.327"
+   },
+   "cs": 858460799720,
+   "ts": 1796051715659
+  },
+  {
+   "success": true,
+   "ret_msg": "",
+   "conn_id": "dbqql106t028l7sal8bg-7bpc8",
+   "req_id": "",
+   "op": "subscribe"
+  },
+  {
+   "topic": "publicTrade.BTCUSDT",
+   "type": "snapshot",
+   "ts": 1796051716842,
+   "data": [
+    {
+     "T": 1796051716841,
+     "s": "BTCUSDT",
+     "S": "Sell",
+     "v": "0.020",
+     "p": "58848.50",
+     "L": "ZeroPlusTick",
+     "i": "899d90bb-7560-59c3-9d88-9b4e026468ee",
+     "BT": false,
+     "RPI": false,
+     "seq": 858460813334
+    }
+   ]
+  },
+  {
+   "topic": "publicTrade.BTCUSDT",
+   "type": "snapshot",
+   "ts": 1796051716934,
+   "data": [
+    {
+     "T": 1796051716932,
+     "s": "BTCUSDT",
+     "S": "Buy",
+     "v": "0.010",
+     "p": "58848.60",
+     "L": "PlusTick",
+     "i": "8c7d4fc4-af0a-5742-8f8f-b8ed2b28d8ec",
+     "BT": false,
+     "RPI": false,
+     "seq": 858460813811
+    }
+   ]
+  },
+  {
+   "topic": "publicTrade.BTCUSDT",
+   "type": "snapshot",
+   "ts": 1796051716949,
+   "data": [
+    {
+     "T": 1796051716947,
+     "s": "BTCUSDT",
+     "S": "Sell",
+     "v": "0.001",
+     "p": "58848.30",
+     "L": "MinusTick",
+     "i": "3d3af215-3c9c-5251-8323-b12c3a71abee",
+     "BT": false,
+     "RPI": false,
+     "seq": 858460814554
+    },
+    {
+     "T": 1796051716947,
+     "s": "BTCUSDT",
+     "S": "Sell",
+     "v": "0.001",
+     "p": "58846.80",
+     "L": "MinusTick",
+     "i": "f3db009c-dd90-5743-817e-23a668dc046f",
+     "BT": false,
+     "RPI": false,
+     "seq": 858460814554
+    },
+    {
+     "T": 1796051716947,
+     "s": "BTCUSDT",
+     "S": "Sell",
+     "v": "0.001",
+     "p": "58845.90",
+     "L": "MinusTick",
+     "i": "2151ee9a-1519-5047-9535-d4975e45adca",
+     "BT": false,
+     "RPI": false,
+     "seq": 858460814554
+    },
+    {
+     "T": 1796051716947,
+     "s": "BTCUSDT",
+     "S": "Sell",
+     "v": "0.001",
+     "p": "58845.60",
+     "L": "MinusTick",
+     "i": "306aac34-4000-527f-bb3e-9777244a04cf",
+     "BT": false,
+     "RPI": false,
+     "seq": 858460814554
+    },
+    {
+     "T": 1796051716947,
+     "s": "BTCUSDT",
+     "S": "Sell",
+     "v": "0.001",
+     "p": "58844.80",
+     "L": "MinusTick",
+     "i": "be830d4a-9d37-5fcb-9d54-aa0377dd39cf",
+     "BT": false,
+     "RPI": false,
+     "seq": 858460814554
+    },
+    {
+     "T": 1796051716947,
+     "s": "BTCUSDT",
+     "S": "Sell",
+     "v": "0.001",
+     "p": "58844.80",
+     "L": "ZeroMinusTick",
+     "i": "9c80d899-8afa-5584-9706-d87b44856c30",
+     "BT": false,
+     "RPI": false,
+     "seq": 858460814554
+    },
+    {
+     "T": 1796051716947,
+     "s": "BTCUSDT",
+     "S": "Sell",
+     "v": "0.001",
+     "p": "58844.80",
+     "L": "ZeroMinusTick",
+     "i": "4647b596-6763-5f43-b486-58543b508e58",
+     "BT": false,
+     "RPI": false,
+     "seq": 858460814554
+    }
+   ]
+  }
+ ],
+ "bybit_spot": [
+  {
+   "success": true,
+   "ret_msg": "subscribe",
+   "conn_id": "dbqr6jrbl906s1s5ksp0-55iqb",
+   "op": "subscribe"
+  },
+  {
+   "topic": "publicTrade.BTCUSDT",
+   "ts": 1796051716942,
+   "type": "snapshot",
+   "data": [
+    {
+     "i": "2290000001286713885",
+     "T": 1796051716940,
+     "p": "58877.9",
+     "v": "0.021769",
+     "S": "Sell",
+     "seq": 119329081962,
+     "s": "BTCUSDT",
+     "BT": false,
+     "RPI": false
+    },
+    {
+     "i": "2290000001286713886",
+     "T": 1796051716940,
+     "p": "58877.9",
+     "v": "0.0001",
+     "S": "Sell",
+     "seq": 119329081962,
+     "s": "BTCUSDT",
+     "BT": false,
+     "RPI": false
+    },
+    {
+     "i": "2290000001286713887",
+     "T": 1796051716940,
+     "p": "58877.9",
+     "v": "0.0001",
+     "S": "Sell",
+     "seq": 119329081962,
+     "s": "BTCUSDT",
+     "BT": false,
+     "RPI": false
+    }
+   ]
+  },
+  {
+   "topic": "publicTrade.BTCUSDT",
+   "ts": 1796051716963,
+   "type": "snapshot",
+   "data": [
+    {
+     "i": "2290000001286713888",
+     "T": 1796051716961,
+     "p": "58872.8",
+     "v": "0.0002",
+     "S": "Sell",
+     "seq": 119329082207,
+     "s": "BTCUSDT",
+     "BT": false,
+     "RPI": false
+    }
+   ]
+  },
+  {
+   "topic": "publicTrade.BTCUSDT",
+   "ts": 1796051717136,
+   "type": "snapshot",
+   "data": [
+    {
+     "i": "2290000001286713889",
+     "T": 1796051717134,
+     "p": "58869.3",
+     "v": "0.0001",
+     "S": "Buy",
+     "seq": 119329082754,
+     "s": "BTCUSDT",
+     "BT": false,
+     "RPI": false
+    },
+    {
+     "i": "2290000001286713890",
+     "T": 1796051717134,
+     "p": "58869.3",
+     "v": "0.0001",
+     "S": "Buy",
+     "seq": 119329082754,
+     "s": "BTCUSDT",
+     "BT": false,
+     "RPI": false
+    }
+   ]
+  }
+ ],
+ "coinbase": [
+  {
+   "type": "subscriptions",
+   "channels": [
+    {
+     "name": "matches",
+     "product_ids": [
+      "BTC-USD"
+     ],
+     "account_ids": null
+    }
+   ]
+  },
+  {
+   "type": "last_match",
+   "trade_id": 1152184199,
+   "maker_order_id": "9014ec2e-0f3d-4f32-bb42-cf58c42f601a",
+   "taker_order_id": "386e31fe-fa9b-4a9b-9d6a-f47c38f1a8d7",
+   "side": "buy",
+   "size": "0.00000014",
+   "price": "58780.05",
+   "product_id": "BTC-USD",
+   "sequence": 140549090220,
+   "time": "2026-11-30T15:15:15.711470Z"
+  },
+  {
+   "type": "match",
+   "trade_id": 1152184200,
+   "maker_order_id": "3b54fb08-4868-4954-8016-a16bd3eb519a",
+   "taker_order_id": "5b54e3b7-4935-4a46-b3bc-49640632d146",
+   "side": "buy",
+   "size": "0.0000001",
+   "price": "58781.81",
+   "product_id": "BTC-USD",
+   "sequence": 140549091181,
+   "time": "2026-11-30T15:15:16.629352Z"
+  },
+  {
+   "type": "match",
+   "trade_id": 1152184201,
+   "maker_order_id": "d8e31847-34d7-4b70-b473-835cc6dbff86",
+   "taker_order_id": "da70158b-89d4-499c-9dc1-62214ed4d7d7",
+   "side": "sell",
+   "size": "0.00017177",
+   "price": "58781.82",
+   "product_id": "BTC-USD",
+   "sequence": 140549091193,
+   "time": "2026-11-30T15:15:16.636784Z"
+  },
+  {
+   "type": "match",
+   "trade_id": 1152184202,
+   "maker_order_id": "c2f511cf-f170-4138-bc93-4469998c1434",
+   "taker_order_id": "da70158b-89d4-499c-9dc1-62214ed4d7d7",
+   "side": "sell",
+   "size": "0.00358054",
+   "price": "58781.82",
+   "product_id": "BTC-USD",
+   "sequence": 140549091195,
+   "time": "2026-11-30T15:15:16.636784Z"
+  }
+ ],
+ "delta": [
+  {
+   "channels": [
+    {
+     "name": "all_trades",
+     "symbols": [
+      "BTCUSD"
+     ]
+    },
+    {
+     "name": "funding_rate",
+     "symbols": [
+      "BTCUSD"
+     ]
+    },
+    {
+     "name": "v2/ticker",
+     "symbols": [
+      "BTCUSD"
+     ]
+    }
+   ],
+   "type": "subscriptions"
+  },
+  {
+   "symbol": "BTCUSD",
+   "trades": [
+    {
+     "buyer_role": "maker",
+     "price": "58847.5",
+     "seller_role": "taker",
+     "size": 272,
+     "timestamp": 1796051716890875
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58848.0",
+     "seller_role": "maker",
+     "size": 25,
+     "timestamp": 1796051716882190
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58841.5",
+     "seller_role": "taker",
+     "size": 1,
+     "timestamp": 1796051716460136
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58842.0",
+     "seller_role": "maker",
+     "size": 12,
+     "timestamp": 1796051716451744
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58842.0",
+     "seller_role": "maker",
+     "size": 40,
+     "timestamp": 1796051716363641
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58842.0",
+     "seller_role": "maker",
+     "size": 40,
+     "timestamp": 1796051716101522
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58841.5",
+     "seller_role": "taker",
+     "size": 1,
+     "timestamp": 1796051716062972
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58841.5",
+     "seller_role": "taker",
+     "size": 7,
+     "timestamp": 1796051715979121
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58842.0",
+     "seller_role": "maker",
+     "size": 45,
+     "timestamp": 1796051715952537
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58841.5",
+     "seller_role": "taker",
+     "size": 142,
+     "timestamp": 1796051715846178
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58841.5",
+     "seller_role": "taker",
+     "size": 1,
+     "timestamp": 1796051715838916
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58841.5",
+     "seller_role": "taker",
+     "size": 10,
+     "timestamp": 1796051715834095
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58842.0",
+     "seller_role": "maker",
+     "size": 16,
+     "timestamp": 1796051715785918
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58841.5",
+     "seller_role": "taker",
+     "size": 1,
+     "timestamp": 1796051715727855
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58841.5",
+     "seller_role": "taker",
+     "size": 20,
+     "timestamp": 1796051715664476
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58842.0",
+     "seller_role": "maker",
+     "size": 1,
+     "timestamp": 1796051715454139
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58842.0",
+     "seller_role": "maker",
+     "size": 1,
+     "timestamp": 1796051715446280
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58842.0",
+     "seller_role": "maker",
+     "size": 1,
+     "timestamp": 1796051715398797
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58839.0",
+     "seller_role": "taker",
+     "size": 8,
+     "timestamp": 1796051715314270
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58841.5",
+     "seller_role": "taker",
+     "size": 200,
+     "timestamp": 1796051715262105
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58848.0",
+     "seller_role": "maker",
+     "size": 2,
+     "timestamp": 1796051715252646
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58847.5",
+     "seller_role": "taker",
+     "size": 50,
+     "timestamp": 1796051715198274
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58840.0",
+     "seller_role": "taker",
+     "size": 42,
+     "timestamp": 1796051714674518
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58840.0",
+     "seller_role": "taker",
+     "size": 40,
+     "timestamp": 1796051714575494
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58840.0",
+     "seller_role": "taker",
+     "size": 5,
+     "timestamp": 1796051714378375
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58840.5",
+     "seller_role": "maker",
+     "size": 20,
+     "timestamp": 1796051714299100
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58834.0",
+     "seller_role": "taker",
+     "size": 1,
+     "timestamp": 1796051714210899
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58834.0",
+     "seller_role": "taker",
+     "size": 30,
+     "timestamp": 1796051714132187
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58834.0",
+     "seller_role": "taker",
+     "size": 1,
+     "timestamp": 1796051714091166
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58834.0",
+     "seller_role": "taker",
+     "size": 7,
+     "timestamp": 1796051714001390
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58834.0",
+     "seller_role": "taker",
+     "size": 300,
+     "timestamp": 1796051713995889
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58834.5",
+     "seller_role": "maker",
+     "size": 1,
+     "timestamp": 1796051713943091
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58834.5",
+     "seller_role": "maker",
+     "size": 8,
+     "timestamp": 1796051713934171
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58834.0",
+     "seller_role": "taker",
+     "size": 1,
+     "timestamp": 1796051713926596
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58834.0",
+     "seller_role": "taker",
+     "size": 16,
+     "timestamp": 1796051713768611
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58834.5",
+     "seller_role": "maker",
+     "size": 50,
+     "timestamp": 1796051713711133
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58830.0",
+     "seller_role": "taker",
+     "size": 30,
+     "timestamp": 1796051713612332
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58830.0",
+     "seller_role": "taker",
+     "size": 50,
+     "timestamp": 1796051713555279
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58830.0",
+     "seller_role": "taker",
+     "size": 1,
+     "timestamp": 1796051713519490
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58830.0",
+     "seller_role": "taker",
+     "size": 5,
+     "timestamp": 1796051713503150
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58828.5",
+     "seller_role": "taker",
+     "size": 50,
+     "timestamp": 1796051713427165
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58830.5",
+     "seller_role": "maker",
+     "size": 1,
+     "timestamp": 1796051713422362
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58828.5",
+     "seller_role": "taker",
+     "size": 1,
+     "timestamp": 1796051713400304
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58828.5",
+     "seller_role": "taker",
+     "size": 779,
+     "timestamp": 1796051713390182
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58829.0",
+     "seller_role": "taker",
+     "size": 720,
+     "timestamp": 1796051713386077
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58829.5",
+     "seller_role": "taker",
+     "size": 589,
+     "timestamp": 1796051713382112
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58830.0",
+     "seller_role": "taker",
+     "size": 481,
+     "timestamp": 1796051713378082
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58830.0",
+     "seller_role": "taker",
+     "size": 53,
+     "timestamp": 1796051713130259
+    },
+    {
+     "buyer_role": "taker",
+     "price": "58830.5",
+     "seller_role": "maker",
+     "size": 4,
+     "timestamp": 1796051712849371
+    },
+    {
+     "buyer_role": "maker",
+     "price": "58833.0",
+     "seller_role": "taker",
+     "size": 1,
+     "timestamp": 1796051712709344
+    }
+   ],
+   "type": "all_trades_snapshot"
+  },
+  {
+   "timestamp": 1796051715395463,
+   "type": "funding_rate",
+   "symbol": "BTCUSD",
+   "funding_rate": 0.0015297219486202288,
+   "product_id": 27,
+   "funding_interval": 28800,
+   "funding_rate_8h": 0.0015297219486202288,
+   "next_funding_realization": 1796054400000000,
+   "predicted_funding_rate": 0.0015297219486202288,
+   "predicted_funding_rate_8h": 0.0015297219486202288
+  },
+  {
+   "size": 5,
+   "timestamp": 1796051717095048,
+   "type": "all_trades",
+   "symbol": "BTCUSD",
+   "product_id": 27,
+   "price": "58835.0",
+   "buyer_role": "maker",
+   "seller_role": "taker"
+  },
+  {
+   "size": 100,
+   "timestamp": 1796051717267236,
+   "type": "all_trades",
+   "symbol": "BTCUSD",
+   "product_id": 27,
+   "price": "58842.5",
+   "buyer_role": "maker",
+   "seller_role": "taker"
+  },
+  {
+   "size": 10,
+   "timestamp": 1796051717325413,
+   "type": "all_trades",
+   "symbol": "BTCUSD",
+   "product_id": 27,
+   "price": "58848.5",
+   "buyer_role": "maker",
+   "seller_role": "taker"
+  },
+  {
+   "oi": "815.6890",
+   "oi_contracts": "815689",
+   "product_trading_status": "operational",
+   "turnover": 1143505119.6350062,
+   "contract_value": "0.001000000000000000",
+   "mark_high_24h": "60963.62160363",
+   "top_tag": "crypto",
+   "size": 19144548,
+   "oi_value": "815.6890",
+   "timestamp": 1796051718261764,
+   "open": 59862.5,
+   "close": 58848.5,
+   "type": "v2/ticker",
+   "volume": 19144.548000012623,
+   "oi_value_usd": "48021324.3769",
+   "product_id": 27,
+   "high": 60960.0,
+   "spot_price": "58872.1",
+   "funding_rate": "0.0015297219486202288",
+   "ltp_change_24h": "-1.6939",
+   "tags": [
+    "layer_1"
+   ],
+   "low": 58675.0,
+   "quotes": {
+    "ask_iv": null,
+    "ask_size": "4276",
+    "best_ask": "58848",
+    "best_bid": "58847.5",
+    "bid_iv": null,
+    "bid_size": "3352",
+    "impact_mid_price": null,
+    "mark_iv": "-0.50734211"
+   },
+   "greeks": null,
+   "mark_basis": "-0.00046997",
+   "mark_price": "58839.63430868",
+   "symbol": "BTCUSD",
+   "description": "Bitcoin Perpetual",
+   "oi_value_symbol": "BTC",
+   "mark_change_24h": "-1.6706",
+   "price_band": {
+    "lower_limit": "55896.33992287",
+    "upper_limit": "61780.16517791"
+   },
+   "mark_low_24h": "58668.69927143",
+   "turnover_symbol": "USD",
+   "turnover_usd": 1143505119.6350062,
+   "contract_type": "perpetual_futures",
+   "oi_reduce_only_mode": false,
+   "leverage": 200,
+   "sort_priority": 1,
+   "time": "2026-11-29T15:06:37.30277333Z",
+   "tick_size": "0.500000000000000000",
+   "oi_change_usd_6h": "6461926.0200",
+   "underlying_asset_symbol": "BTC"
+  }
+ ],
+ "binance_fut": [
+  {
+   "stream": "!forceOrder@arr",
+   "data": {
+    "e": "forceOrder",
+    "E": 1796051747463,
+    "o": {
+     "s": "SNDKUSDT",
+     "S": "SELL",
+     "o": "LIMIT",
+     "f": "IOC",
+     "q": "5.87",
+     "p": "88.58000",
+     "ap": "89.16034",
+     "X": "FILLED",
+     "l": "5.61",
+     "z": "5.87",
+     "T": 1796051746464,
+     "ps": "SNDKUSDT",
+     "st": 1
+    }
+   }
+  },
+  {
+   "stream": "btcusdt@markPrice@1s",
+   "data": {
+    "e": "markPriceUpdate",
+    "E": 1796051748000,
+    "s": "BTCUSDT",
+    "p": "58756.72237681",
+    "ap": "58756.72237681",
+    "P": "59075.36735350",
+    "i": "58805.34152174",
+    "r": "0.00002848",
+    "T": 1796054400000,
+    "st": 1
+   }
+  },
+  {
+   "stream": "!forceOrder@arr",
+   "data": {
+    "e": "forceOrder",
+    "E": 1796051748117,
+    "o": {
+     "s": "BTCUSDT",
+     "S": "SELL",
+     "o": "LIMIT",
+     "f": "IOC",
+     "q": "0.480",
+     "p": "58526.20",
+     "ap": "58742.90",
+     "X": "FILLED",
+     "l": "0.168",
+     "z": "0.480",
+     "T": 1796051747112,
+     "ps": "BTCUSDT",
+     "st": 1
+    }
+   }
+  },
+  {
+   "stream": "!forceOrder@arr",
+   "data": {
+    "e": "forceOrder",
+    "E": 1796051748197,
+    "o": {
+     "s": "XRPUSDT",
+     "S": "SELL",
+     "o": "LIMIT",
+     "f": "IOC",
+     "q": "6.2",
+     "p": "0.9227",
+     "ap": "0.9274",
+     "X": "FILLED",
+     "l": "6.2",
+     "z": "6.2",
+     "T": 1796051747191,
+     "ps": "XRPUSDT",
+     "st": 1
+    }
+   }
+  },
+  {
+   "stream": "btcusdt@markPrice@1s",
+   "data": {
+    "e": "markPriceUpdate",
+    "E": 1796051749000,
+    "s": "BTCUSDT",
+    "p": "58758.82346377",
+    "ap": "58758.82346377",
+    "P": "59074.89128600",
+    "i": "58807.44260870",
+    "r": "0.00002848",
+    "T": 1796054400000,
+    "st": 1
+   }
+  },
+  {
+   "stream": "btcusdt@markPrice@1s",
+   "data": {
+    "e": "markPriceUpdate",
+    "E": 1796051750001,
+    "s": "BTCUSDT",
+    "p": "58779.50000000",
+    "ap": "58779.50000000",
+    "P": "59074.39027947",
+    "i": "58814.59760870",
+    "r": "0.00002848",
+    "T": 1796054400000,
+    "st": 1
+   }
+  }
+ ],
+ "okx": [
+  {
+   "event": "subscribe",
+   "arg": {
+    "channel": "trades",
+    "instId": "BTC-USDT-SWAP"
+   },
+   "connId": "7ff7264c"
+  },
+  {
+   "event": "subscribe",
+   "arg": {
+    "channel": "trades",
+    "instId": "BTC-USDT"
+   },
+   "connId": "7ff7264c"
+  },
+  {
+   "event": "subscribe",
+   "arg": {
+    "channel": "open-interest",
+    "instId": "BTC-USDT-SWAP"
+   },
+   "connId": "7ff7264c"
+  },
+  {
+   "event": "subscribe",
+   "arg": {
+    "channel": "funding-rate",
+    "instId": "BTC-USDT-SWAP"
+   },
+   "connId": "7ff7264c"
+  },
+  {
+   "event": "subscribe",
+   "arg": {
+    "channel": "liquidation-orders",
+    "instType": "SWAP"
+   },
+   "connId": "7ff7264c"
+  },
+  {
+   "arg": {
+    "channel": "open-interest",
+    "instId": "BTC-USDT-SWAP"
+   },
+   "data": [
+    {
+     "instId": "BTC-USDT-SWAP",
+     "instType": "SWAP",
+     "oi": "3258915.15000001376",
+     "oiCcy": "32589.1515000001376",
+     "oiUsd": "1917366433.9267580956272",
+     "ts": "1796051742435"
+    }
+   ]
+  },
+  {
+   "arg": {
+    "channel": "funding-rate",
+    "instId": "BTC-USDT-SWAP"
+   },
+   "data": [
+    {
+     "formulaType": "withRate",
+     "fundingRate": "0.0000426683289983",
+     "fundingTime": "1796054400000",
+     "impactValue": "20000.0000000000000000",
+     "instId": "BTC-USDT-SWAP",
+     "instType": "SWAP",
+     "interestRate": "0.0001000000000000",
+     "maxFundingRate": "0.00375",
+     "method": "current_period",
+     "minFundingRate": "-0.00375",
+     "nextFundingRate": "",
+     "nextFundingTime": "1796083200000",
+     "premium": "-0.0004723280335182",
+     "prevFundingTime": "1796025600000",
+     "settFundingRate": "0.0000565727809048",
+     "settState": "settled",
+     "ts": "1796051720618"
+    }
+   ]
+  },
+  {
+   "arg": {
+    "channel": "trades",
+    "instId": "BTC-USDT-SWAP"
+   },
+   "data": [
+    {
+     "instId": "BTC-USDT-SWAP",
+     "tradeId": "3152386105",
+     "px": "58738.2",
+     "sz": "0.39",
+     "side": "buy",
+     "ts": "1796051747697",
+     "count": "1",
+     "source": "0",
+     "seqId": 359023458801
+    }
+   ]
+  },
+  {
+   "arg": {
+    "channel": "trades",
+    "instId": "BTC-USDT"
+   },
+   "data": [
+    {
+     "instId": "BTC-USDT",
+     "tradeId": "1093144333",
+     "px": "58771.1",
+     "sz": "0.00006634",
+     "side": "buy",
+     "ts": "1796051747731",
+     "count": "1",
+     "source": "0",
+     "seqId": 85394501818
+    }
+   ]
+  },
+  {
+   "arg": {
+    "channel": "trades",
+    "instId": "BTC-USDT-SWAP"
+   },
+   "data": [
+    {
+     "instId": "BTC-USDT-SWAP",
+     "tradeId": "3152386110",
+     "px": "58738.2",
+     "sz": "6.58",
+     "side": "buy",
+     "ts": "1796051747732",
+     "count": "5",
+     "source": "0",
+     "seqId": 359023458904
+    }
+   ]
+  },
+  {
+   "arg": {
+    "channel": "trades",
+    "instId": "BTC-USDT"
+   },
+   "data": [
+    {
+     "instId": "BTC-USDT",
+     "tradeId": "1093144334",
+     "px": "58774.2",
+     "sz": "0.00017",
+     "side": "buy",
+     "ts": "1796051747733",
+     "count": "1",
+     "source": "0",
+     "seqId": 85394501885
+    }
+   ]
+  },
+  {
+   "arg": {
+    "channel": "trades",
+    "instId": "BTC-USDT"
+   },
+   "data": [
+    {
+     "instId": "BTC-USDT",
+     "tradeId": "1093144335",
+     "px": "58775.2",
+     "sz": "0.00017",
+     "side": "buy",
+     "ts": "1796051747733",
+     "count": "1",
+     "source": "0",
+     "seqId": 85394501885
+    }
+   ]
+  },
+  {
+   "arg": {
+    "channel": "trades",
+    "instId": "BTC-USDT-SWAP"
+   },
+   "data": [
+    {
+     "instId": "BTC-USDT-SWAP",
+     "tradeId": "3152386112",
+     "px": "58738.3",
+     "sz": "0.02",
+     "side": "buy",
+     "ts": "1796051747733",
+     "count": "2",
+     "source": "0",
+     "seqId": 359023458974
+    }
+   ]
+  }
+ ]
+}

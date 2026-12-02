@@ -371,3 +371,72 @@ class OrderflowOut(Out):
     backfill: BackfillOut | None = None
     #: Newest trade in this response (ms): the page adds its own live trades after it.
     as_of: int = 0
+
+
+# Multi-venue flow (feeds/) ------------------------------------------------------------
+
+FlowVenue = Literal["BINANCE", "OKX", "BYBIT", "COINBASE", "DELTA"]
+
+
+class FlowFeedOut(Out):
+    """One socket or REST poll of a venue (e.g. Bybit "perp")."""
+
+    name: str
+    state: Literal["connecting", "live", "down"]
+    error: str | None = None
+    since: int
+    messages: int
+    #: When this process last read a message from it (ms), 0 = never.
+    last: int
+
+
+class FlowVenueOut(Out):
+    venue: FlowVenue
+    feeds: list[FlowFeedOut]
+    #: Exchange event time to this engine, ms (median and 95th percentile of recent trades).
+    latency_p50: float | None = None
+    latency_p95: float | None = None
+    oi_usd: float | None = None
+    oi_t: int | None = None
+    funding_pct: float | None = None
+    next_funding: int | None = None
+    spot_px: float | None = None
+    perp_px: float | None = None
+
+
+class FlowMinuteOut(Out):
+    """Taker flow of one venue and market over one bucket (``step`` minutes), USD notional."""
+
+    t: int
+    venue: FlowVenue
+    market: Literal["SPOT", "FUT"]
+    buy: float
+    sell: float
+    big_buy: float
+    big_sell: float
+    n: int
+    close: float | None = None
+    oi: float | None = None
+    funding: float | None = None
+
+
+class FlowLiqOut(Out):
+    t: int
+    venue: FlowVenue
+    px: float
+    usd: float
+    #: The position force-closed ("long" = a forced sell).
+    side: Literal["long", "short"]
+
+
+class FlowOut(Out):
+    symbol: str
+    base: str
+    collecting: bool
+    coins: list[str]
+    step: int
+    retention_days: int
+    venues: list[FlowVenueOut]
+    minutes: list[FlowMinuteOut]
+    liquidations: list[FlowLiqOut]
+    as_of: int

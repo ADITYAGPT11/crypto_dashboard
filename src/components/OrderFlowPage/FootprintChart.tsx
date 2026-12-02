@@ -15,6 +15,8 @@ import {
 import type { ConfirmationOut, FpBarOut, OrderflowOut } from "../../api/schema";
 import { bigCvd, clusterStats, compact, cvdCandles } from "../../utils/orderflowView";
 import type { BookSample } from "../../utils/liquidityHeatmap";
+import type { LiqBubble } from "../../utils/derivatives";
+import type { VenueBar } from "../../utils/flowFeed";
 import { clearHeatmap, drawDepthProfile, drawHeatmap } from "../ChartPage/drawHeatmap";
 import {
   drawBigTrades,
@@ -22,6 +24,7 @@ import {
   drawCells,
   drawGaps,
   drawLevels,
+  drawLiquidations,
   drawModel,
   drawProfile,
   drawSignals,
@@ -36,6 +39,8 @@ import {
 import styles from "./OrderFlowPage.module.scss";
 
 const t = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp;
+const PERP_C = "#4DD0E1";
+const SPOT_C = "#F7C948";
 const UPC = "#089981";
 const DOWNC = "#F23645";
 
@@ -45,8 +50,20 @@ interface Props {
   /** Engine bars plus the live forming bar. */
   bars: FpBarOut[];
   mode: CellMode;
+  /** Footprint cells on (when zoomed in enough); off = plain candles. */
+  footprint: boolean;
   layers: Layers;
   showCvd: boolean;
+  /** All-venue CVD pane (USD, session reset): perps and spot summed over every venue. */
+  showVenues: boolean;
+  venueCvd: readonly VenueBar[];
+  /** Open-interest pane, and its value at each bar's close (USD). */
+  showOi: boolean;
+  oi: readonly { t: number; value: number }[];
+  /** Where open interest comes from (pane title), e.g. "Binance". */
+  oiSource: string;
+  /** Liquidation markers per bar; null = off. */
+  liqs: readonly LiqBubble[] | null;
   showStats: boolean;
   selected: ConfirmationOut | null;
   /** Bar time of a signal picked in the side panel (highlighted, scrolled to). */
@@ -71,6 +88,11 @@ const FootprintChart: React.FC<Props> = (p) => {
   const cvdRef = useRef<ISeriesApi<SeriesType> | null>(null);
   const bigRef = useRef<ISeriesApi<SeriesType> | null>(null);
   const statsRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const oiRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const perpRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const spotRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  /** Title per lower pane ("OI" is completed with its source when drawn). */
+  const paneTitles = useRef<string[]>([]);
   const drawRef = useRef<() => void>(() => {});
   const fittedRef = useRef("");
   const [hover, setHover] = useState<number | null>(null);
@@ -160,6 +182,36 @@ const FootprintChart: React.FC<Props> = (p) => {
         },
         pane,
       );
+      paneTitles.current[pane] = "Delta / CVD · session reset · orange = big orders only";
+      pane++;
+    }
+    if (p.showVenues) {
+      const usd = { type: "custom" as const, formatter: (v: number) => `$${compact(v)}` };
+      perpRef.current = chart.addSeries(
+        LineSeries,
+        { color: PERP_C, lineWidth: 2, priceLineVisible: false, priceFormat: usd },
+        pane,
+      );
+      spotRef.current = chart.addSeries(
+        LineSeries,
+        { color: SPOT_C, lineWidth: 2, priceLineVisible: false, priceFormat: usd },
+        pane,
+      );
+      paneTitles.current[pane] = "VENUES";
+      pane++;
+    }
+    if (p.showOi) {
+      oiRef.current = chart.addSeries(
+        LineSeries,
+        {
+          color: "#5B9CF6",
+          lineWidth: 2,
+          priceLineVisible: false,
+          priceFormat: { type: "custom", formatter: (v: number) => `$${compact(v)}` },
+        },
+        pane,
+      );
+      paneTitles.current[pane] = "OI";
       pane++;
     }
     if (p.showStats) {
@@ -207,7 +259,8 @@ const FootprintChart: React.FC<Props> = (p) => {
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(redraw);
       chart.remove();
       chartRef.current = null;
-      cvdRef.current = bigRef.current = statsRef.current = null;
+      cvdRef.current = bigRef.current = statsRef.current = oiRef.current = null;
+      perpRef.current = spotRef.current = null;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -264,6 +317,18 @@ const FootprintChart: React.FC<Props> = (p) => {
     }
     requestAnimationFrame(() => drawRef.current());
   }, [p.bars, decimals, p.fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // All-venue CVD: recomputed per stream update (a few hundred bars), set whole.
+  useEffect(() => {
+    perpRef.current?.setData(p.venueCvd.map((x) => ({ time: t(x.t), value: x.perpCvd })));
+    spotRef.current?.setData(p.venueCvd.map((x) => ({ time: t(x.t), value: x.spotCvd })));
+  }, [p.venueCvd]);
+
+  // Open interest changes every few minutes: set it whole (a few hundred points).
+  useEffect(() => {
+    oiRef.current?.setData(p.oi.map((x) => ({ time: t(x.t), value: x.value })));
+    requestAnimationFrame(() => drawRef.current());
+  }, [p.oi]);
 
   // Learn mode: keep the lesson's bar in view.
   useEffect(() => {
@@ -354,7 +419,7 @@ const FootprintChart: React.FC<Props> = (p) => {
     } else clearHeatmap(heatRef.current);
     drawCandleOnly(geo, p.bars, p.candleOnly, p.gapSource);
     if (p.layers.stacks) drawStacks(geo, p.data, barIndex);
-    const cells = drawCells(geo, p.bars, p.mode);
+    const cells = p.footprint ? drawCells(geo, p.bars, p.mode) : false;
     // Candles step back while the cells carry the price.
     if (cellsRef.current !== cells) {
       cellsRef.current = cells;
@@ -372,6 +437,7 @@ const FootprintChart: React.FC<Props> = (p) => {
     if (p.layers.levels) drawLevels(geo, p.data, p.bars, p.layers);
     if (p.layers.profile) drawProfile(geo, p.data.sessions[p.data.sessions.length - 1]);
     if (p.layers.bigTrades) drawBigTrades(geo, p.data, p.bars, barIndex);
+    if (p.liqs) drawLiquidations(geo, p.liqs);
     if (p.layers.signals) drawSignals(geo, p.data.signals, barIndex, p.bars, p.focusT);
     if (p.layers.model) drawModel(geo, p.data.confirmations, barIndex, p.selected);
     if (heat) drawDepthProfile(g, heat[heat.length - 1], geo.y, plotW, mainH);
@@ -383,6 +449,38 @@ const FootprintChart: React.FC<Props> = (p) => {
     );
     g.restore();
     hitsRef.current = geo.hits;
+    // Lower panes have no legend of their own: a title at their top left.
+    let paneTop = 0;
+    panes.forEach((pn, k) => {
+      const raw = paneTitles.current[k];
+      if (k > 0 && raw) {
+        g.font = "11px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif";
+        g.fillStyle = "#9598A1";
+        g.textAlign = "left";
+        g.textBaseline = "top";
+        if (raw === "VENUES") {
+          // Coloured key: which line is which.
+          let x = 8;
+          for (const [text, color] of [
+            ["Δ all venues (USD, session) · ", "#9598A1"],
+            ["perps", PERP_C],
+            [" · ", "#9598A1"],
+            ["spot", SPOT_C],
+          ] as const) {
+            g.fillStyle = color;
+            g.fillText(text, x, paneTop + 6);
+            x += g.measureText(text).width;
+          }
+        } else {
+          const title =
+            raw === "OI"
+              ? `Open interest (USD)${p.oiSource ? ` · ${p.oiSource}` : " · waiting for venues"}`
+              : raw;
+          g.fillText(title, 8, paneTop + 6);
+        }
+      }
+      paneTop += pn.getHeight() + 1;
+    });
     if (p.showStats && statsRef.current) {
       const idx = panes.length - 1;
       let top = 0;
@@ -396,7 +494,7 @@ const FootprintChart: React.FC<Props> = (p) => {
   });
   useEffect(() => {
     requestAnimationFrame(() => drawRef.current());
-  }, [p.mode, p.layers, p.selected, p.focusT, p.data, p.candleOnly, p.heat]);
+  }, [p.mode, p.footprint, p.layers, p.selected, p.focusT, p.data, p.candleOnly, p.heat, p.liqs]);
 
   const n = p.bars.length;
   const i = hover !== null && hover >= 0 && hover < n ? hover : n - 1;

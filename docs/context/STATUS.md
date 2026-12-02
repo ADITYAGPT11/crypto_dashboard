@@ -1,6 +1,6 @@
 # Project status
 
-_Last verified: 2026-12-02 · branch `claude/gallant-tesla-p7tofa` · rule set r13_
+_Last verified: 2026-12-02 · `master` after #36 + #37 · rule set r14_
 
 ## Phase
 
@@ -12,8 +12,9 @@ statistics, no execution.
 
 ## Next up (details in `ROADMAP.md`)
 
-0. Owner: try the **Order Flow** page (`/orderflow/BTC-USDT`); the first open of a coin downloads
-   12 days of Binance ticks (BTC ≈ 25 MB a day) in the background.
+0. Owner: try the rebuilt **Order Flow** page (`/orderflow/BTC-USDT`) where Binance is
+   reachable: OI should say "Binance" and Binance liquidations should be live. The first open of a
+   coin downloads 12 days of Binance ticks (BTC ≈ 25 MB a day) in the background.
 1. Owner: try the new symbol search and the one-pattern chart on live data.
 2. Owner: run `npm start` where Binance is reachable; check the heatmap recorder goes live.
 3. Measure the double-confirmation rule (backtest + Wilson range) before calling it an edge.
@@ -21,16 +22,16 @@ statistics, no execution.
 
 ## Health (2026-12-02)
 
-| Check               | State                                                                              |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| `npm run check`     | ✅                                                                                 |
-| `npm test`          | ✅ 295 tests, 35 files                                                             |
-| `npm run build`     | ✅                                                                                 |
-| `npm run api:check` | ✅ 229 tests                                                                       |
-| App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)             |
-| Order flow          | ✅ SOL 13 days: footprint, profiles, signals, model, tape, DOM in Chromium; replay |
-| Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                      |
-| Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`   |
+| Check               | State                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `npm run check`     | ✅                                                                                    |
+| `npm test`          | ✅ 312 tests, 38 files                                                                |
+| `npm run build`     | ✅                                                                                    |
+| `npm run api:check` | ✅ 252 tests                                                                          |
+| App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)                |
+| Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX |
+| Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                         |
+| Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`      |
 
 ## What exists
 
@@ -59,19 +60,30 @@ statistics, no execution.
   `okx:sol`, `bitcoin`; filters by exchange (Binance / OKX / Delta) and market (Perp / Spot);
   shows where each coin trades; arrow keys + Enter; recent picks remembered. Chart candles are
   Binance perpetual whatever the pick.
-- **Order Flow** (`/orderflow/:symbol`, M10, ATAS as the tool, poxisFX as the method). **Simple**
-  (default): yesterday's POC / value high / value low in plain words, confirmed 4/4 setups, a side
-  panel with "What's happening now", the latest level test (four step chips + why it stopped),
-  4/4 list and the record vs every touch; **Pro**: footprint (Bid × Ask, Delta, Volume, Profile
-  cells) on 1m–1h or volume bars, imbalances, stacked zones, bar POCs, session / previous /
-  composite profiles (IB, naked POCs, HVN / LVN), signals (A R E T D F), big trades, CVD +
-  big-order CVD, cluster statistics, side panel Confirm (4/4 by default, every touch on request) /
-  Signals / Tape / DOM, replay. **🎓 Learn** replays a real past level test (prefers a resolved 4/4
-  at yesterday's lines) with a coach card per step. **? How to use** = 4 pictures. Legend always
-  shown; hover any line, letter or tag. History: Binance aggTrades archive (12 days); today from
-  the live recorder; hours with no ticks show **candles only** (Binance 1m klines, else OKX),
-  hatched, never analysed.
-- **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth}` on :8000.
+- **Order Flow** (`/orderflow/:symbol`, M10), organised by the **seven standard tools**, each a
+  toolbar chip (hover = the question it answers): **Footprint** (Bid × Ask / Delta / Volume /
+  Profile cells, 1m–1h or volume bars), **▦ Heatmap** (Binance, OKX, Bybit, Coinbase and Delta books added up by the engine), **▤ Profile**,
+  **Δ CVD** pane (Binance perp, session reset + big-order CVD), **Δ Venues** pane (perp and spot
+  CVD summed over every venue, USD), **OI** pane (sum of every venue that reports it), **✕ Liqs**
+  (Binance, OKX, Bybit; sized ✕ markers), **● Big** trades. **Overlays ▾**: yesterday's / today's
+  levels, HVN / LVN, stacked zones, engine signals (A R E T D F), 4/4 setups (off by default),
+  cluster statistics. **⚙ ▾** settings: imbalance ratio, stack, big filter, days. Side tabs:
+  **Reads** (one observation per standard use: value, aggression incl. all venues and spot vs
+  perps, absorption, imbalance, liquidity, big players, positioning incl. average funding and the
+  price × OI textbook case; "Show ↗" jumps to the bar), **Venues** (every exchange side by side:
+  last hour's flow, OI, funding, liquidations, feed health, latency), **Book** (DOM), **Tape**,
+  **Signals**, **4/4** (the model, with its record vs every touch). Status bar **⚡ n/5 venues ·
+  ms** (median exchange → page delay). **? Guide** = what order flow is, the tools, the uses, the
+  limits. Replay keeps OI and liquidations at the replayed bar.
+- **Multi-venue feeds** (engine `feeds/`, 24/7 in the API process): Binance (spot + perp),
+  OKX, Bybit (spot + perp each), Coinbase (spot), Delta (perp) → one generic structure (trades,
+  liquidations, open interest, funding); pushed to the page over a WebSocket (no polling) and kept
+  per minute in SQLite (`flow_minutes`, `flow_liqs`, 30 days). Engine work per message 7.4 µs;
+  exchange → engine median 30–150 ms by venue (network, from the sandbox).
+  History: Binance aggTrades archive (12 days); today from the live recorder; hours with no
+  ticks show **candles only** (Binance 1m klines, else OKX), hatched, never analysed.
+- **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow}` on
+  :8000, plus the WebSocket `/api/v1/flow/{symbol}/stream`.
 - **Claude Code skills** (`.claude/skills/`): `visual-brief` (replies: visual + ≤ 5 bullets),
   `double-confirm` (crypto: pattern 4+/6, then a later close beyond the signal candle on 1.5×
   volume). Crypto only.
@@ -83,10 +95,43 @@ statistics, no execution.
    Binance spot prices show "–". Not an issue where Binance is reachable.
 2. **The checklist and the double confirmation are not measured**: observations, not
    probabilities.
-3. Order-book heatmap adds Binance + OKX + Delta within ±2% of mid; Delta is USD-quoted.
-4. Delta funding-rate units unverified.
+3. Order-book heatmap, Book tab and liquidity Read add Binance + OKX + Bybit + Coinbase (spot,
+   USD) + Delta within ±2% of mid, all from the engine; Delta is USD-quoted and its shown book is
+   deep for its size (BTC ~$100M+ within 1% vs ~$50M open interest): quotes, not positions.
+4. Delta funding-rate units unverified (treated as percent; its values sit with the other
+   venues' at that reading).
+5. Multi-venue flow starts when the engine starts: no history before that (exchanges publish
+   none for liquidations or per-venue flow). Binance open interest is a 10 s REST poll; Binance
+   liquidations are at most one per second (its rule), so a floor. Binance spot + OI not
+   verified live (sandbox 451).
 
 ## History
+
+- 2026-11-30 · **Bybit and Coinbase order books** (owner): the engine's book recorder adds
+  Bybit perpetual (1 000 levels, update-id checked, resubscribe on a gap) and Coinbase spot (full
+  book; no sequence in the public feed, so rebuilt on connect and when found crossed). The engine
+  pushes all five books added up once a second; the Order Flow page's heatmap, Book tab and
+  liquidity Read now use it and open no exchange sockets of their own (the Chart page's panel
+  still does). New: "resting within ±1% by exchange" bars in the Book tab, five book dots in the
+  status bar. Live (BTC): OKX, Bybit, Coinbase (~38 000 levels), Delta live; Binance refused here.
+
+- 2026-11-30 · **Multi-venue feeds in the engine** (owner: all public feeds, one generic
+  structure, collected in the engine, low latency): `feeds/` adapters for Binance, OKX, Bybit,
+  Coinbase and Delta, hub with push stream and minute buckets, SQLite store, `/flow` API; the
+  page's browser-side derivatives polling is gone (`FlowService` reads the engine). New: Δ Venues
+  pane, Venues tab, latency chip; OI and liquidations now sum every venue. Live run (SOL, BTC):
+  5/5 venues live, exchange → page median ~150 ms, engine 7.4 µs per message. `cryptofeed`
+  rejected (AGPL 3.x), see TOOLING.
+
+- 2026-11-30 · **Order Flow rebuilt around the seven standard tools** (owner: reimagine the
+  module from what order flow is in the industry): tool chips replace Simple / Pro; new **open
+  interest** pane, **liquidation** markers and **funding** (`DerivativesService`: Binance, else
+  OKX); new **Reads** tab (`utils/orderflowReads.ts`, wording only, every pattern still from the
+  engine); new **What is order flow** guide. Removed: Simple / Pro switch and 🎓 Learn (it taught
+  the 4/4 model, which measured below random touches: SOL 38% (31–45%, n 176) vs 51%, ETH 46%
+  (39–54%, n 158) vs 50%, 13 days, 5m). 4/4 stays as a tab with its record. Engine and rule set
+  unchanged. Sandbox: Binance REST refused (451) so OI ran on OKX snapshots; OKX's OI history
+  endpoint has no CORS header, so the browser can't use it.
 
 - 2026-11-29 · **Order Flow inside Chart** (owner): **⚡ Flow** toolbar button opens a right panel
   (takes the watchlist's place; Watchlist button swaps back): what's happening now, latest level

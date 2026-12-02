@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ConfirmationOut, FpBarOut, OrderflowOut, SessionOut } from "../../api/schema";
-import {
-  flowLines,
-  latestTest,
-  lessonSteps,
-  nowSummary,
-  pickLesson,
-  testVerdict,
-  withGapCandles,
-} from "../orderflowGuide";
+import { flowLines, latestTest, nowSummary, testVerdict, withGapCandles } from "../orderflowGuide";
 
 const M5 = 300_000;
 const bar = (t: number): FpBarOut => ({
@@ -101,7 +93,7 @@ describe("nowSummary", () => {
   });
 });
 
-describe("tests and lessons", () => {
+describe("level tests", () => {
   it("latestTest and testVerdict", () => {
     const a = conf(M5, 1);
     const b = conf(5 * M5, 4);
@@ -116,33 +108,6 @@ describe("tests and lessons", () => {
       ],
     });
     expect(testVerdict(waiting)).toContain("Waiting at Reaction");
-  });
-  it("pickLesson prefers a resolved 4/4 at yesterday's lines, else the furthest touch", () => {
-    const lvn = conf(9 * M5, 4, { levelKind: "LVN" });
-    const prev = conf(3 * M5, 4);
-    expect(pickLesson([lvn, prev])).toBe(prev);
-    expect(pickLesson([lvn])).toBe(lvn);
-    const a = conf(M5, 2);
-    const b = conf(2 * M5, 3);
-    expect(pickLesson([a, b])).toBe(b);
-    expect(pickLesson([])).toBeNull();
-  });
-  it("lessonSteps walk forward in time and never before the touch for later steps", () => {
-    const bars = Array.from({ length: 40 }, (_, i) => bar(i * M5));
-    const c = conf(10 * M5, 4);
-    const steps = lessonSteps(c, bars);
-    expect(steps.map((s) => s.id)).toEqual([
-      "intro",
-      "context",
-      "arrival",
-      "reaction",
-      "invalidation",
-      "outcome",
-    ]);
-    const at = steps.map((s) => s.bar);
-    expect(at).toEqual([...at].sort((x, y) => x - y));
-    expect(steps.find((s) => s.id === "reaction")?.bar).toBe(12);
-    expect(steps[steps.length - 1].bar).toBeLessThan(40);
   });
 });
 
