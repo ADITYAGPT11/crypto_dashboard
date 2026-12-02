@@ -1,6 +1,6 @@
 # Project status
 
-_Last verified: 2026-12-02 · `master` after #36 + #37 · rule set r14_
+_Last verified: 2026-12-02 · `master` after #36 + #37, react-router 7.18.6 · rule set r14_
 
 ## Phase
 
@@ -106,6 +106,10 @@ statistics, no execution.
    verified live (sandbox 451).
 
 ## History
+
+- 2026-12-02 · **react-router-dom 7.18.4 → 7.18.6** (owner): clears two high-severity advisories
+  (SSR route-manifest DoS, turbo-stream prototype pollution; client-only app, so low exposure).
+  `npm audit --omit=dev` clean; check, 312 tests, build green; `/`, `/chart`, `/orderflow` load.
 
 - 2026-11-30 · **Bybit and Coinbase order books** (owner): the engine's book recorder adds
   Bybit perpetual (1 000 levels, update-id checked, resubscribe on a gap) and Coinbase spot (full
