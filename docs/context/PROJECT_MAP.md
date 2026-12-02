@@ -97,14 +97,14 @@ source fails on its own).
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,
 `depthBook`, `liquidityHeatmap`, `heatmapRender`, `orderFlow`, `footprint`, `indicatorRegistry`,
-`chartDisplay`, `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
+`chartDisplay`, `softCandles` (3D candle geometry), `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
 **UI**: `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (tool chips + side tabs; `FootprintChart` (price, CVD, all-venue CVD, OI and stats panes), `VenuesPanel/` (every exchange side by side, latency), `drawOrderflow` (cells, levels, signals, big trades, liquidations), `SidePanel` (Book / Tape / Signals / 4/4 tabs, also used by `FlowPanel`; `DomLadder` draws any combined book), `BookShares/` (resting within 1% per exchange), `ReadsPanel/`, `OrderFlowGuide/` ("What is order flow" + pictures), `Guide` (Flow panel cards), `ChartLegend`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,
-`DetectionSettings`, `PatternRows`, `WatchlistPanel` (right sidebar), `RangeBar` (date ranges, scale, panels), `LiquidityPanel`, `draw*`, dialogs),
+`DetectionSettings`, `PatternRows`, `WatchlistPanel` (right sidebar), `RangeBar` (date ranges, scale, panels), `LiquidityPanel`, `draw*`, `softCandleSeries` (3D candles custom series), dialogs),
 `common-components/` (`SymbolSearch`, `Evidence`, `RealTimeClock`).
 
 **Claude Code** (`.claude/`): `skills/visual-brief` (reply style), `skills/double-confirm`
