@@ -19,10 +19,8 @@ jobs:
         run: npm run check
       - name: Unit tests
         run: npm test
-      - name: Build (app + backend type-check)
+      - name: Build
         run: npm run build
-      - name: Backend bundles
-        run: npx vp build --ssr src/backend/index.ts --outDir dist-backend
 
   analysis-service:
     name: Python analysis service
