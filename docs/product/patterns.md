@@ -207,4 +207,15 @@ chosen expiries. An observation of positioning, not a detector: no candles, no A
 - **No look-ahead:** venues publish OI by strike only as it is now, so the chart draws a wall
   only where a snapshot recorded it (`option_walls`); none before the engine first ran.
 - Reading a wall as resistance / support assumes dealers hedge those options; who is long or
-  short can't be seen. Estimate, never shown as a probability. Not measured yet.
+  short can't be seen. Estimate, never shown as a probability.
+
+### Wall record (r16: `analysis/wall_record.py`)
+
+Fixed before any result was seen. 5m bars (OKX perp 1m candles), ATR = Wilder 14 of the bar
+before. Known wall = newest snapshot at or before the bar's open, ≤ 5 min old (else the bar is
+skipped for walls and controls alike). **Touch** (call wall): previous close below
+`wall − 0.1 ATR`, the bar's high reaches it; put wall = the mirror. **Held** = 1 ATR back away
+first; **broke** = 1 ATR through first; touch bar counts only the break; a later bar doing both =
+broke; neither in 48 bars = unresolved. **Control:** the same rule at every other round level
+(nice step ≥ 1% of price). One touch at a time per level and side. Break-even 50% (1 ATR either
+way, before costs). Shown with n and Wilson 95%; "too early to read" under n 30.

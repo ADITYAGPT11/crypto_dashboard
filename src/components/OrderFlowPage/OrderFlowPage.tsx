@@ -1,7 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ConfirmationOut, FpBarOut } from "../../api/schema";
-import { useOptions, useOrderflow, type OrderflowQuery } from "../../custom-hooks/useAnalysisApi";
+import {
+  useOptions,
+  useOrderflow,
+  useWallRecord,
+  type OrderflowQuery,
+} from "../../custom-hooks/useAnalysisApi";
 import { useLiveTrades } from "../../custom-hooks/useLiveTrades";
 import { useDepthHistory } from "../../custom-hooks/useDepthHistory";
 import { useFlow } from "../../custom-hooks/useFlow";
@@ -316,6 +321,8 @@ const OrderFlowPage: React.FC = () => {
     prefs.wallExpiry,
   );
   const optData = options.data && options.data.symbol === symbol ? options.data : null;
+  const wallRec = useWallRecord(prefs.tab === "options" ? symbol : null, prefs.wallExpiry);
+  const recData = wallRec.data && wallRec.data.symbol === symbol ? wallRec.data : null;
   const walls = useMemo(
     () => (tools.walls && optData ? wallLines(optData.history, until) : null),
     [tools.walls, optData, until],
@@ -787,6 +794,7 @@ const OrderFlowPage: React.FC = () => {
             {prefs.tab === "options" && (
               <OptionsPanel
                 data={optData}
+                record={recData}
                 error={options.error}
                 expiry={prefs.wallExpiry}
                 onExpiry={(e) => patch({ wallExpiry: e })}

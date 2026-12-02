@@ -409,6 +409,29 @@ export interface StructureOut {
   time: number;
 }
 
+export interface WallRecordOut {
+  symbol: string;
+  expiry: "all" | "next" | "7d" | "30d";
+  walls: RecordOut;
+  controls: RecordOut;
+  call: RecordOut;
+  put: RecordOut;
+  open: number;
+  bars: number;
+  since?: number | null;
+  until?: number | null;
+  touches: WallTouchOut[];
+  ruleset: string;
+}
+
+export interface WallTouchOut {
+  t: number;
+  side: "call" | "put";
+  level: number;
+  wall: boolean;
+  outcome?: "held" | "broke" | null;
+}
+
 export interface ZoneOut {
   kind: "demand" | "supply";
   low: number;

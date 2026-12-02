@@ -1,7 +1,14 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { ApiResource, ResourceState } from "../services/ApiResource";
 import { analysisApi, analysisKey, scannerKey } from "../services/AnalysisApi";
-import type { AnalysisOut, CatalogOut, OptionsOut, OrderflowOut, ScannerOut } from "../api/schema";
+import type {
+  AnalysisOut,
+  CatalogOut,
+  OptionsOut,
+  OrderflowOut,
+  ScannerOut,
+  WallRecordOut,
+} from "../api/schema";
 import type { WallExpiry } from "../utils/optionWalls";
 import type { CandleInterval } from "../types/marketData";
 
@@ -70,4 +77,12 @@ export function useOrderflow(
 /** Options open interest by strike and the call / put walls (engine, every venue). */
 export function useOptions(symbol: string | null, expiry: WallExpiry): ResourceState<OptionsOut> {
   return useResource(analysisApi().options, symbol ? `${symbol}|${expiry}` : null);
+}
+
+/** How price behaved at the recorded walls vs other round levels (engine). */
+export function useWallRecord(
+  symbol: string | null,
+  expiry: WallExpiry,
+): ResourceState<WallRecordOut> {
+  return useResource(analysisApi().wallRecord, symbol ? `${symbol}|${expiry}` : null);
 }

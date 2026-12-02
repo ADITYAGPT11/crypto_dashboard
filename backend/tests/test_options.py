@@ -13,9 +13,11 @@ from fastapi.testclient import TestClient
 
 from greenmtm.analysis.options import DAY_MS, OptionOi, profile, select, spot_estimate, walls
 from greenmtm.api.app import create_app
+from greenmtm.common.series import Candle
 from greenmtm.config import Settings
 from greenmtm.options.collector import OptionsCollector
-from greenmtm.options.store import OptionsStore
+from greenmtm.options.record import WallRecords
+from greenmtm.options.store import OptionsStore, WallPoint
 from greenmtm.options.venues import NoOptions, bybit, delta, deribit, okx
 from greenmtm.store.sqlite import Store
 
@@ -221,3 +223,35 @@ def test_options_off(tmp_path: Path) -> None:
         record_options=False,
     )
     assert TestClient(create_app(settings)).get("/api/v1/options/BTC-USDT").status_code == 503
+
+
+class FakeOkx:
+    """1m candles drifting up into the wall and back down (OKX stand-in)."""
+
+    def minutes(self, symbol: str, start: int, end: int) -> list[Candle]:
+        out: list[Candle] = []
+        t = start - start % 60_000
+        while t < end:
+            k = (t - start) // 60_000
+            px = 100 + 4 * math.sin(k / 40)
+            out.append(Candle(t, px, px + 0.6, px - 0.6, px, 1.0))
+            t += 60_000
+        return out
+
+
+def test_wall_record_endpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    now = NOW + 2 * DAY_MS
+    monkeypatch.setattr("greenmtm.api.options_service.now_ms", lambda: now)
+    store = OptionsStore(Store(tmp_path / "r.sqlite3"))
+    for t in range(NOW, now, 60_000):
+        store.put("BTC", {"all": WallPoint(t, 100, 103, 1, 97, 1, 1, 1)})
+    settings = Settings(db_path=tmp_path / "r.sqlite3", record_depth=False, record_trades=False)
+    col = OptionsCollector(store, fetch=fake_fetch(set()), poll_s=3600)
+    client = TestClient(
+        create_app(settings, options=col, wall_records=WallRecords(store, FakeOkx()))
+    )
+    d = client.get("/api/v1/options/BTC-USDT/record").json()
+    assert d["bars"] > 500 and d["since"] == NOW and d["ruleset"]
+    assert d["walls"]["n"] > 0 and d["controls"]["n"] > 0
+    assert d["walls"]["breakEven"] == 0.5
+    assert {x["side"] for x in d["touches"]} == {"call", "put"}
