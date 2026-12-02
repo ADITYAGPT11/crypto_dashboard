@@ -123,7 +123,14 @@ structure (trades, liquidations, OI, funding; base units, USD notional, ms) and 
 page over `/api/v1/flow/{symbol}/stream`. What sums across venues: taker delta (perp and spot
 separately), OI, liquidations, funding (mean), and resting books (Binance, OKX, Bybit 1 000
 levels, Coinbase spot full book, Delta; `depth/recorder.py`, pushed once a second as a `book`
-frame). What never does: the footprint. Not yet: a "wall fate" read (held / eaten / pulled), and
+frame). What never does: the footprint.
+
+**Options walls (2026-12-02, shipped):** `backend/src/greenmtm/options/` polls options open
+interest by strike once a minute from Deribit, OKX, Bybit and Delta; `analysis/options.py`
+picks the call wall (most call OI at or above spot) and put wall (most put OI at or below) per
+expiry window; snapshots kept in `option_walls`. Page: **⊤⊥ Walls** chip (step lines, edge tag
+when off screen) and an **Options** tab (walls, P/C, OI by strike, venue shares). Not yet:
+gamma-weighted walls, max pain, Binance options, a measured record of how price behaves at walls. Not yet: a "wall fate" read (held / eaten / pulled), and
 any measured record for the all-venue reads.
 
 ## 4 · Gap: what we have vs ATAS

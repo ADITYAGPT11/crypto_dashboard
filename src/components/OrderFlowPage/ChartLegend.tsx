@@ -8,6 +8,7 @@ export interface LegendShow {
   model: boolean;
   big: boolean;
   liqs: boolean;
+  walls: boolean;
   candles: boolean;
 }
 
@@ -58,6 +59,18 @@ const ChartLegend: React.FC<{ show: LegendShow }> = ({ show }) => (
         </i>
         Liquidation
       </span>
+    )}
+    {show.walls && (
+      <>
+        <span title={LINE_HELP.CALL}>
+          <i className={styles.sw} style={{ borderColor: "#089981", borderTopStyle: "dashed" }} />
+          Call wall
+        </span>
+        <span title={LINE_HELP.PUT}>
+          <i className={styles.sw} style={{ borderColor: "#f23645", borderTopStyle: "dashed" }} />
+          Put wall
+        </span>
+      </>
     )}
     {show.model && (
       <span title="4/4 setup: all four checks passed. White line = entry, dashed red = stop. Its record vs random touches is in the 4/4 tab.">

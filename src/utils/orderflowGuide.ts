@@ -20,6 +20,8 @@ export const LINE_HELP = {
   nPOC: "Naked POC: an old day's busiest price that price has not revisited yet.",
   HVN: "High volume node: a price the market accepted (lots traded). Price slows here.",
   LVN: "Low volume node: a thin price the market rejected. Price moves fast through it.",
+  CALL: "Call wall: the strike at or above price with the most call open interest (Deribit, OKX, Bybit, Delta added up). Often read as resistance, because dealers who hedge those calls sell into a rally. Who is long or short the options cannot be seen: an estimate, not a forecast.",
+  PUT: "Put wall: the strike at or below price with the most put open interest (every options venue added up). Often read as support, because dealer hedging buys the dip there. An estimate, not a forecast; a broken wall can speed the move up.",
 } as const;
 
 export const SIGNAL_HELP: Record<string, string> = {

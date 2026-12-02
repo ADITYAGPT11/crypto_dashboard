@@ -1,7 +1,8 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { ApiResource, ResourceState } from "../services/ApiResource";
 import { analysisApi, analysisKey, scannerKey } from "../services/AnalysisApi";
-import type { AnalysisOut, CatalogOut, OrderflowOut, ScannerOut } from "../api/schema";
+import type { AnalysisOut, CatalogOut, OptionsOut, OrderflowOut, ScannerOut } from "../api/schema";
+import type { WallExpiry } from "../utils/optionWalls";
 import type { CandleInterval } from "../types/marketData";
 
 const IDLE: ResourceState<never> = { data: null, error: null, loading: false, updatedAt: null };
@@ -64,4 +65,9 @@ export function useOrderflow(
   q: OrderflowQuery,
 ): ResourceState<OrderflowOut> {
   return useResource(analysisApi().orderflow, symbol ? orderflowKey(symbol, q) : null);
+}
+
+/** Options open interest by strike and the call / put walls (engine, every venue). */
+export function useOptions(symbol: string | null, expiry: WallExpiry): ResourceState<OptionsOut> {
+  return useResource(analysisApi().options, symbol ? `${symbol}|${expiry}` : null);
 }

@@ -192,3 +192,19 @@ written for the long side; the short side is the same rule on the mirrored footp
   the level holds (window still open = "waiting"); 4 invalidation: stop 0.25 ATR beyond the
   extreme, ≤ 1.5 ATR from the entry (reaction close). Record: +1R before the stop within 48 bars
   (both in one bar = loss), against every touch; n, Wilson 95%, break-even 50%.
+
+## Options call / put walls (M10, r15: `analysis/options.py`)
+
+Data: every listed option's open interest, Deribit (BTC / ETH inverse + USDC book), OKX, Bybit,
+Delta, in base units, polled once a minute (`options/`). Merged by strike over venues and the
+chosen expiries. An observation of positioning, not a detector: no candles, no ATR.
+
+- **Window:** `all` listed expiries, `next` (nearest still open), `7d`, `30d`; expired dropped.
+- **Spot:** median underlying price of the nearest expiry across venues.
+- **Call wall:** the strike ≥ spot with the most call open interest. **Put wall:** the strike
+  ≤ spot with the most put open interest. Ties → nearest spot. No open interest → no wall.
+- **Mirror:** strikes reflected around spot with calls ↔ puts swap the walls (tested).
+- **No look-ahead:** venues publish OI by strike only as it is now, so the chart draws a wall
+  only where a snapshot recorded it (`option_walls`); none before the engine first ran.
+- Reading a wall as resistance / support assumes dealers hedge those options; who is long or
+  short can't be seen. Estimate, never shown as a probability. Not measured yet.

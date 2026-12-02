@@ -440,3 +440,66 @@ class FlowOut(Out):
     minutes: list[FlowMinuteOut]
     liquidations: list[FlowLiqOut]
     as_of: int
+
+
+# Options call / put walls (options/) ---------------------------------------------------
+
+OptionVenueId = Literal["DERIBIT", "OKX", "BYBIT", "DELTA"]
+
+
+class OptionStrikeOut(Out):
+    """Open interest at one strike, every venue and expiry in the window added (USD = base
+    units x spot)."""
+
+    strike: float
+    call_usd: float
+    put_usd: float
+
+
+class OptionVenueOut(Out):
+    venue: OptionVenueId
+    #: "none" = the venue lists no options for this coin.
+    state: Literal["connecting", "live", "error", "none"]
+    error: str | None = None
+    #: When its rows were fetched (ms), 0 = never.
+    t: int
+    #: Listed options with open interest, inside the window.
+    instruments: int
+    call_usd: float
+    put_usd: float
+
+
+class OptionWallPointOut(Out):
+    """One recorded snapshot of the walls (the engine polls once a minute)."""
+
+    t: int
+    spot: float
+    call_wall: float | None = None
+    put_wall: float | None = None
+
+
+class OptionsOut(Out):
+    symbol: str
+    base: str
+    collecting: bool
+    coins: list[str]
+    expiry: Literal["all", "next", "7d", "30d"]
+    #: Snapshot time (ms); null until the first poll finishes.
+    t: int | None = None
+    #: Median underlying of the nearest expiry, across venues.
+    spot: float | None = None
+    #: The nearest open expiry (ms) and how many expiries are listed.
+    next_expiry: int | None = None
+    expiries: int
+    call_wall: float | None = None
+    call_wall_usd: float
+    put_wall: float | None = None
+    put_wall_usd: float
+    call_usd: float
+    put_usd: float
+    #: Put / call open interest (null when there is no call open interest).
+    put_call: float | None = None
+    strikes: list[OptionStrikeOut]
+    venues: list[OptionVenueOut]
+    history: list[OptionWallPointOut]
+    poll_s: float

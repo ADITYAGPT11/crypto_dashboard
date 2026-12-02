@@ -35,7 +35,7 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   up now, pushed on the flow stream as a `book` frame;
   `GREENMTM_DEPTH_RECORD`, `GREENMTM_DEPTH_SYMBOLS`, `GREENMTM_DEPTH_DAYS`)
 - `store/sqlite.py`: candles and depth (WAL), default `data/greenmtm.sqlite3`
-- `api/`: `app.py` (`/api/v1/{health,patterns,candles,analysis,scanner,depth}`), `service.py`,
+- `api/`: `app.py` (`/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options}`), `service.py`,
   `schemas.py`, `convert.py`, `ts_types.py` (generates `src/api/schema.ts`)
 - `feeds/` (M10 multi-venue, collected 24/7 in the API process): `model.py` (one generic structure:
   `Trade`, `Liquidation`, `OpenInterest`, `Funding`; base units, USD notional, ms), `venues.py`
@@ -44,6 +44,12 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   `hub.py` (fan-out to browsers with bounded queues, one-minute buckets, big orders, latency),
   `store.py` (`flow_minutes`, `flow_liqs`); API `api/flow_service.py`: `/api/v1/flow/{symbol}`
   (history) + WebSocket `/api/v1/flow/{symbol}/stream` (push). `GREENMTM_FLOW_RECORD`, `GREENMTM_FLOW_DAYS`
+- `options/` (M10 options walls, polled once a minute in the API process): `venues.py` (Deribit
+  inverse + USDC, OKX, Bybit, Delta: REST calls + pure parsers → `OptionOi`, base units),
+  `collector.py` (all venues at once per coin, `ensure(base)`, stale rows dropped after 10 min),
+  `store.py` (`option_walls`: one row per coin, expiry window and poll); rule in
+  `analysis/options.py`; API `api/options_service.py`: `/api/v1/options/{symbol}?expiry=`.
+  `GREENMTM_OPTIONS_RECORD`, `GREENMTM_OPTIONS_DAYS`
 - `orderflow/` (M10): `ticks.py` (aggTrades archive → `DayData`: 1-minute × tick footprint, minute
   OHLC, big-order groups; `.npz` cache in `data/orderflow/`), `footprint.py` (roll-up to time or
   volume bars at any row size; `mirror`), `recorder.py` (live aggTrade recorder for today; minute chunks in `data/trades/`, `holes()`),
@@ -92,7 +98,7 @@ source fails on its own).
 `useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useFlow`, `useFootprint`,
 `useBigTrades`, `useNow`.
 
-**Pure utils** (tests in `utils/__tests__/`): `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
+**Pure utils** (tests in `utils/__tests__/`): `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
 `indicators`, `symbolSearch` (query parsing, ranking, filters),
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,
@@ -100,7 +106,7 @@ source fails on its own).
 `chartDisplay`, `softCandles` (3D candle geometry), `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
-**UI**: `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (tool chips + side tabs; `FootprintChart` (price, CVD, all-venue CVD, OI and stats panes), `VenuesPanel/` (every exchange side by side, latency), `drawOrderflow` (cells, levels, signals, big trades, liquidations), `SidePanel` (Book / Tape / Signals / 4/4 tabs, also used by `FlowPanel`; `DomLadder` draws any combined book), `BookShares/` (resting within 1% per exchange), `ReadsPanel/`, `OrderFlowGuide/` ("What is order flow" + pictures), `Guide` (Flow panel cards), `ChartLegend`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
+**UI**: `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (tool chips + side tabs; `FootprintChart` (price, CVD, all-venue CVD, OI and stats panes), `VenuesPanel/` (every exchange side by side, latency), `OptionsPanel/` (call / put walls, OI by strike, venues), `drawOrderflow` (cells, levels, options walls, signals, big trades, liquidations), `SidePanel` (Book / Tape / Signals / 4/4 tabs, also used by `FlowPanel`; `DomLadder` draws any combined book), `BookShares/` (resting within 1% per exchange), `ReadsPanel/`, `OrderFlowGuide/` ("What is order flow" + pictures), `Guide` (Flow panel cards), `ChartLegend`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,

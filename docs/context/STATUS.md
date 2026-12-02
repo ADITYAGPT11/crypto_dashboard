@@ -1,6 +1,6 @@
 # Project status
 
-_Last verified: 2026-12-02 · `master` after #36 + #37, react-router 7.18.6 · rule set r14_
+_Last verified: 2026-12-02 · options call / put walls · rule set r15_
 
 ## Phase
 
@@ -25,9 +25,9 @@ statistics, no execution.
 | Check               | State                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                    |
-| `npm test`          | ✅ 312 tests, 38 files                                                                |
+| `npm test`          | ✅ 319 tests, 39 files                                                                |
 | `npm run build`     | ✅                                                                                    |
-| `npm run api:check` | ✅ 252 tests                                                                          |
+| `npm run api:check` | ✅ 267 tests                                                                          |
 | App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)                |
 | Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX |
 | Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                         |
@@ -72,7 +72,10 @@ statistics, no execution.
   perps, absorption, imbalance, liquidity, big players, positioning incl. average funding and the
   price × OI textbook case; "Show ↗" jumps to the bar), **Venues** (every exchange side by side:
   last hour's flow, OI, funding, liquidations, feed health, latency), **Book** (DOM), **Tape**,
-  **Signals**, **4/4** (the model, with its record vs every touch). Status bar **⚡ n/5 venues ·
+  **Signals**, **Options** (call / put walls, P/C, open interest by strike ±20%, venue shares;
+  expiry window All / Next / 7 d / 30 d), **4/4** (the model, with its record vs every touch).
+  **⊤⊥ Walls** chip: call wall (green) and put wall (red) as step lines where the engine
+  recorded them, a tag on the chart edge when off screen. Status bar **⚡ n/5 venues ·
   ms** (median exchange → page delay). **? Guide** = what order flow is, the tools, the uses, the
   limits. Replay keeps OI and liquidations at the replayed bar.
 - **Multi-venue feeds** (engine `feeds/`, 24/7 in the API process): Binance (spot + perp),
@@ -82,7 +85,11 @@ statistics, no execution.
   exchange → engine median 30–150 ms by venue (network, from the sandbox).
   History: Binance aggTrades archive (12 days); today from the live recorder; hours with no
   ticks show **candles only** (Binance 1m klines, else OKX), hatched, never analysed.
-- **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow}` on
+- **Options walls** (engine `options/`, once a minute per coin): Deribit (BTC / ETH inverse +
+  USDC alts), OKX, Bybit, Delta open interest by strike → `analysis/options.py` (call wall = most
+  call OI at / above spot, put wall = most put OI at / below) → `option_walls` (30 days).
+  Live (BTC, all expiries): call wall 70 000 ($1.0B), put wall 50 000 ($0.98B), P/C 0.84.
+- **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options}` on
   :8000, plus the WebSocket `/api/v1/flow/{symbol}/stream`.
 - **Claude Code skills** (`.claude/skills/`): `visual-brief` (replies: visual + ≤ 5 bullets),
   `double-confirm` (crypto: pattern 4+/6, then a later close beyond the signal candle on 1.5×
@@ -100,12 +107,20 @@ statistics, no execution.
    deep for its size (BTC ~$100M+ within 1% vs ~$50M open interest): quotes, not positions.
 4. Delta funding-rate units unverified (treated as percent; its values sit with the other
    venues' at that reading).
-5. Multi-venue flow starts when the engine starts: no history before that (exchanges publish
+5. **Options walls are not measured**: open interest is observed, the support / resistance reading
+   is an estimate. Bybit options refuse the dev sandbox (geo): parser tested on its documented
+   format only. Binance options not included. Wall history starts when the engine starts.
+6. Multi-venue flow starts when the engine starts: no history before that (exchanges publish
    none for liquidations or per-venue flow). Binance open interest is a 10 s REST poll; Binance
    liquidations are at most one per second (its rule), so a floor. Binance spot + OI not
    verified live (sandbox 451).
 
 ## History
+
+- 2026-12-02 · **Options call / put walls** (owner): engine `options/` polls Deribit, OKX, Bybit and
+  Delta options open interest once a minute; rule in `analysis/options.py` (r15); snapshots in
+  `option_walls`; `/api/v1/options/{symbol}`. Order Flow: **⊤⊥ Walls** chip + **Options** tab.
+  Live: Deribit, OKX, Delta OK; Bybit refused here. www.deribit.com added to the environment.
 
 - 2026-12-02 · **react-router-dom 7.18.4 → 7.18.6** (owner): clears two high-severity advisories
   (SSR route-manifest DoS, turbo-stream prototype pollution; client-only app, so low exposure).

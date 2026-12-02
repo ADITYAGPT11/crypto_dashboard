@@ -23,6 +23,11 @@ const TOOLS: [string, string, string][] = [
     "Who is opening, closing or forced out?",
     "OI pane · ✕ liquidations · funding",
   ],
+  [
+    "Options walls (crypto)",
+    "Where could option hedging slow price down?",
+    "⊤⊥ Walls on the chart · Options tab",
+  ],
 ];
 
 const USES = [
@@ -57,6 +62,7 @@ const LIMITS = [
   "The edge is short: research finds order-flow imbalance explains moves over seconds to minutes, little over hours or days.",
   "The book can lie: resting orders get spoofed or pulled. What traded beats what is shown.",
   "Crypto is spread over many exchanges: the footprint is Binance perpetual only; the Δ Venues pane, OI and the Venues tab sum Binance, OKX, Bybit, Coinbase and Delta. Public feeds carry no order ids (no true icebergs).",
+  "Options walls are open interest (observed); reading them as support or resistance assumes dealers hedge, and who is long or short can't be seen. Bybit options refuse some regions; Binance options are not included.",
   "It is context, not a signal: nothing here predicts price. The 4/4 tab shows its own record against random touches.",
 ];
 
