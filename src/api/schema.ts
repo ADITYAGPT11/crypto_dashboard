@@ -252,6 +252,52 @@ export interface OccurrenceOut {
   formationVolume?: "falling" | "rising" | null;
 }
 
+export interface OptionStrikeOut {
+  strike: number;
+  callUsd: number;
+  putUsd: number;
+}
+
+export interface OptionVenueOut {
+  venue: "DERIBIT" | "OKX" | "BYBIT" | "DELTA";
+  state: "connecting" | "live" | "error" | "none";
+  error?: string | null;
+  t: number;
+  instruments: number;
+  callUsd: number;
+  putUsd: number;
+}
+
+export interface OptionWallPointOut {
+  t: number;
+  spot: number;
+  callWall?: number | null;
+  putWall?: number | null;
+}
+
+export interface OptionsOut {
+  symbol: string;
+  base: string;
+  collecting: boolean;
+  coins: string[];
+  expiry: "all" | "next" | "7d" | "30d";
+  t?: number | null;
+  spot?: number | null;
+  nextExpiry?: number | null;
+  expiries: number;
+  callWall?: number | null;
+  callWallUsd: number;
+  putWall?: number | null;
+  putWallUsd: number;
+  callUsd: number;
+  putUsd: number;
+  putCall?: number | null;
+  strikes: OptionStrikeOut[];
+  venues: OptionVenueOut[];
+  history: OptionWallPointOut[];
+  pollS: number;
+}
+
 export interface OrderBlockOut {
   kind: "bullish" | "bearish";
   low: number;

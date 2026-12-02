@@ -721,3 +721,16 @@ sample, not per update: ~38 000 levels); (3) the engine pushes the books added u
 the flow stream (computed on the event loop, cached per second, ~5 ms for BTC), and the Order
 Flow page stops opening its own exchange book sockets. The Chart page's ⚡ Flow panel keeps the
 browser books for now. Coinbase is spot and USD-quoted: added to the same price buckets, labelled.
+
+### 2026-12-02 · Options call / put walls by open interest, in the engine
+
+Owner: add call and put walls to Order Flow. Chosen: (1) walls by **open interest** per strike,
+not gamma exposure: OI is published by every venue (observed), while GEX needs a sign for dealer
+positioning that nobody can see; GEX is in the parking lot. (2) Call wall only at or above spot,
+put wall only at or below, so a deep in-the-money strike is never called a wall. (3) In the engine
+(`analysis/options.py`, rule set r15) like every other level, polled once a minute from Deribit,
+OKX, Bybit and Delta (free public REST, no keys); one venue failing never blocks the others.
+(4) Snapshots are stored (`option_walls`) because venues publish no history of OI by strike; the
+chart draws a wall only where it was recorded (no look-ahead). Deribit added to the environment's
+allowed hosts (www.deribit.com). Bybit options refuse the dev sandbox (CloudFront geo rule):
+parser tested on its documented format only. Binance options left out (per-expiry calls, small).

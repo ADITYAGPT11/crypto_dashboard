@@ -55,3 +55,11 @@ class Settings:
     )
     #: Days of per-minute venue flow and liquidations kept.
     flow_days: int = field(default_factory=lambda: int(os.environ.get("GREENMTM_FLOW_DAYS", "30")))
+    #: Poll every venue's options open interest (call / put walls, options/) in the API.
+    record_options: bool = field(
+        default_factory=lambda: os.environ.get("GREENMTM_OPTIONS_RECORD", "1") != "0"
+    )
+    #: Days of call / put wall snapshots kept.
+    options_days: int = field(
+        default_factory=lambda: int(os.environ.get("GREENMTM_OPTIONS_DAYS", "30"))
+    )

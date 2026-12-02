@@ -17,6 +17,7 @@ import { bigCvd, clusterStats, compact, cvdCandles } from "../../utils/orderflow
 import type { BookSample } from "../../utils/liquidityHeatmap";
 import type { LiqBubble } from "../../utils/derivatives";
 import type { VenueBar } from "../../utils/flowFeed";
+import type { WallLines } from "../../utils/optionWalls";
 import { clearHeatmap, drawDepthProfile, drawHeatmap } from "../ChartPage/drawHeatmap";
 import {
   drawBigTrades,
@@ -25,6 +26,7 @@ import {
   drawGaps,
   drawLevels,
   drawLiquidations,
+  drawWalls,
   drawModel,
   drawProfile,
   drawSignals,
@@ -62,6 +64,8 @@ interface Props {
   oi: readonly { t: number; value: number }[];
   /** Where open interest comes from (pane title), e.g. "Binance". */
   oiSource: string;
+  /** Options call / put walls as recorded by the engine; null = off. */
+  walls: WallLines | null;
   /** Liquidation markers per bar; null = off. */
   liqs: readonly LiqBubble[] | null;
   showStats: boolean;
@@ -435,6 +439,7 @@ const FootprintChart: React.FC<Props> = (p) => {
       );
     }
     if (p.layers.levels) drawLevels(geo, p.data, p.bars, p.layers);
+    if (p.walls) drawWalls(geo, p.bars, p.walls);
     if (p.layers.profile) drawProfile(geo, p.data.sessions[p.data.sessions.length - 1]);
     if (p.layers.bigTrades) drawBigTrades(geo, p.data, p.bars, barIndex);
     if (p.liqs) drawLiquidations(geo, p.liqs);
@@ -494,7 +499,18 @@ const FootprintChart: React.FC<Props> = (p) => {
   });
   useEffect(() => {
     requestAnimationFrame(() => drawRef.current());
-  }, [p.mode, p.footprint, p.layers, p.selected, p.focusT, p.data, p.candleOnly, p.heat, p.liqs]);
+  }, [
+    p.mode,
+    p.footprint,
+    p.layers,
+    p.selected,
+    p.focusT,
+    p.data,
+    p.candleOnly,
+    p.heat,
+    p.liqs,
+    p.walls,
+  ]);
 
   const n = p.bars.length;
   const i = hover !== null && hover >= 0 && hover < n ? hover : n - 1;

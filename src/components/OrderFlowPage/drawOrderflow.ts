@@ -1,7 +1,7 @@
 /**
  * Canvas drawing for the Order Flow chart (ATAS-style): footprint cells, imbalances, bar POCs,
- * stacked zones, session levels, volume profile, signals, big trades, model marks and the
- * cluster-statistics table. Geometry comes from the chart (x per bar, y per price); this file
+ * stacked zones, session levels, options call / put walls, volume profile, signals, big trades,
+ * model marks and the cluster-statistics table. Geometry comes from the chart (x per bar, y per price); this file
  * only paints what the engine sent.
  */
 import type {
@@ -14,6 +14,7 @@ import type {
 import { compact, STAT_LABEL, STAT_ROWS, type StatRow } from "../../utils/orderflowView";
 import { LINE_HELP, SIGNAL_HELP } from "../../utils/orderflowGuide";
 import type { LiqBubble } from "../../utils/derivatives";
+import type { WallLines } from "../../utils/optionWalls";
 
 export type CellMode = "bidask" | "delta" | "volume" | "profile";
 
@@ -439,6 +440,96 @@ export function drawLevels(
       g.fillStyle = `rgb(${l.rgb})`;
       g.fillText(text, lx + 4, yy);
     }
+  }
+  g.restore();
+}
+
+/** Options call wall (green) and put wall (red) where the engine saw them, as step lines over
+ * the bars; the newest one carries a label at the right edge. */
+export function drawWalls(geo: Geo, bars: readonly FpBarOut[], walls: WallLines): void {
+  const { g, x, y, plotW } = geo;
+  if (!bars.length) return;
+  const last = bars.length - 1;
+  // Bar index holding time t (the bar whose span contains it, else the nearest).
+  const idxAt = (t: number) => {
+    let lo = 0;
+    let hi = last;
+    while (lo < hi) {
+      const m = (lo + hi + 1) >> 1;
+      if (bars[m].t <= t) lo = m;
+      else hi = m - 1;
+    }
+    return lo;
+  };
+  const edge = { top: 0, bottom: 0 };
+  g.save();
+  g.font = FONT;
+  g.textBaseline = "middle";
+  for (const [segs, rgb, name, help] of [
+    [walls.call, UP, "Call wall", LINE_HELP.CALL],
+    [walls.put, DOWN, "Put wall", LINE_HELP.PUT],
+  ] as const) {
+    segs.forEach((s, k) => {
+      const a = idxAt(s.from);
+      const b = idxAt(s.to);
+      if (b < geo.from || a > geo.to || s.to < bars[0].t) return;
+      const newest = k === segs.length - 1;
+      const yy = y(s.price);
+      if (yy === null || yy < geo.top || yy > geo.bottom) {
+        // Off screen: the current wall stays visible as a tag on the edge it lies beyond.
+        if (newest && b >= last) {
+          const close = bars[last].c;
+          const above = yy === null ? s.price > close : yy < geo.top;
+          const dist = ((s.price - close) / close) * 100;
+          const text = `${above ? "▲" : "▼"} ${name} ${s.price.toFixed(geo.decimals)} (${dist >= 0 ? "+" : "−"}${Math.abs(dist).toFixed(1)}%)`;
+          const tw = g.measureText(text).width + 10;
+          const lx = plotW - tw - 100;
+          // Narrow screens: the bar-info box covers the top-left, so start below it.
+          const topPad = plotW < 600 ? 60 : 12;
+          const ty = above ? geo.top + topPad + edge.top : geo.bottom - 12 - edge.bottom;
+          if (above) edge.top += 18;
+          else edge.bottom += 18;
+          g.fillStyle = `rgba(${rgb},0.9)`;
+          g.fillRect(lx, ty - 8, tw, 16);
+          g.fillStyle = "#fff";
+          g.fillText(text, lx + 5, ty);
+          geo.hits.push({
+            x0: lx,
+            x1: lx + tw,
+            y0: ty - 8,
+            y1: ty + 8,
+            text: `${help} (${s.price.toFixed(geo.decimals)}, outside the visible range: zoom out to see it)`,
+          });
+        }
+        return;
+      }
+      const x0 = Math.max(0, (x(Math.max(a, geo.from)) ?? 0) - geo.barW / 2);
+      const x1 = newest && b >= last ? plotW : (x(Math.min(b, geo.to)) ?? plotW) + geo.barW / 2;
+      g.strokeStyle = `rgba(${rgb},0.9)`;
+      g.lineWidth = 2;
+      g.setLineDash([10, 4]);
+      g.beginPath();
+      g.moveTo(x0, px(yy));
+      g.lineTo(x1, px(yy));
+      g.stroke();
+      g.setLineDash([]);
+      geo.hits.push({
+        x0,
+        x1,
+        y0: yy - 4,
+        y1: yy + 4,
+        text: `${help} (${s.price.toFixed(geo.decimals)})`,
+      });
+      if (newest && b >= last) {
+        const text = `${name} ${s.price.toFixed(geo.decimals)}`;
+        const tw = g.measureText(text).width + 8;
+        const lx = Math.min(x1, plotW) - tw - 4;
+        g.fillStyle = `rgba(${rgb},0.9)`;
+        g.fillRect(lx, yy - 7, tw, 14);
+        g.fillStyle = "#fff";
+        g.fillText(text, lx + 4, yy);
+      }
+    });
   }
   g.restore();
 }

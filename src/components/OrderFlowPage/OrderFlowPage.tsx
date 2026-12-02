@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ConfirmationOut, FpBarOut } from "../../api/schema";
-import { useOrderflow, type OrderflowQuery } from "../../custom-hooks/useAnalysisApi";
+import { useOptions, useOrderflow, type OrderflowQuery } from "../../custom-hooks/useAnalysisApi";
 import { useLiveTrades } from "../../custom-hooks/useLiveTrades";
 import { useDepthHistory } from "../../custom-hooks/useDepthHistory";
 import { useFlow } from "../../custom-hooks/useFlow";
@@ -12,12 +12,14 @@ import { withGapCandles } from "../../utils/orderflowGuide";
 import { liqBubbles, oiByBar, type Funding, type Liq } from "../../utils/derivatives";
 import { median, totalOi, VENUE_NAME, venueCvdByBar, venueRows } from "../../utils/flowFeed";
 import { flowReads } from "../../utils/orderflowReads";
+import { wallLines, type WallExpiry } from "../../utils/optionWalls";
 import SymbolSearch from "../../common-components/SymbolSearch";
 import FootprintChart from "./FootprintChart";
 import { ConfirmTab, DomLadder, SignalsTab, TapeTab } from "./SidePanel";
 import BookShares from "./BookShares";
 import ReadsPanel from "./ReadsPanel";
 import VenuesPanel from "./VenuesPanel";
+import OptionsPanel from "./OptionsPanel";
 import OrderFlowGuide from "./OrderFlowGuide";
 import ChartLegend from "./ChartLegend";
 import guide from "./Guide.module.scss";
@@ -44,6 +46,8 @@ interface Tools {
   big: boolean;
   /** Perp and spot CVD summed over every venue (engine feeds). */
   venues: boolean;
+  /** Options call / put walls on the chart (engine, every options venue). */
+  walls: boolean;
 }
 
 /** Engine overlays on top of the tools. */
@@ -57,7 +61,7 @@ interface Overlays {
   stats: boolean;
 }
 
-type Tab = "reads" | "venues" | "book" | "tape" | "signals" | "setups";
+type Tab = "reads" | "venues" | "options" | "book" | "tape" | "signals" | "setups";
 
 interface Prefs {
   q: OrderflowQuery;
@@ -65,6 +69,8 @@ interface Prefs {
   tools: Tools;
   overlays: Overlays;
   tab: Tab;
+  /** Expiry window for the call / put walls. */
+  wallExpiry: WallExpiry;
 }
 
 const DEFAULT: Prefs = {
@@ -79,6 +85,7 @@ const DEFAULT: Prefs = {
     liqs: true,
     big: true,
     venues: true,
+    walls: true,
   },
   overlays: {
     levels: true,
@@ -90,6 +97,7 @@ const DEFAULT: Prefs = {
     stats: false,
   },
   tab: "reads",
+  wallExpiry: "all",
 };
 
 function parsePrefs(v: unknown): Prefs {
@@ -145,6 +153,11 @@ const TOOL_CHIPS: [keyof Tools, string, string][] = [
     "● Big",
     "Big trades: the day's largest market orders. Answers: are large players hitting, and which way?",
   ],
+  [
+    "walls",
+    "⊤⊥ Walls",
+    "Options call wall (green) and put wall (red): the strikes with the most option open interest above and below price, Deribit, OKX, Bybit and Delta added up. Answers: where could option hedging slow price down?",
+  ],
 ];
 
 const OVERLAY_LABEL: [keyof Overlays, string][] = [
@@ -160,6 +173,11 @@ const OVERLAY_LABEL: [keyof Overlays, string][] = [
 const TABS: [Tab, string, string][] = [
   ["reads", "Reads", "What each standard use of order flow shows right now"],
   ["venues", "Venues", "Every exchange side by side: flow, open interest, funding, latency"],
+  [
+    "options",
+    "Options",
+    "Call / put walls and option open interest by strike, every options venue",
+  ],
   ["book", "Book", "Order book (DOM): resting bids and asks, and what traded at each price today"],
   ["tape", "Tape", "Time & sales: every market order, merged per taker, with a size filter"],
   [
@@ -291,6 +309,16 @@ const OrderFlowPage: React.FC = () => {
   const bubbles = useMemo(
     () => (tools.liqs ? liqBubbles(shown.bars, liqList) : null),
     [tools.liqs, shown.bars, liqList],
+  );
+  // Options walls: the engine's per-minute snapshots, never past the bars on screen.
+  const options = useOptions(
+    tools.walls || prefs.tab === "options" ? symbol : null,
+    prefs.wallExpiry,
+  );
+  const optData = options.data && options.data.symbol === symbol ? options.data : null;
+  const walls = useMemo(
+    () => (tools.walls && optData ? wallLines(optData.history, until) : null),
+    [tools.walls, optData, until],
   );
   const book = replay === null ? flowSnap.flow.book : null;
   const reads = useMemo(
@@ -609,6 +637,7 @@ const OrderFlowPage: React.FC = () => {
                 oi={oiSeries}
                 oiSource={oiSource}
                 liqs={bubbles}
+                walls={walls}
                 showStats={overlays.stats}
                 candleOnly={shown.candleOnly}
                 heat={replay === null ? heat : null}
@@ -699,6 +728,7 @@ const OrderFlowPage: React.FC = () => {
                 model: layers.model,
                 big: tools.big,
                 liqs: tools.liqs,
+                walls: walls !== null && (walls.call.length > 0 || walls.put.length > 0),
                 candles: shown.candleOnly.size > 0,
               }}
             />
@@ -753,6 +783,14 @@ const OrderFlowPage: React.FC = () => {
             )}
             {prefs.tab === "venues" && (
               <VenuesPanel flow={flowSnap.flow} conn={flowSnap.conn} until={until} />
+            )}
+            {prefs.tab === "options" && (
+              <OptionsPanel
+                data={optData}
+                error={options.error}
+                expiry={prefs.wallExpiry}
+                onExpiry={(e) => patch({ wallExpiry: e })}
+              />
             )}
             {prefs.tab === "setups" && (
               <ConfirmTab

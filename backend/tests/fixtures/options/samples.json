@@ -1,0 +1,365 @@
+{
+ "deribit_btc": {
+  "result": [
+   {
+    "instrument_name": "BTC-25DEC26-80000-C",
+    "open_interest": 8474.9,
+    "underlying_price": 60046.44,
+    "mark_iv": 52.5,
+    "underlying_index": "BTC-25DEC26"
+   },
+   {
+    "instrument_name": "BTC-25DEC26-60000-P",
+    "open_interest": 6861.9,
+    "underlying_price": 60046.44,
+    "mark_iv": 45.07,
+    "underlying_index": "BTC-25DEC26"
+   },
+   {
+    "instrument_name": "BTC-25DEC26-100000-C",
+    "open_interest": 6505.2,
+    "underlying_price": 60046.1,
+    "mark_iv": 71.5,
+    "underlying_index": "BTC-25DEC26"
+   },
+   {
+    "instrument_name": "BTC-24SEP27-70000-C",
+    "open_interest": 6161.3,
+    "underlying_price": 62321.31,
+    "mark_iv": 43.62,
+    "underlying_index": "BTC-24SEP27"
+   },
+   {
+    "instrument_name": "BTC-24SEP27-48000-P",
+    "open_interest": 6032.0,
+    "underlying_price": 62321.31,
+    "mark_iv": 49.76,
+    "underlying_index": "BTC-24SEP27"
+   },
+   {
+    "instrument_name": "BTC-25DEC26-120000-C",
+    "open_interest": 5719.2,
+    "underlying_price": 60046.44,
+    "mark_iv": 85.93,
+    "underlying_index": "BTC-25DEC26"
+   },
+   {
+    "instrument_name": "BTC-25DEC26-90000-C",
+    "open_interest": 5711.9,
+    "underlying_price": 60046.44,
+    "mark_iv": 61.52,
+    "underlying_index": "BTC-25DEC26"
+   },
+   {
+    "instrument_name": "BTC-25DEC26-40000-P",
+    "open_interest": 5598.5,
+    "underlying_price": 60046.44,
+    "mark_iv": 86.47,
+    "underlying_index": "BTC-25DEC26"
+   },
+   {
+    "instrument_name": "BTC-25DEC26-50000-P",
+    "open_interest": 5008.6,
+    "underlying_price": 60046.44,
+    "mark_iv": 60.48,
+    "underlying_index": "BTC-25DEC26"
+   },
+   {
+    "instrument_name": "BTC-25DEC26-88000-C",
+    "open_interest": 4503.1,
+    "underlying_price": 60046.44,
+    "mark_iv": 58.53,
+    "underlying_index": "BTC-25DEC26"
+   },
+   {
+    "instrument_name": "BTC-25DEC26-56000-P",
+    "open_interest": 4261.1,
+    "underlying_price": 60046.44,
+    "mark_iv": 49.33,
+    "underlying_index": "BTC-25DEC26"
+   },
+   {
+    "instrument_name": "BTC-25DEC26-70000-C",
+    "open_interest": 4133.6,
+    "underlying_price": 60046.44,
+    "mark_iv": 43.93,
+    "underlying_index": "BTC-25DEC26"
+   }
+  ]
+ },
+ "deribit_usdc": {
+  "result": [
+   {
+    "instrument_name": "XRP_USDC-25DEC26-1d5-C",
+    "open_interest": 7269000.0,
+    "underlying_price": 0.94042,
+    "mark_iv": 97.2,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-2-C",
+    "open_interest": 3489000.0,
+    "underlying_price": 0.94042,
+    "mark_iv": 119.07,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-1d35-C",
+    "open_interest": 3183000.0,
+    "underlying_price": 0.94042,
+    "mark_iv": 87.48,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-1d3-P",
+    "open_interest": 3146000.0,
+    "underlying_price": 0.94034,
+    "mark_iv": 83.63,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-1d2-C",
+    "open_interest": 2758000.0,
+    "underlying_price": 0.94034,
+    "mark_iv": 77.22,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-1-P",
+    "open_interest": 2412000.0,
+    "underlying_price": 0.94042,
+    "mark_iv": 67.96,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-3d2-C",
+    "open_interest": 2137000.0,
+    "underlying_price": 0.94042,
+    "mark_iv": 147.77,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-3-C",
+    "open_interest": 2095000.0,
+    "underlying_price": 0.94042,
+    "mark_iv": 143.17,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-2d2-C",
+    "open_interest": 2023000.0,
+    "underlying_price": 0.94042,
+    "mark_iv": 119.46,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-1d55-C",
+    "open_interest": 1903000.0,
+    "underlying_price": 0.94042,
+    "mark_iv": 97.62,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-3d6-C",
+    "open_interest": 1784000.0,
+    "underlying_price": 0.94042,
+    "mark_iv": 147.77,
+    "underlying_index": "XRP_USDC-25DEC26"
+   },
+   {
+    "instrument_name": "XRP_USDC-25DEC26-1d3-C",
+    "open_interest": 1728000.0,
+    "underlying_price": 0.94042,
+    "mark_iv": 83.63,
+    "underlying_index": "XRP_USDC-25DEC26"
+   }
+  ]
+ },
+ "okx_btc": {
+  "code": "0",
+  "msg": "",
+  "data": [
+   {
+    "instId": "BTC-USD-270326-30000-P",
+    "instType": "OPTION",
+    "oi": "231812",
+    "oiCcy": "2318.12",
+    "oiUsd": "138860487.864",
+    "ts": "1796218368746"
+   },
+   {
+    "instId": "BTC-USD-261225-100000-C",
+    "instType": "OPTION",
+    "oi": "124125",
+    "oiCcy": "1241.25",
+    "oiUsd": "74353605.75",
+    "ts": "1796218368746"
+   },
+   {
+    "instId": "BTC-USD-261225-90000-C",
+    "instType": "OPTION",
+    "oi": "123934",
+    "oiCcy": "1239.34",
+    "oiUsd": "74240431.888",
+    "ts": "1796218368746"
+   },
+   {
+    "instId": "BTC-USD-261225-50000-P",
+    "instType": "OPTION",
+    "oi": "113078",
+    "oiCcy": "1130.78",
+    "oiUsd": "67736209.716",
+    "ts": "1796218368746"
+   },
+   {
+    "instId": "BTC-USD-261225-48000-P",
+    "instType": "OPTION",
+    "oi": "109854",
+    "oiCcy": "1098.54",
+    "oiUsd": "65804962.788",
+    "ts": "1796218368746"
+   },
+   {
+    "instId": "BTC-USD-261211-57000-P",
+    "instType": "OPTION",
+    "oi": "107715",
+    "oiCcy": "1077.15",
+    "oiUsd": "64524731.88",
+    "ts": "1796218368746"
+   },
+   {
+    "instId": "BTC-USD-261211-56000-P",
+    "instType": "OPTION",
+    "oi": "87347",
+    "oiCcy": "873.47",
+    "oiUsd": "52312467.688",
+    "ts": "1796218368746"
+   },
+   {
+    "instId": "BTC-USD-261225-40000-P",
+    "instType": "OPTION",
+    "oi": "68056",
+    "oiCcy": "680.56",
+    "oiUsd": "40767721.792",
+    "ts": "1796218368746"
+   },
+   {
+    "instId": "BTC-USD-270326-40000-P",
+    "instType": "OPTION",
+    "oi": "65208",
+    "oiCcy": "652.08",
+    "oiUsd": "39061678.656",
+    "ts": "1796218368746"
+   },
+   {
+    "instId": "BTC-USD-261225-25000-P",
+    "instType": "OPTION",
+    "oi": "63153",
+    "oiCcy": "631.53",
+    "oiUsd": "37830667.896",
+    "ts": "1796218368746"
+   }
+  ]
+ },
+ "okx_index": {
+  "code": "0",
+  "data": [
+   {
+    "instId": "BTC-USD",
+    "idxPx": "59893",
+    "high24h": "61258.1",
+    "low24h": "59466.3",
+    "open24h": "60797.4",
+    "sodUtc0": "59634.3",
+    "sodUtc8": "60974.5",
+    "ts": "1796218368306"
+   }
+  ],
+  "msg": ""
+ },
+ "delta_btc": {
+  "success": true,
+  "result": [
+   {
+    "symbol": "C-BTC-63600-031226",
+    "strike_price": "63600",
+    "oi": "665.7460",
+    "oi_value": "665.7460",
+    "oi_value_usd": "39907145.3510",
+    "spot_price": "59915.6",
+    "contract_type": "call_options",
+    "contract_value": "0.001000000000000000"
+   },
+   {
+    "symbol": "C-BTC-67000-041226",
+    "strike_price": "67000",
+    "oi": "471.8220",
+    "oi_value": "471.8220",
+    "oi_value_usd": "28290777.3954",
+    "spot_price": "59915.6",
+    "contract_type": "call_options",
+    "contract_value": "0.001000000000000000"
+   },
+   {
+    "symbol": "P-BTC-48000-041226",
+    "strike_price": "48000",
+    "oi": "440.2080",
+    "oi_value": "440.2080",
+    "oi_value_usd": "26373345.5088",
+    "spot_price": "59915.6",
+    "contract_type": "put_options",
+    "contract_value": "0.001000000000000000"
+   },
+   {
+    "symbol": "C-BTC-76000-041226",
+    "strike_price": "76000",
+    "oi": "296.7260",
+    "oi_value": "296.7260",
+    "oi_value_usd": "17762374.4312",
+    "spot_price": "59915.6",
+    "contract_type": "call_options",
+    "contract_value": "0.001000000000000000"
+   },
+   {
+    "symbol": "P-BTC-49000-041226",
+    "strike_price": "49000",
+    "oi": "293.7720",
+    "oi_value": "293.7720",
+    "oi_value_usd": "17607753.6096",
+    "spot_price": "59915.6",
+    "contract_type": "put_options",
+    "contract_value": "0.001000000000000000"
+   },
+   {
+    "symbol": "P-BTC-50000-041226",
+    "strike_price": "50000",
+    "oi": "287.1100",
+    "oi_value": "287.1100",
+    "oi_value_usd": "17211411.8810",
+    "spot_price": "59915.6",
+    "contract_type": "put_options",
+    "contract_value": "0.001000000000000000"
+   },
+   {
+    "symbol": "P-BTC-51000-041226",
+    "strike_price": "51000",
+    "oi": "232.9720",
+    "oi_value": "232.9720",
+    "oi_value_usd": "13967510.0992",
+    "spot_price": "59915.6",
+    "contract_type": "put_options",
+    "contract_value": "0.001000000000000000"
+   },
+   {
+    "symbol": "C-BTC-70000-041226",
+    "strike_price": "70000",
+    "oi": "205.1100",
+    "oi_value": "205.1100",
+    "oi_value_usd": "12299810.8590",
+    "spot_price": "59915.6",
+    "contract_type": "call_options",
+    "contract_value": "0.001000000000000000"
+   }
+  ]
+ }
+}

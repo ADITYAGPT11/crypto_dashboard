@@ -11,8 +11,9 @@ from fastapi import APIRouter, FastAPI, HTTPException, Query, WebSocket
 from fastapi.middleware.gzip import GZipMiddleware
 
 from greenmtm.analysis.catalog import RULESET_VERSION
+from greenmtm.analysis.options import Expiry
 from greenmtm.analysis.orderflow import Params as FlowParams
-from greenmtm.api import flow_service
+from greenmtm.api import flow_service, options_service
 from greenmtm.api.orderflow_service import OrderflowService
 from greenmtm.api.schemas import (
     AnalysisOut,
@@ -23,6 +24,7 @@ from greenmtm.api.schemas import (
     DepthOut,
     FlowOut,
     HealthOut,
+    OptionsOut,
     OrderflowOut,
     ScannerOut,
 )
@@ -33,6 +35,8 @@ from greenmtm.config import Settings
 from greenmtm.depth.recorder import DepthRecorder
 from greenmtm.feeds.collector import FlowCollector
 from greenmtm.feeds.store import FlowStore
+from greenmtm.options.collector import OptionsCollector
+from greenmtm.options.store import OptionsStore
 from greenmtm.orderflow.backfill import TickBackfill
 from greenmtm.orderflow.footprint import BAR_MINUTES, BarType
 from greenmtm.orderflow.gapfill import GapFiller
@@ -62,6 +66,7 @@ def create_app(
     recorder: DepthRecorder | None = None,
     orderflow: OrderflowService | None = None,
     collector: FlowCollector | None = None,
+    options: OptionsCollector | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     svc = service or Service(settings)
@@ -90,6 +95,13 @@ def create_app(
         bases = tuple(dict.fromkeys(s.split("-")[0] for s in settings.depth_symbols))
         feeds = FlowCollector(FlowStore(svc.store), bases, retention_days=settings.flow_days)
 
+    opts = options
+    if opts is None and settings.record_options:
+        bases = tuple(dict.fromkeys(s.split("-")[0] for s in settings.depth_symbols))
+        opts = OptionsCollector(
+            OptionsStore(svc.store), bases, retention_days=settings.options_days
+        )
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         if depth:
@@ -98,6 +110,8 @@ def create_app(
             await flow.recorder.start()
         if feeds:
             await feeds.start()
+        if opts:
+            await opts.start()
         try:
             yield
         finally:
@@ -107,6 +121,8 @@ def create_app(
                 await flow.recorder.stop()
             if feeds:
                 await feeds.stop()
+            if opts:
+                await opts.stop()
 
     app = FastAPI(
         title="GreenMTM analysis API",
@@ -210,6 +226,19 @@ def create_app(
         if feeds is None:
             raise HTTPException(503, "multi-venue flow is off (GREENMTM_FLOW_RECORD=0)")
         return await flow_service.history(feeds, _symbol(symbol), minutes, step, settings.flow_days)
+
+    @r.get("/options/{symbol}")
+    async def options_route(
+        symbol: str,
+        expiry: Expiry = "all",
+        minutes: Annotated[int, Query(ge=1, le=30 * 1440)] = 2880,
+    ) -> OptionsOut:
+        """Options open interest by strike from every venue (Deribit, OKX, Bybit, Delta), the
+        call wall and put wall, and the walls' recorded history. Asking for a coin not polled
+        yet starts polling it (the first answer waits for that poll, up to 20 s)."""
+        if opts is None:
+            raise HTTPException(503, "options walls are off (GREENMTM_OPTIONS_RECORD=0)")
+        return await options_service.options(opts, _symbol(symbol), expiry, minutes)
 
     @r.get("/scanner")
     def scanner(
