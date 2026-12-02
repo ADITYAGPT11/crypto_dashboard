@@ -86,14 +86,14 @@ source fails on its own).
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,
 `depthBook`, `liquidityHeatmap`, `heatmapRender`, `orderFlow`, `footprint`, `indicatorRegistry`,
-`chartDisplay`, `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
+`chartDisplay`, `softCandles` (3D candle geometry), `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
 **UI**: `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (`FootprintChart`, `drawOrderflow`, `SidePanel`, `Guide` (Simple panel, Now / latest-test cards), `LearnCoach`, `ChartLegend`, `HowToUse` (picture guide)), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,
-`DetectionSettings`, `PatternRows`, `WatchlistPanel` (right sidebar), `RangeBar` (date ranges, scale, panels), `LiquidityPanel`, `draw*`, dialogs),
+`DetectionSettings`, `PatternRows`, `WatchlistPanel` (right sidebar), `RangeBar` (date ranges, scale, panels), `LiquidityPanel`, `draw*`, `softCandleSeries` (3D candles custom series), dialogs),
 `common-components/` (`SymbolSearch`, `Evidence`, `RealTimeClock`).
 
 **Claude Code** (`.claude/`): `skills/visual-brief` (reply style), `skills/double-confirm`

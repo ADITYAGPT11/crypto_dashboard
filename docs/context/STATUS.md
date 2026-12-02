@@ -1,6 +1,6 @@
 # Project status
 
-_Last verified: 2026-11-29 · branch `claude/compassionate-clarke-wb79mn` · rule set r13_
+_Last verified: 2026-12-02 · branch `claude/gallant-tesla-p7tofa` · rule set r13_
 
 ## Phase
 
@@ -19,12 +19,12 @@ statistics, no execution.
 3. Measure the double-confirmation rule (backtest + Wilson range) before calling it an edge.
 4. Verify Delta funding-rate units.
 
-## Health (2026-11-29)
+## Health (2026-12-02)
 
 | Check               | State                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                 |
-| `npm test`          | ✅ 289 tests, 35 files                                                             |
+| `npm test`          | ✅ 295 tests, 35 files                                                             |
 | `npm run build`     | ✅                                                                                 |
 | `npm run api:check` | ✅ 229 tests                                                                       |
 | App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)             |
@@ -40,7 +40,8 @@ statistics, no execution.
   funding; **+ Add coin**, ✕ removes); scanner band + "setups detected now" (engine `/scanner`,
   last 3 closed 4h candles); watchlist cards. Table and cards share one watchlist.
 - **Chart** (`/chart/:symbol`): a **TradingView-style workspace** filling the screen: top
-  toolbar (search, intervals, chart type, indicators, overlays, patterns), drawing tools on the
+  toolbar (search, intervals, chart type incl. **3D candles**: glossy candles with depth and a
+  soft shadow, flat again when zoomed out; indicators, overlays, patterns), drawing tools on the
   left, **watchlist panel** on the right (last, 24 h change; + adds, ✕ removes), bottom bar
   (date ranges 1D … All that switch interval like TradingView, UTC clock, `%` / `log` / `auto`,
   Watchlist button), TradingView dark colours. Switching coin keeps the layout still (spinner on
