@@ -1,11 +1,14 @@
-"""Settings from environment variables (no secrets here: market data is public)."""
+"""Settings from environment variables. Market data is public; the only secret is the optional
+Telegram bot token (environment only, never in git, never in ``repr`` or the API)."""
 
 from __future__ import annotations
 
+import contextlib
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from greenmtm.common.timeframes import Timeframe, parse_timeframe
 from greenmtm.common.universe import RESEARCH_UNIVERSE, is_canonical
 
 
@@ -13,6 +16,15 @@ def _universe() -> tuple[str, ...]:
     raw = os.environ.get("GREENMTM_UNIVERSE", "")
     picked = tuple(s.strip().upper() for s in raw.split(",") if s.strip())
     return tuple(s for s in picked if is_canonical(s)) or RESEARCH_UNIVERSE
+
+
+def _forward_tfs() -> tuple[Timeframe, ...]:
+    raw = os.environ.get("GREENMTM_FORWARD_TFS", "15m,1h,4h,1d")
+    out: list[Timeframe] = []
+    for part in raw.split(","):
+        with contextlib.suppress(ValueError):
+            out.append(parse_timeframe(part.strip()))
+    return tuple(dict.fromkeys(out))
 
 
 def _depth_symbols() -> tuple[str, ...]:
@@ -68,4 +80,15 @@ class Settings:
     #: Days of call / put wall snapshots kept.
     options_days: int = field(
         default_factory=lambda: int(os.environ.get("GREENMTM_OPTIONS_DAYS", "30"))
+    )
+    #: Log every double confirmation as it happens (forward/), inside the API process.
+    forward: bool = field(default_factory=lambda: os.environ.get("GREENMTM_FORWARD", "1") != "0")
+    #: Timeframes the forward log watches (every coin of ``universe``).
+    forward_tfs: tuple[Timeframe, ...] = field(default_factory=_forward_tfs)
+    #: Telegram bot token and chat id for alerts; both unset = alerts off. Secret: env only.
+    telegram_token: str = field(
+        default_factory=lambda: os.environ.get("GREENMTM_TELEGRAM_TOKEN", ""), repr=False
+    )
+    telegram_chat: str = field(
+        default_factory=lambda: os.environ.get("GREENMTM_TELEGRAM_CHAT", ""), repr=False
     )

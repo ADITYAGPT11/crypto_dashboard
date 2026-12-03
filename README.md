@@ -36,6 +36,18 @@ Ctrl+C stops everything.
 
 No API keys or `.env` are needed for the dashboard; only public exchange endpoints are used.
 
+### Run the engine 24/7 (forward log, alerts, walls, flow)
+
+```bash
+cp .env.example .env        # optional: Telegram bot token + chat id for alerts
+docker compose up -d        # engine on 127.0.0.1:8000, restarts by itself
+npm run dev                 # the page, whenever you want it (not npm start: one engine only)
+docker compose exec engine greenmtm forward --test-alert   # check Telegram
+```
+
+Telegram: create a bot with @BotFather (token), message it once, then read your chat id from
+`https://api.telegram.org/bot<token>/getUpdates`. Both stay in `.env`, never in git.
+
 ## Project context
 
 - [`CLAUDE.md`](CLAUDE.md): entry point for AI-assisted work (guardrails, conventions, commands)

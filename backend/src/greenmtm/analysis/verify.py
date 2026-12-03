@@ -28,6 +28,8 @@ Not a trade plan and not a prediction: a measured description of this chart's pa
 
 from __future__ import annotations
 
+import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -144,6 +146,28 @@ def first_moves(s: Series, starts: IntArray, long: bool) -> list[Result]:
         else:
             out.append(Result(None, HORIZON, cr))
     return out
+
+
+def first_move(
+    close: float, atr_value: float, long: bool, highs: Sequence[float], lows: Sequence[float]
+) -> Result:
+    """``first_moves`` for one case from stored values (the forward log, ``forward/``).
+
+    ``highs`` / ``lows`` are the candles after the start; only the first ``HORIZON`` count.
+    ``outcome`` None with ``bars < HORIZON`` = not decided yet; with ``bars == HORIZON`` =
+    open (neither side within the horizon)."""
+    r = atr_value * MOVE_ATR
+    if not math.isfinite(r) or r <= 0:
+        return Result(None, 0)
+    cost = abs(COST_PCT * close / r)
+    for j, (h, lo) in enumerate(zip(highs[:HORIZON], lows[:HORIZON], strict=True)):
+        up, down = h >= close + r, lo <= close - r
+        good, bad = (up, down) if long else (down, up)
+        if bad:
+            return Result("failed", j + 1, cost)
+        if good:
+            return Result("reached", j + 1, cost)
+    return Result(None, min(len(highs), HORIZON), cost)
 
 
 @dataclass(frozen=True, slots=True)

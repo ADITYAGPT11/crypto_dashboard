@@ -257,3 +257,20 @@ rule set), or `greenmtm research [tf…]`. First run (2026-12-03, 10 coins): **0
 any timeframe (4h 0 / 30, 1d 0 / 12, 1h 0 / 45, 15m 0 / 48); 4h double confirmed 55% (n 593) in year 1, 48%
 (n 580) in year 2, break-even 54%; 15m 0 / 48 (break-even 69%: the 0.15% cost is large next to a
 15m ATR). Gross of funding.
+
+## Forward log (Phase 4: `forward/`)
+
+Fixed before the first forward case (2026-12-03, r18). **Logged:** every double confirmation on
+the 10 research coins × 15m, 1h, 4h, 1d whose follow-through candle closed after the log started
+for the rule set (earlier ones are history: the pooled study covers them). The engine looks 20 s
+after each candle close (and at least every 10 min), runs the chart's `analyze` on the last 1 500
+candles and freezes the follow-through candle's close, ATR(14) and level. **Never edited:**
+`forward_cases` and `forward_outcomes` refuse UPDATE and DELETE (SQLite triggers). **Outcome:**
+the verification rule (`verify.first_move`, same as `first_moves`, tested to agree): 1 ATR its
+way before 1 ATR against within 20 candles; open (neither) is final and not counted. **Compared
+with the backtest:** the pooled study's double-confirmed record on the same timeframe (both
+years): **consistent** = the backtest's rate lies inside the forward Wilson 95% range; **worse**
+/ **better** = outside; under 30 resolved = too few. **Alerts:** a Telegram message per case,
+only when found within one candle of its close (else logged as `late`), with the backtest and
+forward records and "observation, not a trade signal". Tested: detection candle by candle equals
+detection on the whole series afterwards (no look-ahead).

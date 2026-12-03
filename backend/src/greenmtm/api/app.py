@@ -13,7 +13,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from greenmtm.analysis.catalog import RULESET_VERSION
 from greenmtm.analysis.options import Expiry
 from greenmtm.analysis.orderflow import Params as FlowParams
-from greenmtm.api import flow_service, options_service, research_service
+from greenmtm.api import flow_service, forward_service, options_service, research_service
 from greenmtm.api.orderflow_service import OrderflowService
 from greenmtm.api.schemas import (
     AnalysisOut,
@@ -23,6 +23,7 @@ from greenmtm.api.schemas import (
     DepthFeedOut,
     DepthOut,
     FlowOut,
+    ForwardOut,
     HealthOut,
     OptionsOut,
     OrderflowOut,
@@ -31,12 +32,16 @@ from greenmtm.api.schemas import (
     WallRecordOut,
 )
 from greenmtm.api.service import BadRequest, Service, now_ms
+from greenmtm.common.series import Series
 from greenmtm.common.timeframes import Timeframe, parse_timeframe
 from greenmtm.common.universe import is_canonical
 from greenmtm.config import Settings
 from greenmtm.depth.recorder import DepthRecorder
 from greenmtm.feeds.collector import FlowCollector
 from greenmtm.feeds.store import FlowStore
+from greenmtm.forward.alerts import Telegram
+from greenmtm.forward.job import ForwardJob
+from greenmtm.forward.store import ForwardStore
 from greenmtm.options.collector import OptionsCollector
 from greenmtm.options.record import WallRecords
 from greenmtm.options.store import OptionsStore
@@ -74,6 +79,7 @@ def create_app(
     options: OptionsCollector | None = None,
     wall_records: WallRecords | None = None,
     research: ResearchJob | None = None,
+    forward_job: ForwardJob | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     svc = service or Service(settings)
@@ -117,10 +123,29 @@ def create_app(
     if job is None and settings.research:
         job = ResearchJob(studies, settings.db_path, settings.universe, settings.research_days)
 
+    fwd_store = forward_job.store if forward_job is not None else ForwardStore(svc.store)
+    fwd = forward_job
+    if fwd is None and settings.forward:
+
+        def load(sym: str, t: Timeframe, since: int, now: int) -> Series:
+            svc.history.ensure(sym, t, since, now)
+            return svc.history.load(sym, t, since, now)
+
+        telegram = (
+            Telegram(settings.telegram_token, settings.telegram_chat)
+            if settings.telegram_token and settings.telegram_chat
+            else None
+        )
+        fwd = ForwardJob(
+            fwd_store, studies, load, settings.universe, settings.forward_tfs, telegram
+        )
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         if job and research is None:
             job.start()
+        if fwd and forward_job is None:
+            fwd.start()
         if depth:
             await depth.start()
         if flow.recorder:
@@ -142,6 +167,8 @@ def create_app(
                 await opts.stop()
             if job:
                 job.stop()
+            if fwd:
+                fwd.stop()
 
     app = FastAPI(
         title="GreenMTM analysis API",
@@ -272,6 +299,13 @@ def create_app(
     def research_route(tf: str = "4h") -> ResearchOut:
         """The pooled study: every research coin, two years, year 1 vs year 2, after costs."""
         return research_service.research(studies, job, _tf(tf))
+
+    @r.get("/forward")
+    def forward_route(symbol: str | None = None) -> ForwardOut:
+        """The forward log: every double confirmation logged as it happened (never edited),
+        its outcome, and each timeframe's forward record vs the pooled backtest."""
+        tfs = fwd.tfs if fwd else settings.forward_tfs
+        return forward_service.forward(fwd_store, fwd, tfs, _symbol(symbol) if symbol else None)
 
     @r.get("/scanner")
     def scanner(

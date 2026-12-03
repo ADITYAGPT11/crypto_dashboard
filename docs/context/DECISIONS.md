@@ -787,3 +787,31 @@ request never waits on it. CLI `greenmtm research` does the same by hand. (7) A 
 walk in the tests showed "edge" for double confirmation: that is real (momentum is what the rule
 measures), so the test asserts it, and a pure i.i.d. walk asserts no edge. First real run (10
 coins, 2 years): **0 groups pass** on any timeframe. Nothing is promoted; the Desk now shows that.
+
+### 2026-12-03 · Phase 4: forward log, Telegram alerts, Docker for 24/7
+
+Owner: "start phase 4" (after Phase 3 found no edge). Chosen: (1) **Log every double
+confirmation**, not only promoted setups: none was promoted, and a forward record of the
+unpromoted rule is still the test the backtest can't give (it shows whether the backtest's rate
+holds on data that did not exist when the rule was fixed). (2) **Start line per rule set**:
+cases whose follow-through candle closed before the log started are history, never logged, so
+nothing in the log could have been seen while choosing the rule. (3) **Never edited** is enforced
+by the database (triggers abort UPDATE / DELETE on cases and outcomes), not by convention; the
+case freezes close, ATR and level at logging, and the outcome uses those frozen values with the
+same rule as `verify.py` (`first_move`, tested equal to `first_moves`). (4) **Compare** = is the
+backtest's rate inside the forward Wilson 95% range (consistent / worse / better), because the
+pooled backtest band (n ≈ 1 000) is far narrower than any forward range at n 30; "the forward
+point inside the backtest band" would fail by noise alone. (5) **Alerts only when on time** (within
+one candle of the close): a case found later, after the engine was down or the source lagged, is
+logged but marked `late`, not sent. Each message carries the backtest and forward records and
+says it is an observation. Telegram over plain httpx (no library); the token sits in the
+environment only, out of `repr`, out of errors, and redacted from httpx's request log (its URL
+contains the token). Up to 3 delivery attempts. (6) **In the API process** (a thread, about 0.15 s
+of analysis per coin and timeframe each close), the same pattern as the other collectors; a
+separate process only if it ever slows the API. (7) **24/7 = Docker Compose**, engine only
+(`restart: unless-stopped`, named volume, non-root, healthcheck): the "grow only when measured"
+step for "engine must run unattended". uv is installed from PyPI so the build needs only Docker
+Hub + PyPI. Verified in the sandbox: image builds, runs healthy, forward passes on all four
+timeframes, the log's start survives a container replacement. Not verified: a real Telegram
+delivery (no token here) and logging a real case (Binance REST is refused here, so candles end a
+day behind and nothing new closes after the start).

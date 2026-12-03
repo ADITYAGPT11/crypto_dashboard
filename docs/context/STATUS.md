@@ -1,12 +1,14 @@
 # Project status
 
-_Last verified: 2026-12-03 · Phase 3: pooled study, year split, FDR, costs · rule set r18_
+_Last verified: 2026-12-03 · Phase 4: forward log + alerts + Docker · rule set r18_
 
 ## Phase
 
-**Phase 3 · measured for real (2026-12-03, owner).** The Desk's verdicts now come from a pooled
-study (10 coins × 2 years, year 1 / year 2, FDR, after costs). **Result: no group passes on any
-timeframe.** Phase 2 (one tool) is done. The **Chart** is the
+**Phase 4 · forward record (2026-12-03, owner).** Every double confirmation is now logged as it
+happens (never edited), resolved by the verification rule and compared with the pooled backtest;
+Telegram alerts are ready (off until a token is set); `docker compose up -d` runs the engine 24/7.
+**It needs weeks of running to say anything** (4h: about 3 weeks to n 30). Phase 3 found no edge
+(no group passes FDR after costs on any timeframe). The **Chart** is the
 tool: one pattern drawn, the **🧭 Setup Desk** beside it. Also **Dashboard** and **Order Flow**
 (deep dive). Crypto only. The **GreenMTM engine** (`backend/src/greenmtm/`, Python) owns every
 rule: patterns, zones, order blocks, the "4/6" checklist, the follow-through (2×) and the
@@ -14,28 +16,31 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
 
 ## Next up (details in `ROADMAP.md`)
 
-0. Owner: read the Desk's **Pooled** table (or `cd backend && uv run greenmtm research`): nothing
-   passes. Decide: new rules to test (pre-registered), or start the forward log (Phase 4) anyway.
-1. Desk under 1000 px (phones) and on the Order Flow page.
-2. Owner: try the rebuilt **Order Flow** page (`/orderflow/BTC-USDT`) where Binance is
+0. Owner: run the engine 24/7 where Binance REST is reachable (`docker compose up -d`, README),
+   and set up Telegram in `.env` (`greenmtm forward --test-alert`). Here (sandbox) Binance REST
+   is refused, so candles end a day behind and the log can't record anything new.
+1. Owner: new rules to test (pre-registered, new rule set) while the forward log runs.
+2. Desk under 1000 px (phones) and on the Order Flow page.
+3. Owner: try the rebuilt **Order Flow** page (`/orderflow/BTC-USDT`) where Binance is
    reachable: OI should say "Binance" and Binance liquidations should be live. The first open of a
    coin downloads 12 days of Binance ticks (BTC ≈ 25 MB a day) in the background.
-3. Owner: run `npm start` 24/7 so the wall record fills (weeks for n 30), or pick a source of
+4. The wall record fills only while the engine runs (weeks for n 30), or pick a source of
    historical OI by strike.
-4. Verify Delta funding-rate units.
+5. Verify Delta funding-rate units.
 
 ## Health (2026-12-03)
 
-| Check               | State                                                                                     |
-| ------------------- | ----------------------------------------------------------------------------------------- |
-| `npm run check`     | ✅                                                                                        |
-| `npm test`          | ✅ 336 tests, 40 files                                                                    |
-| `npm run build`     | ✅                                                                                        |
-| `npm run api:check` | ✅ 302 tests                                                                              |
-| App in Chromium     | ✅ 🧭 Desk + Pooled table live (BTC 4h, 1440 px); 400 px no sideways scroll (Desk hidden) |
-| Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX     |
-| Double-confirm      | ✅ rule in the engine (r17); `confirm.py` reads `/analysis` (BTC 4h)                      |
-| Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`          |
+| Check               | State                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| `npm run check`     | ✅                                                                                          |
+| `npm test`          | ✅ 340 tests, 40 files                                                                      |
+| `npm run build`     | ✅                                                                                          |
+| `npm run api:check` | ✅ 312 tests                                                                                |
+| App in Chromium     | ✅ 🧭 Desk + Pooled table live (BTC 4h, 1440 px); 400 px no sideways scroll (Desk hidden)   |
+| Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX       |
+| Double-confirm      | ✅ rule in the engine (r17); `confirm.py` reads `/analysis` (BTC 4h)                        |
+| Docker              | ✅ image builds, runs healthy as non-root, forward passes on 4 tf; state survives a restart |
+| Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`            |
 
 ## What exists
 
@@ -58,6 +63,15 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
   this pattern, this score, 4+, double confirmed, any candle: Y1, Y2, break-even, verdict, and
   the sample line (coins, dates, split, costs, FDR count). Per-chart rows now use the after-cost
   break-even too.
+- **Forward log** (Phase 4, `forward/`): every double confirmation on the 10 coins × 15m, 1h, 4h,
+  1d, logged ~20 s after its follow-through candle closes (append-only: the database refuses
+  edits), resolved by the verification rule after up to 20 candles, compared per timeframe with
+  the pooled backtest (consistent / worse / better / too few). **Telegram alerts** (server-side;
+  each with the backtest and forward record; `late` cases not sent). `/api/v1/forward`,
+  `greenmtm forward [--check] [--test-alert]`, Desk section **Forward log** + a data-check row
+  (last pass, candles behind, coins failing). Started 2026-12-03; n 0 so far.
+- **24/7**: `docker-compose.yml` + `backend/Dockerfile` (engine only, restarts by itself, data
+  in a volume); `.env.example` for Telegram.
 - **Dashboard** (`/`), top to bottom: market overview for the 10 research coins (search ⌘K
   opens the symbol search, sentiment, movers, correlation, liquidations, regime, data health);
   **market table** (your coins × Binance / Delta / OKX, spot + perp, live price, 24 h change,
@@ -114,7 +128,7 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
   Live (BTC, all expiries): call wall 70 000 ($1.0B), put wall 50 000 ($0.98B), P/C 0.84.
   **Wall record** (`analysis/wall_record.py`, r16, Options tab): held 1 ATR vs broke 1 ATR at
   walls against every other round level, n + Wilson 95%, break-even 50%. **n 0 so far.**
-- **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options,research}` on
+- **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options,research,forward}` on
   :8000, plus the WebSocket `/api/v1/flow/{symbol}/stream`.
 - **Claude Code skills** (`.claude/skills/`): `visual-brief` (replies: visual + ≤ 5 bullets),
   `double-confirm` (crypto: pattern 4+/6, then a later close beyond the signal candle on 1.5×
@@ -142,8 +156,16 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
    none for liquidations or per-venue flow). Binance open interest is a 10 s REST poll; Binance
    liquidations are at most one per second (its rule), so a floor. Binance spot + OI not
    verified live (sandbox 451).
+7. **Forward log is empty and Telegram is untested**: no real message was sent (no token in the
+   sandbox) and no case could be logged here (candles end a day behind: Binance REST 451). The
+   loop, store, alerts and API are tested with synthetic candles and a fake Telegram.
 
 ## History
+
+- 2026-12-03 · **Phase 4: forward record + alerts** (owner): `forward/` (append-only log,
+  outcomes, comparison with the backtest, job), Telegram alerts (`alerts.py`, token env-only and
+  redacted), `/api/v1/forward`, `greenmtm forward`, Desk **Forward log** + data-check row,
+  `verify.first_move`; Docker Compose for 24/7. Live here: job runs, n 0 (sandbox candles behind).
 
 - 2026-12-03 · **Phase 3: measure for real** (owner): costs in every break-even (r18,
   `verify.py`), `research/` (pooled study, exact binomial, Benjamini–Hochberg, store, background

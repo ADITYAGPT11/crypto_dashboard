@@ -1,4 +1,4 @@
-"""``greenmtm serve | backfill | research | openapi | ts-types``."""
+"""``greenmtm serve | backfill | research | forward | openapi | ts-types``."""
 
 from __future__ import annotations
 
@@ -17,6 +17,69 @@ def _cell(r: Record) -> str:
     return f"{100 * r.wins / r.n:4.0f}% n{r.n:<6}" if r.n else "     -     "
 
 
+def _forward(settings: Settings, check: bool, test_alert: bool) -> None:
+    from greenmtm.analysis.catalog import RULESET_VERSION
+    from greenmtm.common.series import Series
+    from greenmtm.common.timeframes import Timeframe
+    from greenmtm.forward.alerts import AlertError, Telegram
+    from greenmtm.forward.job import ForwardJob
+    from greenmtm.forward.store import ForwardStore
+    from greenmtm.forward.watch import compare
+    from greenmtm.marketdata.history import History
+    from greenmtm.research.store import ResearchStore
+    from greenmtm.store.sqlite import Store
+
+    db = Store(settings.db_path)
+    history = History(db)
+    tg = (
+        Telegram(settings.telegram_token, settings.telegram_chat)
+        if settings.telegram_token and settings.telegram_chat
+        else None
+    )
+    if test_alert:
+        if tg is None:
+            sys.exit("Telegram is off: set GREENMTM_TELEGRAM_TOKEN and GREENMTM_TELEGRAM_CHAT")
+        try:
+            tg.send("GreenMTM test message: alerts reach this chat.")
+        except AlertError as err:
+            sys.exit(f"Telegram failed: {err}")
+        print("sent")
+        return
+
+    def load(sym: str, tf: Timeframe, since: int, now: int) -> Series:
+        history.ensure(sym, tf, since, now)
+        return history.load(sym, tf, since, now)
+
+    store = ForwardStore(db)
+    job = ForwardJob(store, ResearchStore(db), load, settings.universe, settings.forward_tfs, tg)
+    if check:
+        now = int(time.time() * 1000)
+        for tf in settings.forward_tfs:
+            new = job.check(tf, now)
+            print(f"{tf}: {len(new)} new, failed: {', '.join(job.state.failed[tf]) or 'none'}")
+    started = store.started_at(RULESET_VERSION)
+    since = time.strftime("%Y-%m-%d %H:%M", time.gmtime(started / 1000)) if started else "never"
+    print(
+        f"\nforward log {RULESET_VERSION}, started {since} UTC, alerts {tg.name if tg else 'off'}"
+    )
+    tallies = store.tallies(RULESET_VERSION)
+    print(f"{'tf':4} {'forward':>16} {'backtest':>16}  compare")
+    for tf in settings.forward_tfs:
+        t, other = tallies.get(tf, (None, 0))
+        fwd = t.record() if t else Record(0, 0, 0.0, 0.0, 0.5)
+        back, _ = job.backtest(tf)
+        print(
+            f"{tf:4} {_cell(fwd):>16} {_cell(back) if back else '-':>16}  {compare(fwd, back)}"
+            f"{f' ({other} not counted)' if other else ''}"
+        )
+    for c, o, a in store.cases(RULESET_VERSION, limit=20):
+        when = time.strftime("%m-%d %H:%M", time.gmtime(c.closed_at / 1000))
+        print(
+            f"{when} {c.symbol:10} {c.tf:4} {c.pattern:22} {c.direction:5} "
+            f"{o.outcome if o else 'pending':8} alert {a.status if a else '-'}"
+        )
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="greenmtm", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -28,6 +91,11 @@ def main(argv: list[str] | None = None) -> None:
     )
     rs.add_argument("tf", nargs="*", default=["4h", "1d", "1h", "15m"])
     rs.add_argument("--days", type=int, default=730)
+    fw = sub.add_parser("forward", help="print the forward log (every double confirmation)")
+    fw.add_argument("--check", action="store_true", help="run one pass on every timeframe now")
+    fw.add_argument(
+        "--test-alert", action="store_true", help="send a test message to the Telegram chat"
+    )
     sub.add_parser("openapi", help="print the OpenAPI document")
     sub.add_parser("ts-types", help="print TypeScript interfaces for the API (src/api/schema.ts)")
     args = p.parse_args(argv)
@@ -77,6 +145,8 @@ def main(argv: list[str] | None = None) -> None:
                     f"{g.group:42} {_cell(g.y1):>16} {_cell(g.y2):>16} "
                     f"{100 * g.all.break_even:4.1f}%  {g.verdict}"
                 )
+    elif args.cmd == "forward":
+        _forward(settings, check=args.check, test_alert=args.test_alert)
     elif args.cmd == "openapi":
         from greenmtm.api.app import create_app
 

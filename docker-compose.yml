@@ -1,0 +1,21 @@
+# The GreenMTM engine 24/7: forward log + alerts, flow, options walls, order books, pooled study.
+#   docker compose up -d        start (restarts after crashes and reboots)
+#   docker compose logs -f      watch
+# The page still runs with `npm run dev` (it proxies /api/v1 to localhost:8000); don't run
+# `npm start` at the same time (it starts a second engine on :8000).
+# Alerts: put GREENMTM_TELEGRAM_TOKEN and GREENMTM_TELEGRAM_CHAT in .env (git-ignored).
+services:
+  engine:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - greenmtm-data:/data
+    env_file:
+      - path: .env
+        required: false
+    stop_grace_period: 30s
+
+volumes:
+  greenmtm-data:

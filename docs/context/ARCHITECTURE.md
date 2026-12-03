@@ -14,6 +14,7 @@ flowchart LR
     MD["marketdata/ · orderflow/<br/>candles, ticks"]
     FEEDS["feeds/ · depth/ · options/<br/>24/7 collectors"]
     AN["analysis/<br/>every rule + verification"]
+    JOBS["research/ · forward/<br/>pooled study · forward log"]
     DB[("SQLite (WAL)<br/>data/greenmtm.sqlite3")]
     API["api/ REST + WebSocket"]
   end
@@ -24,6 +25,8 @@ flowchart LR
   EX --> MD --> DB
   EX --> FEEDS --> DB
   DB --> AN --> API --> PAGES
+  AN --> JOBS --> DB
+  JOBS -- alerts --> TG["Telegram (owner's bot)"]
   FEEDS -- push --> API
   EX --> WS --> PAGES
 ```
@@ -34,6 +37,14 @@ flowchart LR
 - **The browser** draws and words results; it never re-implements a detector. It keeps its own
   exchange sockets only for live prices and the market table.
 - **Types** flow one way: Pydantic `api/schemas.py` → `npm run api:types` → `src/api/schema.ts`.
+
+## Running 24/7 (Phase 4)
+
+`docker compose up -d` from the repo root runs the engine alone (`backend/Dockerfile`: Python
+3.12, locked deps, non-root, healthcheck; `restart: unless-stopped`; data in the
+`greenmtm-data` volume). The page keeps running with `npm run dev` on the same machine (it
+proxies `/api/v1` to `localhost:8000`). Telegram settings go in `.env` (git-ignored). Any
+always-on machine works (a home PC, a small VPS); the engine needs only public exchange APIs.
 
 ## Stack
 
@@ -46,10 +57,9 @@ flowchart LR
 
 ## Grow only when measured
 
-| Symptom                                       | Step                                      |
-| --------------------------------------------- | ----------------------------------------- |
-| SQLite write contention or > ~50 GB of data   | QuestDB (or ClickHouse for ticks)         |
-| One collector blocks the API                  | Split collectors into their own process   |
-| Engine must run 24/7 unattended               | Small VPS + Docker Compose (engine + web) |
-| Many API screens with request state           | TanStack Query in the web app             |
-| Latency proven to cost money in forward tests | Rewrite that hot path                     |
+| Symptom                                       | Step                                    |
+| --------------------------------------------- | --------------------------------------- |
+| SQLite write contention or > ~50 GB of data   | QuestDB (or ClickHouse for ticks)       |
+| One collector blocks the API                  | Split collectors into their own process |
+| Many API screens with request state           | TanStack Query in the web app           |
+| Latency proven to cost money in forward tests | Rewrite that hot path                   |

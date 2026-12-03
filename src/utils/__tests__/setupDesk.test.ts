@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { AnalysisOut, OccurrenceOut, RecordOut, VerificationOut } from "../../api/schema";
-import type { ResearchGroupOut, ResearchOut } from "../../api/schema";
+import type { ForwardOut, ResearchGroupOut, ResearchOut } from "../../api/schema";
 import {
   confirmationSteps,
   pooledRows,
@@ -9,6 +9,12 @@ import {
   dataChecks,
   evidenceRows,
   flowRows,
+  forwardCases,
+  forwardCheck,
+  forwardRows,
+  forwardSince,
+  forwardState,
+  forwardVerdict,
   levelRows,
   optionRows,
   outcomeText,
@@ -341,5 +347,106 @@ describe("pooled study", () => {
     expect(pooledState(missing, null)).toContain("Computing (4h now)");
     expect(pooledState({ ...study, current: false }, null)).toContain("recomputing");
     expect(pooledState(study, null)).toBeNull();
+  });
+});
+
+describe("forward log", () => {
+  const H4 = 4 * 3_600_000;
+  const now = 100 * H4 + 60_000;
+  const rec = (wins: number, n: number, low = 0, high = 1) => ({
+    n,
+    wins,
+    low,
+    high,
+    breakEven: 0.54,
+  });
+  const f = {
+    running: true,
+    ruleset: "2026.12-r18",
+    startedAt: Date.UTC(2026, 11, 3, 14, 20),
+    tfs: ["1h", "4h"],
+    symbols: ["BTC-USDT", "ETH-USDT"],
+    checked: { "1h": now - 30_000, "4h": now - 60_000 },
+    newest: { "1h": now - 60_000 - 3_600_000, "4h": 97 * H4 },
+    failed: { "1h": [], "4h": [] },
+    error: null,
+    alerts: "off",
+    minN: 30,
+    records: [
+      {
+        tf: "1h",
+        forward: rec(0, 0),
+        other: 2,
+        backtest: rec(500, 1000, 0.47, 0.53),
+        compare: "tooFew",
+      },
+      {
+        tf: "4h",
+        forward: rec(12, 40, 0.16, 0.45),
+        other: 0,
+        backtest: rec(520, 1000, 0.49, 0.55),
+        compare: "worse",
+      },
+    ],
+    cases: [
+      {
+        id: "a",
+        symbol: "BTC-USDT",
+        tf: "4h",
+        pattern: "doubleBottom",
+        direction: "long",
+        score: 5,
+        signalTime: 0,
+        closedAt: Date.UTC(2026, 11, 3, 16),
+        loggedAt: Date.UTC(2026, 11, 3, 16) + 20_000,
+        close: 61480,
+        level: 61200,
+        atr: 900,
+        volumeX: 1.8,
+        outcome: "reached",
+        bars: 3,
+        alert: "off",
+      },
+    ],
+  } as unknown as ForwardOut;
+
+  it("rows per timeframe, with the backtest beside the forward range", () => {
+    const rows = forwardRows(f, "4h");
+    expect(rows.map((r) => [r.tf, r.hit, r.n, r.backtest, r.mine, r.tone])).toEqual([
+      ["1h", "–", "0 +2", "50%", false, "neutral"],
+      ["4h", "30%", "40", "52%", true, "bad"],
+    ]);
+    expect(rows[0].title).toContain("2 logged, not counted yet");
+  });
+
+  it("never says more than n allows", () => {
+    expect(forwardVerdict(f, "1h").text).toBe("too few to judge (n 0 < 30) · 2 not decided");
+    expect(forwardVerdict(f, "4h")).toEqual({
+      text: "worse than the backtest (n 40)",
+      tone: "bad",
+    });
+    expect(forwardVerdict(f, "1d").text).toBe("1d is not watched");
+  });
+
+  it("lists cases in UTC with their outcome", () => {
+    const [c] = forwardCases(f, () => "Double bottom");
+    expect(c).toMatchObject({ when: "12-03 16:00", mark: "✓", tone: "good" });
+    expect(c.text).toBe("4h ▲ Double bottom · 5/6");
+    expect(c.title).toContain("logged 20 s after the close");
+    expect(forwardSince(f)).toBe("since 2026-12-03 14:20 UTC · 2026.12-r18");
+  });
+
+  it("states and data-check row", () => {
+    expect(forwardState(null, "offline")).toBe("Engine: offline");
+    expect(forwardState({ ...f, running: false, cases: [] }, null)).toMatch(/^Off/);
+    expect(forwardState(f, null)).toBeNull();
+    expect(forwardCheck(f, null, now)).toEqual({
+      label: "Forward log",
+      state: "warn",
+      detail: "checked 30 s ago · alerts off · candles behind on 4h",
+    });
+    expect(forwardCheck({ ...f, newest: { "1h": now, "4h": now } }, null, now)?.state).toBe("ok");
+    expect(forwardCheck(f, null, now + 3_600_000)?.state).toBe("bad");
+    expect(forwardCheck(null, null, now)).toBeNull();
   });
 });

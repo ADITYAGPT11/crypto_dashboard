@@ -192,6 +192,50 @@ export interface FollowOut {
   double: boolean;
 }
 
+export interface ForwardCaseOut {
+  id: string;
+  symbol: string;
+  tf: string;
+  pattern: string;
+  direction: "long" | "short";
+  score: number;
+  signalTime: number;
+  closedAt: number;
+  loggedAt: number;
+  close: number;
+  level: number;
+  atr: number;
+  volumeX?: number | null;
+  outcome: "reached" | "failed" | "open" | "pending";
+  bars?: number | null;
+  alert?: "sent" | "failed" | "off" | "late" | null;
+}
+
+export interface ForwardOut {
+  running: boolean;
+  ruleset: string;
+  startedAt?: number | null;
+  tfs: string[];
+  symbols: string[];
+  checked: Record<string, number>;
+  newest: Record<string, number>;
+  failed: Record<string, string[]>;
+  error?: string | null;
+  alerts: "telegram" | "off";
+  minN: number;
+  records: ForwardRecordOut[];
+  cases: ForwardCaseOut[];
+}
+
+export interface ForwardRecordOut {
+  tf: string;
+  forward: RecordOut;
+  other: number;
+  backtest?: RecordOut | null;
+  backtestVerdict?: string | null;
+  compare: "tooFew" | "consistent" | "worse" | "better" | "noBacktest";
+}
+
 export interface FpBarOut {
   t: number;
   end: number;

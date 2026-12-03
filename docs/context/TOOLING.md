@@ -75,6 +75,8 @@ Audited 2026-10-24 via the GitHub API (re-verify before adopting).
 
 | [bmoscon/cryptofeed](https://github.com/bmoscon/cryptofeed) (PyPI 3.0.5, 2026-11-18) | AGPL-3.0 (3.x); XFree86 (2.4.1) | **Reject** (2026-11-30): 3.x is AGPL (copyleft once served to others) and needs Python 3.13; 2.4.1 is permissive but frozen (misses Binance's new `/market` stream paths). Native adapters in `backend/src/greenmtm/feeds/venues.py` instead |
 | [ijl/orjson](https://github.com/ijl/orjson) (PyPI 3.13.0) | Apache-2.0 / MIT | **Reuse as dependency** (2026-11-30): JSON parse/serialise on the feed hot path and the push stream |
+| Docker official image `python:3.12-slim` + uv 0.11.32 from PyPI (2026-12-03) | PSF / Debian; uv MIT / Apache-2.0 | **Reuse** (Phase 4): the engine's 24/7 image (`backend/Dockerfile`). uv comes from PyPI, not `ghcr.io/astral-sh/uv`, so the build needs only Docker Hub + PyPI |
+| Telegram Bot API (HTTPS, no library) vs [python-telegram-bot](https://github.com/python-telegram-bot/python-telegram-bot) | LGPL-3.0 (library) | **Reject the library** (2026-12-03): one `sendMessage` POST via the existing httpx is enough. The API is free; the owner's bot token lives in the environment only (guardrail 4) |
 
 Add a row here **before** adding any new dependency.
 

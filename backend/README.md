@@ -7,12 +7,17 @@ The chart and the scanner call it on recent candles: see `src/greenmtm/analysis/
 uv sync                   # Python 3.12 + locked deps (TA-Lib ships as a wheel)
 uv run greenmtm serve          # API on :8000 (npm run api from the root)
 uv run greenmtm backfill       # download history into data/greenmtm.sqlite3
+uv run greenmtm research       # pooled study (10 coins × 2 years, year 1 / year 2, FDR, costs)
+uv run greenmtm forward        # the forward log (--check: one pass now; --test-alert: Telegram)
 uv run pytest             # tests; plus ruff format/check and pyright (npm run api:check)
 ```
 
-Settings (environment, no secrets): `GREENMTM_DB` (SQLite path, default `data/greenmtm.sqlite3`),
+Settings (environment): `GREENMTM_DB` (SQLite path, default `data/greenmtm.sqlite3`),
 `GREENMTM_HISTORY_DAYS` (what `greenmtm backfill` downloads, default 730), `GREENMTM_UNIVERSE` (comma list,
-default the 10 research coins), `GREENMTM_HOST`, `GREENMTM_PORT`.
+default the 10 research coins), `GREENMTM_HOST`, `GREENMTM_PORT`, `GREENMTM_RESEARCH` /
+`GREENMTM_RESEARCH_DAYS` (pooled study job), `GREENMTM_FORWARD` / `GREENMTM_FORWARD_TFS` (forward
+log). The one secret: `GREENMTM_TELEGRAM_TOKEN` + `GREENMTM_TELEGRAM_CHAT` (alerts; environment
+only, never logged). 24/7: `Dockerfile` + `docker-compose.yml` at the repo root.
 
 Data: Binance USDⓈ-M public REST for the recent tail and Binance's public archive
 (`data.binance.vision`) for bulk history. Both free, no key. Where REST is geo-blocked the data

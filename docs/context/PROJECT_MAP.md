@@ -37,13 +37,19 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   table, one row per timeframe), `job.py` (background job: child process, one timeframe at a
   time, daily or on a new rule set; `GREENMTM_RESEARCH`, `GREENMTM_RESEARCH_DAYS`); API
   `api/research_service.py`: `/api/v1/research?tf=`; CLI `greenmtm research [tf…]`
+- `forward/` (Phase 4): `store.py` (`forward_cases`, `forward_outcomes`: append-only by SQLite
+  trigger; `forward_alerts`, `forward_meta`), `watch.py` (`detect`, `resolve`, `compare`),
+  `alerts.py` (Telegram via httpx, token redacted from logs), `job.py` (daemon thread, each
+  candle close; `GREENMTM_FORWARD`, `GREENMTM_FORWARD_TFS`, `GREENMTM_TELEGRAM_TOKEN`,
+  `GREENMTM_TELEGRAM_CHAT`); API `api/forward_service.py`: `/api/v1/forward?symbol=`; CLI
+  `greenmtm forward [--check] [--test-alert]`
 - `marketdata/`: `binance.py` (REST klines + `data.binance.vision` zips), `history.py`
 - `depth/`: `books.py` (sequence-checked sync: Binance, OKX, Bybit, Coinbase; Delta snapshots),
   `sampler.py`, `recorder.py` (order-book recorder for the heatmap; `live()` = all books added
   up now, pushed on the flow stream as a `book` frame;
   `GREENMTM_DEPTH_RECORD`, `GREENMTM_DEPTH_SYMBOLS`, `GREENMTM_DEPTH_DAYS`)
 - `store/sqlite.py`: candles and depth (WAL), default `data/greenmtm.sqlite3`
-- `api/`: `app.py` (`/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options,research}`), `service.py`,
+- `api/`: `app.py` (`/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options,research,forward}`), `service.py`,
   `schemas.py`, `convert.py`, `ts_types.py` (generates `src/api/schema.ts`)
 - `feeds/` (M10 multi-venue, collected 24/7 in the API process): `model.py` (one generic structure:
   `Trade`, `Liquidation`, `OpenInterest`, `Funding`; base units, USD notional, ms), `venues.py`
@@ -88,6 +94,8 @@ flowchart LR
 
 **Shell**: `index.html` → `src/main.tsx` → `src/App.tsx` (`TopNav` + routes);
 `scripts/start.mjs` (`npm start`: engine + web); `src/styles/tokens.css`, `_page.scss`.
+**24/7**: `docker-compose.yml` (engine only, `restart: unless-stopped`, volume `greenmtm-data`) →
+`backend/Dockerfile` (non-root, healthcheck); `.env.example` (Telegram settings; `.env` is git-ignored).
 
 **Exchange connectivity**: `websocket/BaseWebSocketClient.ts`; `adapters/{Binance,Okx,DeltaExchange}Adapter.ts`.
 
@@ -101,12 +109,12 @@ the engine: REST history, then its push stream; reloads history on reconnect; ho
 `SymbolService` (every USDT instrument: Binance spot + perp, OKX spot + swap, Delta perps; each
 source fails on its own).
 
-**Hooks** (`custom-hooks/`): `useAnalysisApi` (`useCatalog`, `useAnalysis`, `useScanner`, `useOptions`, `useResearch`), `useMarketOverview`, `useSymbolListings`, `useUniverseCandles`,
+**Hooks** (`custom-hooks/`): `useAnalysisApi` (`useCatalog`, `useAnalysis`, `useScanner`, `useOptions`, `useResearch`, `useForward`), `useMarketOverview`, `useSymbolListings`, `useUniverseCandles`,
 `useHistories`, `useLiveCandle`, `useLivePrice`, `useLiveFundingRate`, `useDataFreshness`,
 `useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useFlow`, `useFootprint`,
 `useBigTrades`, `useNow`.
 
-**Pure utils** (tests in `utils/__tests__/`): `setupDesk` (Desk wording: verdicts, evidence rows, pooled rows / sample / state, levels, flow, walls, data check), `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
+**Pure utils** (tests in `utils/__tests__/`): `setupDesk` (Desk wording: verdicts, evidence rows, pooled rows / sample / state, forward rows / cases / check, levels, flow, walls, data check), `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
 `indicators`, `symbolSearch` (query parsing, ranking, filters),
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,

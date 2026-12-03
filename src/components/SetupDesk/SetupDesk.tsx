@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { AnalysisOut, OccurrenceOut } from "../../api/schema";
 import type { CandleInterval } from "../../types/marketData";
 import { useFlow } from "../../custom-hooks/useFlow";
-import { useOptions, useResearch } from "../../custom-hooks/useAnalysisApi";
+import { useForward, useOptions, useResearch } from "../../custom-hooks/useAnalysisApi";
 import { useNow } from "../../custom-hooks/useNow";
 import { patternLabel } from "../../utils/patternLabels";
 import { monthDay } from "../../utils/format";
@@ -11,6 +11,11 @@ import {
   dataChecks,
   evidenceRows,
   flowRows,
+  forwardCases,
+  forwardRows,
+  forwardSince,
+  forwardState,
+  forwardVerdict,
   levelRows,
   optionRows,
   outcomeText,
@@ -112,6 +117,12 @@ const SetupDesk: React.FC<Props> = (p) => {
     [occ, study],
   );
   const pooledMsg = pooledState(study ?? null, research.error);
+  const fwd = useForward(p.symbol);
+  const fwdData = fwd.data ?? null;
+  const fwdTf = p.setup?.tf ?? null;
+  const fwdRows = useMemo(() => (fwdData ? forwardRows(fwdData, fwdTf) : []), [fwdData, fwdTf]);
+  const fwdCases = useMemo(() => (fwdData ? forwardCases(fwdData, patternLabel) : []), [fwdData]);
+  const fwdMsg = forwardState(fwdData, fwd.error);
   const levels = useMemo(
     () => (p.analysis && p.price ? levelRows(p.analysis, p.price, p.fmt) : []),
     [p.analysis, p.price, p.fmt],
@@ -131,6 +142,8 @@ const SetupDesk: React.FC<Props> = (p) => {
     flowError: flow.error ?? (flow.conn === "offline" ? "engine stream offline" : null),
     options: options.data ?? null,
     optionsError: options.error,
+    forward: fwdData,
+    forwardError: fwd.error,
   });
   const bad = checks.filter((c) => c.state !== "ok").length;
 
@@ -304,6 +317,72 @@ const SetupDesk: React.FC<Props> = (p) => {
           )}
         </Section>
       )}
+
+      <Section
+        title={`Forward log · ${fwdData?.alerts === "telegram" ? "alerts on" : "alerts off"}`}
+        hint="Every double confirmation, logged when its candle closes and never edited (forward/)"
+      >
+        {fwdMsg || !fwdData ? (
+          <p className={styles.muted}>{fwdMsg}</p>
+        ) : (
+          <>
+            <table className={styles.ev}>
+              <thead>
+                <tr>
+                  <th scope="col">Double confirmed</th>
+                  <th scope="col" title="Forward: reached 1 ATR its way first">
+                    Hit
+                  </th>
+                  <th scope="col">95%</th>
+                  <th scope="col" title="Resolved (+ logged, not decided yet)">
+                    n
+                  </th>
+                  <th scope="col" title="Pooled backtest, both years">
+                    Test
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {fwdRows.map((r) => (
+                  <tr key={r.tf} className={r.mine ? styles.mine : undefined} title={r.title}>
+                    <th scope="row">{r.tf}</th>
+                    <td className={TONE[r.tone]}>{r.hit}</td>
+                    <td>{r.range}</td>
+                    <td>{r.n}</td>
+                    <td>{r.backtest}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {fwdTf && (
+              <p className={`${styles.verdict} ${TONE[forwardVerdict(fwdData, fwdTf).tone]}`}>
+                {fwdTf}: {forwardVerdict(fwdData, fwdTf).text}
+              </p>
+            )}
+            {fwdCases.length ? (
+              <ul className={styles.cases} aria-label={`Forward cases on ${p.symbol}`}>
+                {fwdCases.map((c) => (
+                  <li key={c.id} title={c.title}>
+                    <i className={TONE[c.tone]} aria-hidden="true">
+                      {c.mark}
+                    </i>
+                    <time>{c.when}</time>
+                    <span>{c.text}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={styles.foot}>No double confirmation on {p.symbol} since the start.</p>
+            )}
+            <p className={styles.foot}>
+              {forwardSince(fwdData)} · {fwdData.symbols.length} coins × {fwdData.tfs.join(" ")}.
+              Logged as the follow-through candle closes; the database refuses edits. Consistent =
+              the backtest&apos;s rate sits inside the forward 95% range; judged from n{" "}
+              {fwdData.minN}.
+            </p>
+          </>
+        )}
+      </Section>
 
       {levels.length > 0 && (
         <Section title="Levels now" hint="Intact zones and order blocks from the engine">

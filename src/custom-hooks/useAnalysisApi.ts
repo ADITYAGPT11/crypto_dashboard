@@ -4,6 +4,7 @@ import { analysisApi, analysisKey, scannerKey } from "../services/AnalysisApi";
 import type {
   AnalysisOut,
   CatalogOut,
+  ForwardOut,
   OptionsOut,
   OrderflowOut,
   ResearchOut,
@@ -89,6 +90,11 @@ export function useWallRecord(
 }
 
 /** The pooled study for one timeframe: every research coin, two years, year 1 vs year 2. */
+/** The forward log (engine `forward/`): this coin's cases and every timeframe's record. */
+export function useForward(symbol: string | null): ResourceState<ForwardOut> {
+  return useResource(analysisApi().forward, symbol);
+}
+
 export function useResearch(tf: CandleInterval | null): ResourceState<ResearchOut> {
   return useResource(analysisApi().research, tf);
 }

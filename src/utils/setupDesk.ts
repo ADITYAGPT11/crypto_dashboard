@@ -9,6 +9,8 @@
  */
 import type {
   AnalysisOut,
+  ForwardOut,
+  ForwardRecordOut,
   OccurrenceOut,
   OptionsOut,
   RecordOut,
@@ -16,6 +18,8 @@ import type {
   ResearchOut,
   VerificationOut,
 } from "../api/schema";
+import type { CandleInterval } from "../types/marketData";
+import { INTERVAL_TO_MS } from "./candleUtils";
 import { liqTotals, oiChangePct, type Liq } from "./derivatives";
 import { totalOi, venueRows, type FlowState } from "./flowFeed";
 
@@ -388,6 +392,9 @@ export interface DataInput {
   flowError: string | null;
   options: OptionsOut | null;
   optionsError: string | null;
+  /** The forward log (Phase 4); omitted = no row. */
+  forward?: ForwardOut | null;
+  forwardError?: string | null;
 }
 
 const ago = (ms: number) =>
@@ -447,7 +454,42 @@ export function dataChecks(x: DataInput): DataCheck[] {
           : "no options listed",
     });
   }
+  const fw = forwardCheck(x.forward ?? null, x.forwardError ?? null, x.now);
+  if (fw) out.push(fw);
   return out;
+}
+
+const tfMs = (tf: string) => INTERVAL_TO_MS[tf as CandleInterval] ?? 0;
+
+/** The forward log's row in the data check: is the job running and are its candles current? */
+export function forwardCheck(
+  f: ForwardOut | null,
+  error: string | null,
+  now: number,
+): DataCheck | null {
+  if (error && !f) return { label: "Forward log", state: "bad", detail: error };
+  if (!f) return null;
+  if (!f.running)
+    return { label: "Forward log", state: "warn", detail: "off (GREENMTM_FORWARD=0)" };
+  const checks = Object.values(f.checked);
+  if (!checks.length) return { label: "Forward log", state: "warn", detail: "first pass running" };
+  const age = now - Math.max(...checks);
+  // A timeframe is behind when its newest candle is over one candle older than the last close.
+  const behind = f.tfs.filter((tf) => {
+    const ms = tfMs(tf);
+    const newest = f.newest[tf];
+    return ms > 0 && newest != null && Math.floor(now / ms) * ms - ms - newest > ms;
+  });
+  const failed = [...new Set(Object.values(f.failed).flat())];
+  const bits = [`checked ${ago(age)}`, `alerts ${f.alerts === "telegram" ? "Telegram" : "off"}`];
+  if (behind.length) bits.push(`candles behind on ${behind.join(", ")}`);
+  if (failed.length) bits.push(`${failed.length} coins failing`);
+  if (f.error) bits.push(f.error);
+  return {
+    label: "Forward log",
+    state: age > 20 * 60_000 || f.error ? "bad" : behind.length || failed.length ? "warn" : "ok",
+    detail: bits.join(" · "),
+  };
 }
 
 // ------------------------------------------------------------------ pooled study (Phase 3)
@@ -546,4 +588,123 @@ export function pooledState(study: ResearchOut | null, error: string | null): st
         : "Not computed yet: the engine runs it in the background (or `greenmtm research`).";
   if (!study.current) return `From rule set ${study.ruleset}; recomputing.`;
   return null;
+}
+
+// ------------------------------------------------------------------ forward log (Phase 4)
+
+const COMPARE: Record<ForwardRecordOut["compare"], { text: string; tone: Tone }> = {
+  tooFew: { text: "too few to judge", tone: "neutral" },
+  consistent: { text: "consistent with the backtest", tone: "neutral" },
+  worse: { text: "worse than the backtest", tone: "bad" },
+  better: { text: "better than the backtest", tone: "good" },
+  noBacktest: { text: "no backtest yet", tone: "neutral" },
+};
+
+export interface ForwardRow {
+  tf: string;
+  hit: string;
+  range: string;
+  n: string;
+  backtest: string;
+  mine: boolean;
+  tone: Tone;
+  title: string;
+}
+
+/** One row per watched timeframe: forward hit rate and range vs the pooled backtest's rate. */
+export function forwardRows(f: ForwardOut, tf: string | null): ForwardRow[] {
+  return f.records.map((r) => {
+    const fw = r.forward;
+    const c = COMPARE[r.compare];
+    const back = r.backtest && r.backtest.n ? r.backtest : null;
+    return {
+      tf: r.tf,
+      hit: fw.n ? pct0(fw.wins / fw.n) : "–",
+      range: fw.n ? rangeText(fw) : "–",
+      n: r.other ? `${fw.n} +${r.other}` : `${fw.n}`,
+      backtest: back ? pct0(back.wins / back.n) : "–",
+      mine: r.tf === tf,
+      tone: c.tone,
+      title:
+        `Forward ${fw.wins} of ${fw.n} reached` +
+        (r.other ? ` (${r.other} logged, not counted yet: pending or open)` : "") +
+        (back
+          ? ` · backtest ${pct0(back.wins / back.n)} (${rangeText(back)}, n ${back.n}), ` +
+            `break-even ${pct0(back.breakEven)}`
+          : " · no pooled backtest for this rule set yet") +
+        ` · ${c.text}`,
+    };
+  });
+}
+
+/** The verdict line for one timeframe, never stronger than its n allows. */
+export function forwardVerdict(f: ForwardOut, tf: string): { text: string; tone: Tone } {
+  const r = f.records.find((x) => x.tf === tf);
+  if (!r) return { text: `${tf} is not watched`, tone: "neutral" };
+  const c = COMPARE[r.compare];
+  const n = r.forward.n;
+  const pend = r.other ? ` · ${r.other} not decided` : "";
+  if (r.compare === "tooFew")
+    return { text: `${c.text} (n ${n} < ${f.minN})${pend}`, tone: c.tone };
+  return { text: `${c.text} (n ${n})${pend}`, tone: c.tone };
+}
+
+const MARK: Record<string, { mark: string; tone: Tone; text: string }> = {
+  reached: { mark: "✓", tone: "good", text: "reached" },
+  failed: { mark: "✗", tone: "bad", text: "failed" },
+  open: { mark: "·", tone: "neutral", text: "open (neither in 20)" },
+  pending: { mark: "…", tone: "neutral", text: "pending" },
+};
+
+export interface ForwardCaseRow {
+  id: string;
+  when: string;
+  text: string;
+  mark: string;
+  tone: Tone;
+  title: string;
+}
+
+const utc = (ms: number) => {
+  const d = new Date(ms).toISOString();
+  return `${d.slice(5, 10)} ${d.slice(11, 16)}`;
+};
+
+/** The newest logged cases, one line each (times in UTC, when the candle closed). */
+export function forwardCases(
+  f: ForwardOut,
+  label: (pattern: string) => string,
+  limit = 5,
+): ForwardCaseRow[] {
+  return f.cases.slice(0, limit).map((c) => {
+    const m = MARK[c.outcome] ?? MARK.pending;
+    const lag = Math.round((c.loggedAt - c.closedAt) / 1000);
+    return {
+      id: c.id,
+      when: utc(c.closedAt),
+      text: `${c.tf} ${c.direction === "long" ? "▲" : "▼"} ${label(c.pattern)} · ${c.score}/6`,
+      mark: m.mark,
+      tone: m.tone,
+      title:
+        `${c.symbol} · closed ${c.close} beyond ${c.level}` +
+        (c.volumeX ? ` on ${c.volumeX.toFixed(1)}× volume` : "") +
+        ` · ${m.text}${c.bars ? ` after ${c.bars} candles` : ""} · logged ${lag} s after the close` +
+        ` · alert ${c.alert ?? "not yet"}`,
+    };
+  });
+}
+
+/** Why there is no table (or what to know before reading it). */
+export function forwardState(f: ForwardOut | null, error: string | null): string | null {
+  if (!f) return error ? `Engine: ${error}` : "Loading…";
+  if (!f.running && !f.cases.length)
+    return "Off: the engine runs it unless GREENMTM_FORWARD=0. Nothing logged yet.";
+  return null;
+}
+
+/** "since 2026-12-03 14:20 UTC · rule set r18". */
+export function forwardSince(f: ForwardOut): string {
+  return f.startedAt != null
+    ? `since ${new Date(f.startedAt).toISOString().slice(0, 16).replace("T", " ")} UTC · ${f.ruleset}`
+    : `not started · ${f.ruleset}`;
 }

@@ -8,7 +8,7 @@ history and `DECISIONS.md`.
 flowchart LR
   P1["Phase 1 ✅<br/>chart · patterns · order flow · options"] --> P2["Phase 2 ✅<br/>one tool: Setup Desk<br/>+ verification"]
   P2 --> P3["Phase 3 ✅<br/>measure for real<br/>pooled · out-of-sample · costs"]
-  P3 --> P4["Phase 4<br/>forward record<br/>+ alerts"]
+  P3 --> P4["Phase 4 🚧<br/>forward record<br/>+ alerts"]
   P4 --> P5["Phase 5<br/>risk + confirmations"]
 ```
 
@@ -46,13 +46,18 @@ switching pages.
 First result: **0 groups pass** FDR on 4h, 1d, 1h, 15m over 10 coins × 2 years. Nothing to promote
 to Phase 4 yet; next is the owner's call (new rules to test, or forward-log anyway).
 
-## Phase 4 · Forward record + alerts (next)
+## Phase 4 · Forward record + alerts (current: built 2026-12-03, now it needs time)
 
-- [ ] Log every double confirmation as it happens (never edited), compare with the backtest band
-- [ ] Server-side alerts (Telegram) for double confirmations, with the record attached
-- [ ] Run the engine 24/7 (fills the wall record, flow history, forward log)
+- [x] Log every double confirmation as it happens (never edited), compare with the backtest band
+      (`forward/`, Desk "Forward log", `greenmtm forward`)
+- [x] Server-side alerts (Telegram) for double confirmations, with the record attached (off until
+      the owner sets a bot token in `.env`)
+- [x] Package the engine for 24/7 (`docker compose up -d`)
+- [ ] Owner: run it on an always-on machine where Binance REST is reachable; set up Telegram
 
-**Exit:** ≥ 30 forward cases per promoted setup, inside the backtest's 95% band.
+**Exit:** ≥ 30 forward cases per promoted setup, inside the backtest's 95% band. No setup is
+promoted (Phase 3 found none), so the log watches every double confirmation. At the backtest's
+rate (10 coins) n 30 takes about 1 day on 15m, 4 days on 1h, 3 weeks on 4h, 5 months on 1d.
 
 ## Phase 5 · Risk + confirmations
 

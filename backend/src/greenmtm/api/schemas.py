@@ -134,6 +134,64 @@ class ResearchOut(Out):
     groups: list[ResearchGroupOut]
 
 
+class ForwardCaseOut(Out):
+    """One logged double confirmation (``forward/``), as frozen when its candle closed."""
+
+    id: str
+    symbol: str
+    tf: str
+    pattern: str
+    direction: Literal["long", "short"]
+    score: int
+    signal_time: int
+    #: When the follow-through candle closed, and when the engine logged it (lag = the gap).
+    closed_at: int
+    logged_at: int
+    close: float
+    level: float
+    atr: float
+    volume_x: float | None = None
+    #: pending = not decided yet; open = neither side within the horizon (not counted).
+    outcome: Literal["reached", "failed", "open", "pending"]
+    bars: int | None = None
+    #: Alert delivery: sent, failed, off (no Telegram set), late (found too late to alert).
+    alert: Literal["sent", "failed", "off", "late"] | None = None
+
+
+class ForwardRecordOut(Out):
+    """Forward record of one timeframe vs the pooled backtest's double-confirmed record."""
+
+    tf: str
+    forward: RecordOut
+    #: Logged but not counted: pending or open.
+    other: int
+    backtest: RecordOut | None = None
+    backtest_verdict: str | None = None
+    #: consistent = the backtest's rate is inside the forward Wilson range.
+    compare: Literal["tooFew", "consistent", "worse", "better", "noBacktest"]
+
+
+class ForwardOut(Out):
+    """The forward log: every double confirmation as it happened, never edited."""
+
+    #: False when the job is off (``GREENMTM_FORWARD=0``).
+    running: bool
+    ruleset: str
+    #: When the log started for this rule set (nothing earlier is logged).
+    started_at: int | None = None
+    tfs: list[str]
+    symbols: list[str]
+    #: Per timeframe: last pass (ms) and newest candle seen (open time, ms).
+    checked: dict[str, int]
+    newest: dict[str, int]
+    failed: dict[str, list[str]]
+    error: str | None = None
+    alerts: Literal["telegram", "off"]
+    min_n: int
+    records: list[ForwardRecordOut]
+    cases: list[ForwardCaseOut]
+
+
 class OccurrenceOut(Out):
     pattern: str
     direction: Literal["long", "short"]

@@ -12,6 +12,7 @@
 import type {
   AnalysisOut,
   CatalogOut,
+  ForwardOut,
   OptionsOut,
   OrderflowOut,
   ResearchOut,
@@ -85,6 +86,11 @@ function createResources() {
     research: new ApiResource<ResearchOut>({
       fetch: (tf) => apiGet<ResearchOut>("/research", { tf }),
       refreshIn: (d) => (d.state === "missing" || d.running || !d.current ? 60_000 : 3_600_000),
+    }),
+    // Forward log: key = symbol ("" = every coin); the job looks after each candle close.
+    forward: new ApiResource<ForwardOut>({
+      fetch: (symbol) => apiGet<ForwardOut>("/forward", symbol ? { symbol } : {}),
+      refreshIn: () => 60_000,
     }),
     scanner: new ApiResource<ScannerOut>({
       fetch: (key) => {
