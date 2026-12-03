@@ -4,17 +4,23 @@ from __future__ import annotations
 
 from typing import Any
 
+from greenmtm.analysis.confirmation import Record
 from greenmtm.analysis.engine import Analysis, Occurrence
 from greenmtm.analysis.types import Point
+from greenmtm.analysis.verify import Result, Verification
 from greenmtm.api.schemas import (
     CheckOut,
     CoverageOut,
+    FollowOut,
     FvgOut,
     LineOut,
     OccurrenceOut,
     OrderBlockOut,
+    OutcomeOut,
     PointOut,
+    RecordOut,
     StructureOut,
+    VerificationOut,
     ZoneOut,
 )
 from greenmtm.common.series import Series
@@ -29,8 +35,30 @@ def _point(s: Series, p: Point) -> PointOut:
     return PointOut(time=int(s.open_time[p.index]), price=p.price, label=p.label)
 
 
-def occurrence(s: Series, o: Occurrence) -> OccurrenceOut:
+def record(r: Record) -> RecordOut:
+    return RecordOut(n=r.n, wins=r.wins, low=r.low, high=r.high, break_even=r.break_even)
+
+
+def verification(v: Verification) -> VerificationOut:
+    return VerificationOut(
+        patterns=record(v.patterns),
+        by_pattern={k: record(r) for k, r in v.by_pattern.items()},
+        by_score=[record(r) for r in v.by_score],
+        first=record(v.first),
+        double=record(v.double),
+        baseline_long=record(v.baseline_long),
+        baseline_short=record(v.baseline_short),
+        candles=v.candles,
+        open=v.open,
+        horizon=v.horizon,
+        move_atr=v.move_atr,
+        break_even=v.break_even,
+    )
+
+
+def occurrence(s: Series, o: Occurrence, result: Result | None = None) -> OccurrenceOut:
     h = o.hit
+    f = o.follow
     return OccurrenceOut(
         pattern=h.pattern,
         direction=h.direction,
@@ -48,6 +76,18 @@ def occurrence(s: Series, o: Occurrence) -> OccurrenceOut:
             )
             for c in o.checklist.checks
         ],
+        follow=FollowOut(
+            status=f.status,
+            level=f.level,
+            time=_t(s, f.index),
+            close=f.close,
+            volume_x=f.volume_x,
+            first=f.first,
+            double=f.double,
+        ),
+        result=OutcomeOut(
+            outcome=result.outcome if result else None, bars=result.bars if result else 0
+        ),
         formation_volume=o.formation_volume,
     )
 

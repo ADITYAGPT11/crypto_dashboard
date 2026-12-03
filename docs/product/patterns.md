@@ -1,4 +1,4 @@
-# Pattern, zone and order-block rules (rule set `2026.11-r13`)
+# Pattern, zone and order-block rules (rule set `2026.12-r17`)
 
 The written rules behind `backend/src/greenmtm/analysis/`. Code and this page must agree; when they
 don't, the code wins and this page is fixed in the same change. Any change to a threshold or rule
@@ -219,3 +219,23 @@ first; **broke** = 1 ATR through first; touch bar counts only the break; a later
 broke; neither in 48 bars = unresolved. **Control:** the same rule at every other round level
 (nice step ≥ 1% of price). One touch at a time per level and side. Break-even 50% (1 ATR either
 way, before costs). Shown with n and Wilson 95%; "too early to read" under n 30.
+
+## Double confirmation (r17: `analysis/follow_through.py`)
+
+Was a skill script; the engine owns it since r17. **1st:** the pattern meets 4+ of the 6 checks.
+**2nd:** one of the next 10 candles **closes** beyond the signal candle's high (long) / low
+(short) on ≥ 1.5× the mean volume of the 20 candles before it (a wick is not enough). A close
+through the pattern's extreme first = **invalid**; 10 candles with neither = **lapsed**; fewer
+than 10 candles so far = **waiting**. Shorts = the mirror (tested). Shown as **2×**.
+
+## Verification (r17: `analysis/verify.py`)
+
+What the chart shows, measured on the same candles, fixed before any result was seen. Start =
+the close where the thing is known (pattern confirmation candle; for a double confirmation the
+follow-through candle). **Reached** = price moves 1 × ATR(14) of that candle its way first;
+**failed** = 1 ATR against first; a candle doing both = failed; neither in 20 candles = open,
+not counted. Groups: each pattern + direction, each checklist score, 4+ checks, double
+confirmed, and the **control**: the same rule from every candle's close (long and short). n +
+Wilson 95%; break-even 50% before costs; under 30 = too few. Shown in the 🧭 Desk and as ✓ / ✗
+on each pattern row. First live read (BTC 4h, 2 996 candles): double confirmed 55% (46–64%,
+n 113) vs any candle long 48%: no edge shown.

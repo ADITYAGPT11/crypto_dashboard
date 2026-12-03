@@ -48,7 +48,7 @@
 .rowBtn {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 40px 88px auto 30px;
+  grid-template-columns: minmax(0, 1fr) 40px 88px auto 30px 22px 14px;
   align-items: center;
   gap: 10px;
   min-height: 34px;
@@ -166,6 +166,35 @@
 .num {
   font-family: var(--t-font-data);
   font-variant-numeric: tabular-nums;
+}
+/* Pattern rows: double confirmation tag and what happened afterwards (engine, r17). */
+.dbl {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: #12392f;
+  color: var(--t-up);
+  font-size: 11px;
+  text-align: center;
+}
+.dblOff {
+  background: none;
+  color: var(--t-faint);
+  opacity: 0.45;
+}
+.resYes,
+.resNo,
+.resOpen {
+  text-align: center;
+  font-size: 12px;
+}
+.resYes {
+  color: var(--t-up);
+}
+.resNo {
+  color: var(--t-down);
+}
+.resOpen {
+  color: var(--t-faint);
 }
 .up {
   color: var(--t-up);
@@ -1136,6 +1165,54 @@
 }
 
 /* right-hand watchlist */
+/* Right-hand column: 🧭 Desk · ⚡ Flow · ☰ Watchlist tabs over one panel. */
+.rail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  min-height: 0;
+  border-left: 1px solid var(--tv-line);
+  background: var(--tv-bg);
+  > div:not(.railTabs),
+  > aside {
+    flex: 1;
+    width: auto;
+    min-height: 0;
+    border-left: 0;
+  }
+  @media (max-width: 1000px) {
+    display: none;
+  }
+}
+.railTabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: 34px;
+  border-bottom: 1px solid var(--tv-line);
+  button {
+    padding: 0 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--tv-muted, #9598a1);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    &:hover {
+      color: var(--tv-text);
+      background: var(--tv-hover);
+    }
+    &[aria-selected="true"] {
+      color: var(--tv-text);
+      border-bottom-color: #2962ff;
+    }
+  }
+}
+.railClose {
+  margin-left: auto;
+}
 .side {
   flex: none;
   width: 280px;

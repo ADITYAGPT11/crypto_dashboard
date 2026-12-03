@@ -5,10 +5,12 @@
 > edge, statistical probability, technical analysis, news impact and risk management.
 >
 > **Today it is:** a React app (crypto only): **Dashboard** (overview, market table, scanner),
-> **Order Flow** (ATAS-style footprint + poxisFX confirmation model, M10) and **Chart** (one
-> pattern at a time, smart symbol search), plus the **GreenMTM engine** (`backend/`, Python) that
-> owns every rule: patterns, zones, order blocks and a six-item checklist shown as "4/6". No
-> trade plan, no win-rate statistics. Read `docs/context/STATUS.md` first.
+> **Chart** with the **🧭 Setup Desk** (the one tool: selected pattern, double confirmation, what
+> was measured on this chart, levels, multi-venue flow, options walls, data check) and **Order
+> Flow** (ATAS-style footprint, M10), plus the **GreenMTM engine** (`backend/`, Python) that owns
+> every rule: patterns, zones, order blocks, the "4/6" checklist, the follow-through and the
+> verification record (1 ATR its way first vs every candle). No trade plan. Read
+> `docs/context/STATUS.md` first.
 
 ## How to reply (owner's rule)
 
@@ -22,20 +24,18 @@ Query the code graph before grepping: `graphify query "<question>"`, `graphify e
 
 ## Context map: read in this order, only as deep as the task needs
 
-| File                           | Read it when                                        | Keep it updated when                                  |
-| ------------------------------ | --------------------------------------------------- | ----------------------------------------------------- |
-| `docs/context/STATUS.md`       | always, first                                       | anything ships, breaks, or is found broken            |
-| `docs/context/PROJECT_MAP.md`  | touching code                                       | files/modules/events are added, moved or removed      |
-| `docs/context/ARCHITECTURE.md` | adding a service, folder or package                 | the target structure or chosen stack changes          |
-| `docs/context/ROADMAP.md`      | planning new work                                   | a phase starts, finishes or changes scope             |
-| `docs/context/DECISIONS.md`    | "why is it like this?"                              | a non-obvious choice is made (append, never rewrite)  |
-| `docs/context/MINDMAP.md`      | onboarding / big picture                            | modules or roadmap phases change                      |
-| `docs/product/README.md`       | product questions, principles                       | product principles or module list change              |
-| `docs/product/COMPETITORS.md`  | deciding what to build next vs paid tools           | a competitor, price or rebuild priority changes       |
-| `docs/product/modules/M*.md`   | working on that module (load only the one you need) | its scope, status or acceptance criteria change       |
-| `docs/product/ux/PHASE1_UX.md` | building any UI screen                              | features, screens or visual rules change              |
-| `docs/product/patterns.md`     | touching a detector, location or checklist rule     | any rule or threshold changes (new `RULESET_VERSION`) |
-| `docs/context/TOOLING.md`      | adding a dependency, skill or MCP                   | a tool is adopted, rejected or dropped                |
+| File                            | Read it when                                    | Keep it updated when                                  |
+| ------------------------------- | ----------------------------------------------- | ----------------------------------------------------- |
+| `docs/context/STATUS.md`        | always, first                                   | anything ships, breaks, or is found broken            |
+| `docs/context/PROJECT_MAP.md`   | touching code                                   | files/modules/events are added, moved or removed      |
+| `docs/context/ARCHITECTURE.md`  | adding a service, folder or package             | the running structure or stack changes                |
+| `docs/context/ROADMAP.md`       | planning new work                               | a phase starts, finishes or changes scope             |
+| `docs/context/DECISIONS.md`     | "why is it like this?"                          | a non-obvious choice is made (append, never rewrite)  |
+| `docs/product/README.md`        | product questions, principles                   | product principles or module list change              |
+| `docs/product/COMPETITORS.md`   | deciding what to build next vs paid tools       | a competitor, price or rebuild priority changes       |
+| `docs/product/modules/M10-*.md` | working on order flow                           | its scope, status or acceptance criteria change       |
+| `docs/product/patterns.md`      | touching a detector, location or checklist rule | any rule or threshold changes (new `RULESET_VERSION`) |
+| `docs/context/TOOLING.md`       | adding a dependency, skill or MCP               | a tool is adopted, rejected or dropped                |
 
 Prefer these files over re-reading the whole repo. If a file disagrees with the code, the code
 wins: fix the file in the same change.
@@ -56,7 +56,8 @@ npm run graph       # rebuild the Graphify code graph (graphify-out/)
 ```
 
 Skills (`.claude/skills/`): `visual-brief` (reply style), `double-confirm` (crypto: pattern
-4+/6, then a close beyond the signal candle on 1.5× volume). Crypto only for now.
+4+/6, then a close beyond the signal candle on 1.5× volume; reads the engine). Crypto only.
+UI tokens and dark palette: `src/styles/tokens.css` (`--t-*`); chart column: TradingView dark.
 
 **Done means:** `npm run check` clean, `npm test` green, `npm run build` passes,
 `npm run api:check` green, and STATUS updated.
@@ -92,6 +93,9 @@ Skills (`.claude/skills/`): `visual-brief` (reply style), `double-confirm` (cryp
   mirrored twin, and they must pass `tests/test_invariants.py`. Bump `RULESET_VERSION` on any
   rule change and regenerate the golden snapshot.
 - The chart draws **one pattern at a time** (the selected row). Don't add multi-pattern overlays.
+- **Verify what the UI shows:** anything presented as a signal gets a record in
+  `analysis/verify.py` (or its own record module) and a row in the Desk's "Verified" table, and
+  every data source shown gets a row in the Desk's data check (`utils/setupDesk.ts`).
 - Analysis must never look ahead: detectors confirm a pattern only with candles that existed at
   that time. The checklist score is an observation, never shown as a probability; any future
   statistic must show n, a Wilson 95% range and a break-even comparison.

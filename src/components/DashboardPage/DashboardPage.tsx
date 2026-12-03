@@ -280,6 +280,15 @@ const DashboardPage: React.FC = () => {
                     </td>
                     <td className={`${styles.r} ${styles.num}`}>
                       {o.score}/{o.checks.length}
+                      {o.follow.double && (
+                        <b
+                          className={styles.up}
+                          title="Double confirmed: 4+ checks and a later close beyond the signal candle on 1.5× volume. Its measured record is in the chart's 🧭 Desk."
+                        >
+                          {" "}
+                          2×
+                        </b>
+                      )}
                     </td>
                     <td className={styles.mute}>
                       {o.checks

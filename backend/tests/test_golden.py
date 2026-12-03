@@ -11,6 +11,7 @@ from collections import Counter
 from pathlib import Path
 
 from greenmtm.analysis.catalog import RULESET_VERSION
+from greenmtm.analysis.confirmation import Record
 from greenmtm.analysis.engine import analyze
 
 from .helpers import real_eth_4h
@@ -24,6 +25,12 @@ def snapshot() -> dict[str, object]:
     scores = Counter(f"{o.hit.direction}|score={o.checklist.score}" for o in a.occurrences)
     checks = Counter(c.id for o in a.occurrences for c in o.checklist.checks if c.passed)
     lv = a.levels
+    follow = Counter(f"{o.follow.status}|double={o.follow.double}" for o in a.occurrences)
+    v = a.verification
+
+    def rec(r: Record) -> str:
+        return f"{r.wins}/{r.n}"
+
     return {
         "ruleset": RULESET_VERSION,
         "candles": len(a.series),
@@ -34,6 +41,16 @@ def snapshot() -> dict[str, object]:
         "orderBlocks": len(lv.order_blocks),
         "fvgs": len(lv.fvgs),
         "structureBreaks": len(lv.structure),
+        "follow": dict(sorted(follow.items())),
+        "verify": {
+            "patterns": rec(v.patterns),
+            "first": rec(v.first),
+            "double": rec(v.double),
+            "baselineLong": rec(v.baseline_long),
+            "baselineShort": rec(v.baseline_short),
+            "byScore": [rec(r) for r in v.by_score],
+            "open": v.open,
+        },
     }
 
 

@@ -52,8 +52,9 @@ describe("parseChartPrefs", () => {
       scale: "log",
     });
     expect(parseChartPrefs(null)).toEqual(DEFAULT_CHART_PREFS);
-    expect(parseChartPrefs({ flow: false }).flow).toBe(false);
-    expect(parseChartPrefs({ flow: "x" }).flow).toBe(true);
+    expect(parseChartPrefs({ panel: "flow" }).panel).toBe("flow");
+    expect(parseChartPrefs({ panel: "x" }).panel).toBe("desk");
+    expect(parseChartPrefs({ flow: true }).panel).toBe("desk");
   });
 });
 

@@ -1,0 +1,282 @@
+import { useMemo } from "react";
+import type { AnalysisOut, OccurrenceOut } from "../../api/schema";
+import type { CandleInterval } from "../../types/marketData";
+import { useFlow } from "../../custom-hooks/useFlow";
+import { useOptions } from "../../custom-hooks/useAnalysisApi";
+import { useNow } from "../../custom-hooks/useNow";
+import { patternLabel } from "../../utils/patternLabels";
+import { monthDay } from "../../utils/format";
+import {
+  confirmationSteps,
+  dataChecks,
+  evidenceRows,
+  flowRows,
+  levelRows,
+  optionRows,
+  outcomeText,
+  setupStatus,
+  type ContextRow,
+  type Tone,
+} from "../../utils/setupDesk";
+import styles from "./SetupDesk.module.scss";
+
+export interface DeskSetup {
+  occ: OccurrenceOut;
+  tf: CandleInterval;
+  /** Close time of the confirmation candle. */
+  closeTime: number;
+}
+
+interface Props {
+  symbol: string;
+  setup: DeskSetup | null;
+  /** The selected setup's analysis (its timeframe): levels, verification, coverage. */
+  analysis: AnalysisOut | null;
+  analysisError: string | null;
+  loading: boolean;
+  maxScore: number;
+  price: number | null;
+  fmt: (v: number) => string;
+  candles: number;
+  candleSource: string | null;
+  liveSource: string | null;
+  liveAt: number | null;
+  onPatterns: () => void;
+}
+
+const TONE: Record<Tone, string> = {
+  good: styles.good,
+  bad: styles.bad,
+  warn: styles.warn,
+  neutral: "",
+};
+
+const CHECK_ICON = { ok: "✓", warn: "!", bad: "✗" } as const;
+const STEP_ICON = { yes: "✓", no: "✗", wait: "…" } as const;
+
+function Rows({ rows }: { rows: ContextRow[] }) {
+  return (
+    <dl className={styles.kv}>
+      {rows.map((r) => (
+        <div key={`${r.label}${r.value}`} title={r.hint}>
+          <dt>{r.label}</dt>
+          <dd className={TONE[r.tone]}>{r.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={styles.section}>
+      <h3 title={hint}>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * 🧭 Setup Desk: the chart's selected pattern with its double confirmation, what the engine
+ * measured about it on this chart, the levels, every venue's flow, the options walls and a check
+ * of each data source, in one column. Every rule and number comes from the engine.
+ */
+const SetupDesk: React.FC<Props> = (p) => {
+  const now = useNow(5_000);
+  const flow = useFlow(p.symbol);
+  const options = useOptions(p.symbol, "all");
+  const occ = p.setup?.occ ?? null;
+  const v = p.analysis?.verification ?? null;
+  const evidence = useMemo(
+    () => (occ && v ? evidenceRows(v, occ, patternLabel(occ.pattern), p.maxScore) : []),
+    [occ, v, p.maxScore],
+  );
+  const levels = useMemo(
+    () => (p.analysis && p.price ? levelRows(p.analysis, p.price, p.fmt) : []),
+    [p.analysis, p.price, p.fmt],
+  );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const flowNow = useMemo(() => flowRows(flow.flow), [flow.version]);
+  const walls = p.price ? optionRows(options.data ?? null, p.price, p.fmt) : [];
+  const checks = dataChecks({
+    now,
+    candleSource: p.candleSource,
+    candles: p.candles,
+    analysis: p.analysis,
+    analysisError: p.analysisError,
+    liveSource: p.liveSource,
+    liveAt: p.liveAt ?? 0,
+    flow: flow.flow,
+    flowError: flow.error ?? (flow.conn === "offline" ? "engine stream offline" : null),
+    options: options.data ?? null,
+    optionsError: options.error,
+  });
+  const bad = checks.filter((c) => c.state !== "ok").length;
+
+  return (
+    <div className={styles.desk} aria-label="Setup desk">
+      {occ && p.setup ? (
+        <Section title="Setup">
+          <div className={styles.setupHead}>
+            <b>
+              <span className={occ.direction === "long" ? styles.good : styles.bad}>
+                {occ.direction === "long" ? "▲" : "▼"}
+              </span>{" "}
+              {patternLabel(occ.pattern)}
+            </b>
+            <span className={styles.chip}>{p.setup.tf}</span>
+            <span className={styles.muted}>
+              {p.setup.tf === "1d"
+                ? monthDay(p.setup.closeTime - 1)
+                : monthDay(p.setup.closeTime, true)}
+            </span>
+            <button type="button" className={styles.link} onClick={p.onPatterns}>
+              Change
+            </button>
+          </div>
+          {(() => {
+            const st = setupStatus(occ);
+            return <div className={`${styles.status} ${TONE[st.tone]}`}>{st.text}</div>;
+          })()}
+          <ol className={styles.steps}>
+            {confirmationSteps(occ, p.maxScore, p.fmt).map((s) => (
+              <li key={s.label} className={styles[`step_${s.state}`]}>
+                <i aria-hidden="true">{STEP_ICON[s.state]}</i>
+                <span>
+                  <b>{s.label}</b>
+                  <small>{s.detail}</small>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className={styles.tags}>
+            {occ.checks.map((c) => (
+              <span
+                key={c.id}
+                className={c.passed ? styles.tagYes : styles.tagNo}
+                title={`${c.passed ? "✓" : "✗"} ${c.label}: ${c.detail}`}
+              >
+                {c.detail}
+              </span>
+            ))}
+          </div>
+          {v && (
+            <p className={`${styles.after} ${TONE[outcomeText(occ, v).tone]}`}>
+              Afterwards: {outcomeText(occ, v).text}
+            </p>
+          )}
+        </Section>
+      ) : (
+        <Section title="Setup">
+          <p className={styles.muted}>
+            {p.loading ? "Detecting patterns…" : "No pattern with 3+ checks in this history."}{" "}
+            <button type="button" className={styles.link} onClick={p.onPatterns}>
+              Patterns
+            </button>
+          </p>
+        </Section>
+      )}
+
+      {occ && v && (
+        <Section
+          title={`Verified on this chart · ${p.setup?.tf ?? ""}`}
+          hint="Measured by the engine (analysis/verify.py) on the candles this chart analyses"
+        >
+          <table className={styles.ev}>
+            <thead>
+              <tr>
+                <th scope="col">Group</th>
+                <th scope="col" title="Moved 1 ATR its way before 1 ATR against">
+                  Hit
+                </th>
+                <th scope="col" title="Wilson 95% range">
+                  95%
+                </th>
+                <th scope="col">n</th>
+              </tr>
+            </thead>
+            <tbody>
+              {evidence.map((r) => (
+                <tr
+                  key={r.id}
+                  className={r.id === "baseline" ? styles.base : r.mine ? styles.mine : undefined}
+                  title={`${r.hint}: ${r.verdict}`}
+                >
+                  <th scope="row">{r.label}</th>
+                  <td className={TONE[r.tone]}>{r.pct}</td>
+                  <td>{r.range}</td>
+                  <td>{r.record.n}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {(() => {
+            const mine = evidence.find((r) => r.id === "pattern");
+            return mine ? (
+              <p className={`${styles.verdict} ${TONE[mine.tone]}`}>This pattern: {mine.verdict}</p>
+            ) : null;
+          })()}
+          <p className={styles.foot}>
+            Hit = price moved {v.moveAtr} ATR the pattern&apos;s way before {v.moveAtr} ATR against
+            (within {v.horizon} candles, from the close where it was known). Break-even{" "}
+            {Math.round(v.breakEven * 100)}% before costs. {v.candles} candles, {v.open} still open.
+            Past behaviour on this coin, not a forecast.
+          </p>
+        </Section>
+      )}
+
+      {levels.length > 0 && (
+        <Section title="Levels now" hint="Intact zones and order blocks from the engine">
+          <Rows rows={levels} />
+        </Section>
+      )}
+
+      <Section
+        title="Order flow · last hour"
+        hint="Every venue the engine collects (Binance, OKX, Bybit, Coinbase, Delta)"
+      >
+        {flowNow.length ? (
+          <Rows rows={flowNow} />
+        ) : (
+          <p className={styles.muted}>
+            {flow.error ? `Engine: ${flow.error}` : "Waiting for the engine's flow…"}
+          </p>
+        )}
+      </Section>
+
+      {walls.length > 0 && (
+        <Section title="Options walls" hint="Open interest by strike, every venue, all expiries">
+          <Rows rows={walls} />
+        </Section>
+      )}
+
+      <Section
+        title={bad ? `Data check · ${bad} to look at` : "Data check · all live"}
+        hint="Where every number above comes from and how fresh it is"
+      >
+        <ul className={styles.checks}>
+          {checks.map((c) => (
+            <li key={c.label} className={styles[`check_${c.state}`]}>
+              <i aria-hidden="true">{CHECK_ICON[c.state]}</i>
+              <b>{c.label}</b>
+              <span>{c.detail}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <p className={styles.disclaimer}>
+        Observations and measured records, not advice. You decide the trade.
+      </p>
+    </div>
+  );
+};
+
+export default SetupDesk;

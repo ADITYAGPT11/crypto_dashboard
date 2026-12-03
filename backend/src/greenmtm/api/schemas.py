@@ -35,6 +35,59 @@ class CheckOut(Out):
     detail: str
 
 
+class RecordOut(Out):
+    """A measured record: n resolved, wins (reached / held), Wilson 95% range, break-even rate."""
+
+    n: int
+    wins: int
+    low: float
+    high: float
+    break_even: float
+
+
+class FollowOut(Out):
+    """The double confirmation (``analysis/follow_through.py``): 1st = 4+ checks, 2nd = a later
+    close beyond the signal candle on 1.5x volume within 10 candles."""
+
+    status: Literal["confirmed", "waiting", "lapsed", "invalid"]
+    #: Signal candle high (long) / low (short): the close has to get beyond it.
+    level: float
+    #: Open time of the candle that confirmed or invalidated, if any.
+    time: int | None = None
+    close: float | None = None
+    volume_x: float | None = None
+    first: bool
+    double: bool
+
+
+class OutcomeOut(Out):
+    """What happened next (``analysis/verify.py``): 1 ATR its way first (reached) or against
+    first (failed); null while open."""
+
+    outcome: Literal["reached", "failed"] | None = None
+    bars: int
+
+
+class VerificationOut(Out):
+    """Every pattern on this chart measured against every candle (``analysis/verify.py``).
+    ``wins`` = reached 1 ATR its way first; break-even 50% before costs."""
+
+    patterns: RecordOut
+    #: Key ``pattern|direction``.
+    by_pattern: dict[str, RecordOut]
+    #: Index = checklist score 0..6.
+    by_score: list[RecordOut]
+    first: RecordOut
+    double: RecordOut
+    baseline_long: RecordOut
+    baseline_short: RecordOut
+    candles: int
+    open: int
+    horizon: int
+    move_atr: float
+    break_even: float
+
+
 class OccurrenceOut(Out):
     pattern: str
     direction: Literal["long", "short"]
@@ -50,6 +103,8 @@ class OccurrenceOut(Out):
     #: Checklist items passed, 0 to ``CatalogOut.max_score`` (an observation, not a probability).
     score: int
     checks: list[CheckOut]
+    follow: FollowOut
+    result: OutcomeOut
     #: Volume trend while a flag, triangle or wedge formed; information, not a check.
     formation_volume: Literal["falling", "rising"] | None = None
 
@@ -117,6 +172,7 @@ class AnalysisOut(Out):
     order_blocks: list[OrderBlockOut]
     fvgs: list[FvgOut]
     structure: list[StructureOut]
+    verification: VerificationOut
 
 
 class ScannerItemOut(Out):
@@ -303,16 +359,6 @@ class ConfirmationOut(Out):
     entry: float | None
     stop: float | None
     outcome: Literal["win", "loss", "open"] | None
-
-
-class RecordOut(Out):
-    """Reached +1R before the stop: n resolved, wins, Wilson 95% range, break-even rate."""
-
-    n: int
-    wins: int
-    low: float
-    high: float
-    break_even: float
 
 
 class GapCandleOut(Out):

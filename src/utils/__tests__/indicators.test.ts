@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { atr, bollingerBands, ema, macd, rsi, sma, vwap, type CandleLike } from "../indicators";
+import { atr, ema, macd, rsi, sma, vwap, type CandleLike } from "../indicators";
 
 function candles(n: number, base = 100): CandleLike[] {
   return Array.from({ length: n }, (_, i) => {
@@ -102,28 +102,6 @@ describe("vwap", () => {
     expect(out[1]).toBeCloseTo(5 / 3, 10);
     // day 2 resets: only the day-2 candle contributes
     expect(out[2]).toBeCloseTo((20 + 10 + 20) / 3, 10);
-  });
-});
-
-describe("bollingerBands", () => {
-  it("middle equals SMA and bands are symmetric", () => {
-    const values = Array.from({ length: 30 }, (_, i) => Math.sin(i) * 10 + 100);
-    const out = bollingerBands(values, 20, 2);
-    const i = 25;
-    expect(out[i].middle).toBeCloseTo(sma(values, 20)[i], 10);
-    expect(out[i].upper - out[i].middle).toBeCloseTo(out[i].middle - out[i].lower, 10);
-    expect(out[i].upper).toBeGreaterThan(out[i].middle);
-    expect(Number.isNaN(out[10].upper)).toBe(true);
-  });
-
-  it("collapses when values are constant", () => {
-    const out = bollingerBands(
-      Array.from({ length: 25 }, () => 5),
-      20,
-      2,
-    );
-    expect(out[24].upper).toBeCloseTo(5, 10);
-    expect(out[24].lower).toBeCloseTo(5, 10);
   });
 });
 

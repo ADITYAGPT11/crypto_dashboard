@@ -15,6 +15,7 @@ from greenmtm.analysis.chart_patterns import detect_chart_patterns
 from greenmtm.analysis.checklist import Checklist, checker, formation_volume
 from greenmtm.analysis.confirmation import COMPOSITE_SESSIONS, ModelResult
 from greenmtm.analysis.confirmation import run as run_model
+from greenmtm.analysis.follow_through import FollowThrough, follow_through
 from greenmtm.analysis.indicators import atr
 from greenmtm.analysis.location import locate
 from greenmtm.analysis.orderflow import (
@@ -32,6 +33,7 @@ from greenmtm.analysis.smc import detect_fvgs, detect_structure
 from greenmtm.analysis.sweeps import detect_sweeps
 from greenmtm.analysis.trendlines import detect_trendline_patterns
 from greenmtm.analysis.types import Levels, Location, PatternHit
+from greenmtm.analysis.verify import Item, Verification, verify
 from greenmtm.analysis.zones import detect_zones
 from greenmtm.common.series import FloatArray, Series, mirror
 from greenmtm.orderflow.footprint import Footprint
@@ -44,6 +46,8 @@ class Occurrence:
     location: Location
     #: The setup checklist at confirmation (checklist.py): six yes/no facts, score 0-6.
     checklist: Checklist
+    #: The double confirmation's second step (follow_through.py).
+    follow: FollowThrough
     #: Volume trend while the pattern formed (flags, triangles, wedges); not a check.
     formation_volume: Literal["falling", "rising"] | None = None
 
@@ -55,6 +59,8 @@ class Analysis:
     level_series: Series
     occurrences: list[Occurrence]
     levels: Levels
+    #: What happened after each occurrence, against every candle (verify.py).
+    verification: Verification
 
 
 def detect_patterns(s: Series) -> list[PatternHit]:
@@ -96,10 +102,28 @@ def analyze(
     occurrences: list[Occurrence] = []
     for hit in found:
         location = locate(hit, s, float(a[hit.index]), lv_series, lv.zones, lv.order_blocks)
+        checklist = check(hit, location)
         occurrences.append(
-            Occurrence(hit, location, check(hit, location), formation_volume(s, hit))
+            Occurrence(
+                hit,
+                location,
+                checklist,
+                follow_through(s, hit, checklist.score),
+                formation_volume(s, hit),
+            )
         )
-    return Analysis(s, lv_series, occurrences, lv)
+    items = [
+        Item(
+            index=o.hit.index,
+            long=o.hit.direction == "long",
+            key=f"{o.hit.pattern}|{o.hit.direction}",
+            score=o.checklist.score,
+            first=o.follow.first,
+            double_at=o.follow.index if o.follow.double else None,
+        )
+        for o in occurrences
+    ]
+    return Analysis(s, lv_series, occurrences, lv, verify(s, items))
 
 
 # ------------------------------------------------------------------ order flow (M10)

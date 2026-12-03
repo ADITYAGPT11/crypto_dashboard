@@ -68,11 +68,14 @@ export interface ChartPrefs {
   scale: ScaleMode;
   /** Last viewed interval, kept across coins and reloads (as TradingView does). */
   viewTf: CandleInterval;
-  /** Right-hand watchlist panel open. */
+  /** Right-hand column open. */
   sidebar: boolean;
-  /** Right-hand ⚡ Order Flow panel open (takes the watchlist's place). */
-  flow: boolean;
+  /** Which tab the right-hand column shows: 🧭 Setup Desk, ⚡ Order Flow or the watchlist. */
+  panel: SidePanelId;
 }
+
+export type SidePanelId = "desk" | "flow" | "watchlist";
+const SIDE_PANELS: readonly SidePanelId[] = ["desk", "flow", "watchlist"];
 
 export const DEFAULT_CHART_PREFS: ChartPrefs = {
   favorites: ["15m", "1h", "4h", "1d"],
@@ -80,7 +83,7 @@ export const DEFAULT_CHART_PREFS: ChartPrefs = {
   scale: "normal",
   viewTf: "4h",
   sidebar: true,
-  flow: true,
+  panel: "desk",
 };
 
 export const CHART_PREFS_STORAGE_KEY = "chart:prefs";
@@ -96,7 +99,7 @@ export function parseChartPrefs(value: unknown): ChartPrefs {
     scale: (["normal", "log", "percent"] as const).find((m) => m === v.scale) ?? "normal",
     viewTf: CANDLE_INTERVALS.find((tf) => tf === v.viewTf) ?? DEFAULT_CHART_PREFS.viewTf,
     sidebar: typeof v.sidebar === "boolean" ? v.sidebar : true,
-    flow: typeof v.flow === "boolean" ? v.flow : true,
+    panel: SIDE_PANELS.find((x) => x === v.panel) ?? "desk",
   };
 }
 

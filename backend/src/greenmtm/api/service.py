@@ -135,7 +135,11 @@ class Service:
             ruleset=RULESET_VERSION,
             coverage=convert.coverage(cov),
             zone_coverage=convert.coverage(zcov),
-            occurrences=[convert.occurrence(s, o) for o in a.occurrences],
+            occurrences=[
+                convert.occurrence(s, o, r)
+                for o, r in zip(a.occurrences, a.verification.results, strict=True)
+            ],
+            verification=convert.verification(a.verification),
             **convert.levels(a),
         )
         with self._lock:

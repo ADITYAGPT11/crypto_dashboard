@@ -1,42 +1,54 @@
 # Project status
 
-_Last verified: 2026-12-02 · options walls + their record · rule set r16_
+_Last verified: 2026-12-03 · Phase 2: Setup Desk + verification · rule set r17_
 
 ## Phase
 
-**Simplified (2026-11-29, owner).** Three pages: **Dashboard** (market overview, market table,
-scanner, watchlist), **Chart** (one pattern at a time) and **Order Flow** (ATAS-style, M10).
-Crypto only. The **GreenMTM engine** (`backend/src/greenmtm/`, Python) owns every
-rule: patterns, zones, order blocks, the six-item checklist ("4/6"). No trade plan, no win-rate
-statistics, no execution.
+**Phase 2 · one tool (2026-12-03, owner).** Phase 1 (the pieces) is done. The **Chart** is the
+tool: one pattern drawn, the **🧭 Setup Desk** beside it. Also **Dashboard** and **Order Flow**
+(deep dive). Crypto only. The **GreenMTM engine** (`backend/src/greenmtm/`, Python) owns every
+rule: patterns, zones, order blocks, the "4/6" checklist, the follow-through (2×) and the
+verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
 
 ## Next up (details in `ROADMAP.md`)
 
-0. Owner: try the rebuilt **Order Flow** page (`/orderflow/BTC-USDT`) where Binance is
+0. Owner: open `/chart/BTC-USDT` → **🧭 Desk**: read the "Verified on this chart" table for a few
+   coins and timeframes; say which rows matter and which are noise.
+1. Pooled verification over the 10 coins × 2 years, out-of-sample split, costs (Phase 3).
+2. Desk under 1000 px (phones) and on the Order Flow page.
+3. Owner: try the rebuilt **Order Flow** page (`/orderflow/BTC-USDT`) where Binance is
    reachable: OI should say "Binance" and Binance liquidations should be live. The first open of a
    coin downloads 12 days of Binance ticks (BTC ≈ 25 MB a day) in the background.
-1. Owner: try the new symbol search and the one-pattern chart on live data.
-2. Owner: run `npm start` where Binance is reachable; check the heatmap recorder goes live.
-3. Owner: run `npm start` 24/7 so the wall record fills (weeks for n 30), or pick a source of
+4. Owner: run `npm start` 24/7 so the wall record fills (weeks for n 30), or pick a source of
    historical OI by strike.
-4. Measure the double-confirmation rule (backtest + Wilson range) before calling it an edge.
 5. Verify Delta funding-rate units.
 
-## Health (2026-12-02)
+## Health (2026-12-03)
 
-| Check               | State                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------- |
-| `npm run check`     | ✅                                                                                    |
-| `npm test`          | ✅ 319 tests, 39 files                                                                |
-| `npm run build`     | ✅                                                                                    |
-| `npm run api:check` | ✅ 277 tests                                                                          |
-| App in Chromium     | ✅ Dashboard, Chart, search at 1440 px and 400 px (no sideways scroll)                |
-| Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX |
-| Double-confirm      | ✅ `confirm.py` ran against the local engine (BTC 4h, ETH 1d)                         |
-| Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`      |
+| Check               | State                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `npm run check`     | ✅                                                                                        |
+| `npm test`          | ✅ 332 tests, 40 files                                                                    |
+| `npm run build`     | ✅                                                                                        |
+| `npm run api:check` | ✅ 293 tests                                                                              |
+| App in Chromium     | ✅ Chart + 🧭 Desk live (BTC, ETH 4h) at 1440 px; 400 px no sideways scroll (Desk hidden) |
+| Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX     |
+| Double-confirm      | ✅ rule in the engine (r17); `confirm.py` reads `/analysis` (BTC 4h)                      |
+| Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`          |
 
 ## What exists
 
+- **🧭 Setup Desk** (Chart, right column tab; tabs 🧭 Desk · ⚡ Flow · ☰ Watchlist, toolbar
+  buttons too): the selected pattern with its checks and **double confirmation** (1st 4+ checks,
+  2nd follow-through close on 1.5× volume within 10 candles; waiting / lapsed / invalid),
+  "afterwards" (1 ATR its way or against first), **Verified on this chart** (this pattern, this
+  score, 4+ checks, double confirmed, any candle: hit %, Wilson 95%, n, verdict vs break-even 50%
+  and vs the control), **Levels now** (nearest intact zone / order block, last BOS / CHoCH),
+  **Order flow · last hour** (perp and spot Δ over every venue, OI change, mean funding,
+  liquidations), **Options walls**, **Data check** (candles, engine coverage, live price, flow
+  venues, options: source + age, ✓ / ! / ✗). Pattern rows show **2×** and ✓ / ✗ / ·; the
+  Dashboard scanner shows 2×. Engine: `analysis/follow_through.py`, `analysis/verify.py` (r17),
+  in every `/analysis` response (`occurrence.follow`, `occurrence.result`, `verification`).
 - **Dashboard** (`/`), top to bottom: market overview for the 10 research coins (search ⌘K
   opens the symbol search, sentiment, movers, correlation, liquidations, regime, data health);
   **market table** (your coins × Binance / Delta / OKX, spot + perp, live price, 24 h change,
@@ -104,8 +116,10 @@ statistics, no execution.
 1. **Binance REST and spot WebSocket refuse the dev sandbox** (HTTP 451, Binance's geo rule).
    In the sandbox: candles from the archive (up to a day behind), search lists only OKX + Delta,
    Binance spot prices show "–". Not an issue where Binance is reachable.
-2. **The checklist and the double confirmation are not measured**: observations, not
-   probabilities.
+2. **Verification is per chart only** (one coin, one timeframe, the candles on screen): most
+   verdicts read "too few" or "no edge shown"; no out-of-sample split, no costs, no multiple-
+   testing correction yet (Phase 3). First read: BTC 4h double confirmed 55% (46–64%, n 113)
+   vs any candle long 48%. The Desk hides under 1000 px.
 3. Order-book heatmap, Book tab and liquidity Read add Binance + OKX + Bybit + Coinbase (spot,
    USD) + Delta within ±2% of mid, all from the engine; Delta is USD-quoted and its shown book is
    deep for its size (BTC ~$100M+ within 1% vs ~$50M open interest): quotes, not positions.
@@ -120,6 +134,12 @@ statistics, no execution.
    verified live (sandbox 451).
 
 ## History
+
+- 2026-12-03 · **Phase 2: one tool** (owner): cleanup first (M1–M9 specs, mind map, Phase 1 UX
+  doc + 2 PNGs, `.idx/`, QuestDB / monorepo target removed; 7 dead functions / constants;
+  ROADMAP and ARCHITECTURE rewritten). Then: double confirmation moved into the engine
+  (`follow_through.py`), every shown pattern measured (`verify.py`), r17; 🧭 Setup Desk on the
+  Chart; 2× and ✓ / ✗ on pattern rows and the scanner; `double-confirm` skill reads the engine.
 
 - 2026-12-02 · **Wall record** (owner: measure price at the walls): `analysis/wall_record.py`
   (r16), `options/record.py` (OKX 1m → 5m), `/api/v1/options/{symbol}/record`, Options tab

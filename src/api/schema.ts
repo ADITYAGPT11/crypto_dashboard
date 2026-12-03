@@ -15,6 +15,7 @@ export interface AnalysisOut {
   orderBlocks: OrderBlockOut[];
   fvgs: FvgOut[];
   structure: StructureOut[];
+  verification: VerificationOut;
 }
 
 export interface BackfillOut {
@@ -181,6 +182,16 @@ export interface FlowVenueOut {
   perpPx?: number | null;
 }
 
+export interface FollowOut {
+  status: "confirmed" | "waiting" | "lapsed" | "invalid";
+  level: number;
+  time?: number | null;
+  close?: number | null;
+  volumeX?: number | null;
+  first: boolean;
+  double: boolean;
+}
+
 export interface FpBarOut {
   t: number;
   end: number;
@@ -249,6 +260,8 @@ export interface OccurrenceOut {
   lines: LineOut[];
   score: number;
   checks: CheckOut[];
+  follow: FollowOut;
+  result: OutcomeOut;
   formationVolume?: "falling" | "rising" | null;
 }
 
@@ -337,6 +350,11 @@ export interface OrderflowOut {
   asOf?: number;
 }
 
+export interface OutcomeOut {
+  outcome?: "reached" | "failed" | null;
+  bars: number;
+}
+
 export interface PatternOut {
   id: string;
   label: string;
@@ -407,6 +425,21 @@ export interface StructureOut {
   level: number;
   swingTime: number;
   time: number;
+}
+
+export interface VerificationOut {
+  patterns: RecordOut;
+  byPattern: Record<string, RecordOut>;
+  byScore: RecordOut[];
+  first: RecordOut;
+  double: RecordOut;
+  baselineLong: RecordOut;
+  baselineShort: RecordOut;
+  candles: number;
+  open: number;
+  horizon: number;
+  moveAtr: number;
+  breakEven: number;
 }
 
 export interface WallRecordOut {

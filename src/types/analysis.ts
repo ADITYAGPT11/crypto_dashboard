@@ -8,7 +8,6 @@ import type { CheckOut, FvgOut, OccurrenceOut, OrderBlockOut, ZoneOut } from "..
 /** A pattern id from the backend's catalogue (`/api/v1/patterns`), e.g. "doubleBottom". */
 export type PatternId = string;
 export type Direction = OccurrenceOut["direction"];
-export type SetupLocation = OccurrenceOut["location"];
 /** One item of a setup's checklist (location, RSI, volume, VWAP, ATR, Supertrend). */
 export type SetupCheck = CheckOut;
 

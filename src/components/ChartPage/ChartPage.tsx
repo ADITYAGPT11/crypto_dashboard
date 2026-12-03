@@ -43,6 +43,7 @@ import { useDepthHistory } from "../../custom-hooks/useDepthHistory";
 import {
   CHART_PREFS_STORAGE_KEY,
   pricePrecision,
+  type SidePanelId,
   loadJson,
   parseChartPrefs,
   saveJson,
@@ -59,6 +60,7 @@ import DetectionSettings, { detectionSummary } from "./DetectionSettings";
 import PatternRows, { type Found } from "./PatternRows";
 import WatchlistPanel from "./WatchlistPanel";
 import FlowPanel from "../FlowPanel";
+import SetupDesk from "../SetupDesk";
 import type { ConfirmationOut } from "../../api/schema";
 import { useOrderflow, type OrderflowQuery } from "../../custom-hooks/useAnalysisApi";
 import { useLiveTrades } from "../../custom-hooks/useLiveTrades";
@@ -281,7 +283,8 @@ const ChartPage: React.FC = () => {
   // the footprint with history (1m–1h). Other intervals use the panel's 1h analysis and the
   // browser's live-only footprint.
   const engineTf = FLOW_TFS.has(viewTf);
-  const flowRes = useOrderflow(prefs.flow || layers.footprint ? symbol : null, {
+  const flowOpen = prefs.sidebar && prefs.panel === "flow";
+  const flowRes = useOrderflow(flowOpen || layers.footprint ? symbol : null, {
     ...FLOW_QUERY,
     bars: engineTf ? (viewTf as OrderflowQuery["bars"]) : "1h",
   });
@@ -313,8 +316,8 @@ const ChartPage: React.FC = () => {
     };
   }, [engineFp, flowData, flowTrades, liveFootprint, viewTf]);
   const lines = useMemo(
-    () => (prefs.flow && flowData ? flowLines(flowData, pickedHere) : null),
-    [prefs.flow, flowData, pickedHere],
+    () => (flowOpen && flowData ? flowLines(flowData, pickedHere) : null),
+    [flowOpen, flowData, pickedHere],
   );
   // Recorded history (analysis service) followed by this tab's live samples.
   const depthSamples = useMemo(
@@ -335,6 +338,12 @@ const ChartPage: React.FC = () => {
   const fixedPrice = (v: number) => v.toFixed(precision);
   const isNow = (f: Found) =>
     (analyses.get(f.tf)?.coverage.last ?? 0) - f.occ.time < 3 * TF_MS[f.tf];
+  /** Open the right-hand column on `panel`, or close it when that tab is already showing. */
+  const togglePanel = (panel: SidePanelId) =>
+    patchPrefs(
+      prefs.sidebar && prefs.panel === panel ? { sidebar: false } : { sidebar: true, panel },
+    );
+  const deskAnalysis = selected ? (analyses.get(selected.tf) ?? null) : selAnalysis;
 
   return (
     <main className={styles.tv} ref={tvRef}>
@@ -365,8 +374,10 @@ const ChartPage: React.FC = () => {
           patternsSummary={detectionSummary(config, catalog ?? null)}
           onPatterns={() => setSheet("patterns")}
           onScreenshot={screenshot}
-          flowOn={prefs.flow}
-          onOrderflow={() => patchPrefs({ flow: !prefs.flow })}
+          flowOn={flowOpen}
+          onOrderflow={() => togglePanel("flow")}
+          deskOn={prefs.sidebar && prefs.panel === "desk"}
+          onDesk={() => togglePanel("desk")}
           onFullscreen={() => void chartCardRef.current?.requestFullscreen?.()}
         />
         <div className={styles.tvBody}>
@@ -418,27 +429,88 @@ const ChartPage: React.FC = () => {
               </div>
             )}
           </div>
-          {prefs.flow && (
-            <FlowPanel
-              symbol={symbol}
-              data={flowData}
-              error={flowRes.error}
-              price={live ? live.close : (last?.close ?? null)}
-              picked={pickedHere}
-              onPick={(c) => setPicked(c ? { symbol, c } : null)}
-              footprint={layers.footprint}
-              onFootprint={() => setOverlays({ ...overlays, footprint: !overlays.footprint })}
-              onClose={() => patchPrefs({ flow: false })}
-            />
-          )}
-          {prefs.sidebar && !prefs.flow && (
-            <WatchlistPanel
-              symbols={watchlist}
-              current={symbol}
-              candles={watchCandles}
-              onAdd={() => setAdding(true)}
-              onRemove={(s) => setWatchlist(watchlist.filter((x) => x !== s))}
-            />
+          {prefs.sidebar && (
+            <div className={styles.rail}>
+              <div className={styles.railTabs} role="tablist" aria-label="Side panel">
+                {(
+                  [
+                    [
+                      "desk",
+                      "🧭 Desk",
+                      "Setup Desk: the selected pattern, its double confirmation, what was measured, levels, flow, options and a data check",
+                    ],
+                    [
+                      "flow",
+                      "⚡ Flow",
+                      "Order flow: what's happening now, the latest level test, 4/4 setups, tape and DOM",
+                    ],
+                    ["watchlist", "☰ Watchlist", "Your coins: last price and 24 h change"],
+                  ] as const
+                ).map(([id, label, title]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={prefs.panel === id}
+                    title={title}
+                    onClick={() => patchPrefs({ panel: id })}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={styles.railClose}
+                  aria-label="Close side panel"
+                  onClick={() => patchPrefs({ sidebar: false })}
+                >
+                  ✕
+                </button>
+              </div>
+              {prefs.panel === "desk" && (
+                <SetupDesk
+                  symbol={symbol}
+                  setup={
+                    selected
+                      ? { occ: selected.occ, tf: selected.tf, closeTime: selected.closeTime }
+                      : null
+                  }
+                  analysis={deskAnalysis}
+                  analysisError={analysisError}
+                  loading={analysisLoading}
+                  maxScore={catalog?.maxScore ?? 6}
+                  price={live ? live.close : (last?.close ?? null)}
+                  fmt={fixedPrice}
+                  candles={candles.length}
+                  candleSource={view.source}
+                  liveSource={liveFeed.source}
+                  liveAt={liveFeed.at}
+                  onPatterns={() => setSheet("patterns")}
+                />
+              )}
+              {prefs.panel === "flow" && (
+                <FlowPanel
+                  symbol={symbol}
+                  data={flowData}
+                  error={flowRes.error}
+                  price={live ? live.close : (last?.close ?? null)}
+                  picked={pickedHere}
+                  onPick={(c) => setPicked(c ? { symbol, c } : null)}
+                  footprint={layers.footprint}
+                  onFootprint={() => setOverlays({ ...overlays, footprint: !overlays.footprint })}
+                  onClose={() => patchPrefs({ sidebar: false })}
+                />
+              )}
+              {prefs.panel === "watchlist" && (
+                <WatchlistPanel
+                  symbols={watchlist}
+                  current={symbol}
+                  candles={watchCandles}
+                  onAdd={() => setAdding(true)}
+                  onRemove={(s) => setWatchlist(watchlist.filter((x) => x !== s))}
+                />
+              )}
+            </div>
           )}
         </div>
         <RangeBar
@@ -459,10 +531,8 @@ const ChartPage: React.FC = () => {
           scale={prefs.scale}
           onScale={(scale) => patchPrefs({ scale })}
           onReset={() => chartHandle.current?.reset()}
-          sidebar={prefs.sidebar && !prefs.flow}
-          onSidebar={() =>
-            patchPrefs(prefs.flow ? { flow: false, sidebar: true } : { sidebar: !prefs.sidebar })
-          }
+          sidebar={prefs.sidebar && prefs.panel === "watchlist"}
+          onSidebar={() => togglePanel("watchlist")}
         />
       </div>
 

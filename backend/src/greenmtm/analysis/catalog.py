@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: Bump when ANY detector, location or checklist rule or threshold changes.
-RULESET_VERSION = "2026.12-r16"
+RULESET_VERSION = "2026.12-r17"
 
 Kind = Literal["chart", "candlestick"]
 Bias = Literal["long", "short", "either"]
@@ -293,5 +293,4 @@ CATALOG: tuple[PatternSpec, ...] = (
     ),
 )
 
-SPECS: dict[str, PatternSpec] = {p.id: p for p in CATALOG}
 PATTERN_IDS: tuple[str, ...] = tuple(p.id for p in CATALOG)

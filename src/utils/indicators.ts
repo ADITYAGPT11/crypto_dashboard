@@ -186,29 +186,6 @@ function utcDay(ts: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// Bollinger Bands
-// ---------------------------------------------------------------------------
-
-export interface BollingerPoint {
-  upper: number;
-  middle: number;
-  lower: number;
-}
-
-/** Bollinger Bands (middle = SMA, ± mult·stdev over `period`). */
-export function bollingerBands(values: number[], period = 20, mult = 2): BollingerPoint[] {
-  const mids = sma(values, period);
-  return aligned(values.length, (i) => {
-    const mid = mids[i];
-    if (!Number.isFinite(mid)) return { upper: nan, middle: nan, lower: nan };
-    let variance = 0;
-    for (let k = i - period + 1; k <= i; k++) variance += (values[k] - mid) ** 2;
-    const sd = Math.sqrt(variance / period);
-    return { upper: mid + mult * sd, middle: mid, lower: mid - mult * sd };
-  });
-}
-
-// ---------------------------------------------------------------------------
 // ATR (Wilder's smoothing) — single-pass, iterative
 // ---------------------------------------------------------------------------
 

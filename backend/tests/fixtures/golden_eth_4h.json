@@ -1,5 +1,5 @@
 {
- "ruleset": "2026.12-r16",
+ "ruleset": "2026.12-r17",
  "candles": 2190,
  "hits": {
   "ascendingTriangle|openSpace": 5,
@@ -99,5 +99,28 @@
  "zones": 94,
  "orderBlocks": 133,
  "fvgs": 299,
- "structureBreaks": 148
+ "structureBreaks": 148,
+ "follow": {
+  "confirmed|double=False": 83,
+  "confirmed|double=True": 43,
+  "invalid|double=False": 66,
+  "lapsed|double=False": 97
+ },
+ "verify": {
+  "patterns": "134/286",
+  "first": "46/107",
+  "double": "16/43",
+  "baselineLong": "1121/2154",
+  "baselineShort": "1008/2154",
+  "byScore": [
+   "3/9",
+   "23/39",
+   "30/60",
+   "32/71",
+   "36/71",
+   "7/30",
+   "3/6"
+  ],
+  "open": 3
+ }
 }

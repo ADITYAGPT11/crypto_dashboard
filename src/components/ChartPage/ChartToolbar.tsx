@@ -80,6 +80,9 @@ interface Props {
   onOrderflow: () => void;
   /** The ⚡ Order Flow panel is open. */
   flowOn: boolean;
+  /** The 🧭 Setup Desk is open. */
+  deskOn: boolean;
+  onDesk: () => void;
 }
 
 /** Live-tick status: which exchange draws the forming candle, or that nothing arrives. */
@@ -282,6 +285,15 @@ const ChartToolbar: React.FC<Props> = (p) => {
       </button>
 
       <span className={styles.grow} />
+      <button
+        type="button"
+        className={styles.tbBtn}
+        onClick={p.onDesk}
+        aria-pressed={p.deskOn}
+        title="Setup Desk: the selected pattern, its double confirmation, what was measured on this chart, levels, flow, options and a data check"
+      >
+        🧭 Desk
+      </button>
       <button
         type="button"
         className={styles.tbBtn}

@@ -34,9 +34,3 @@ def last_closed_open(now_ms: int, tf: Timeframe) -> int:
     """Open time of the most recent candle that has fully closed at ``now_ms``."""
     ms = TF_MS[tf]
     return (now_ms // ms) * ms - ms
-
-
-def next_close(time_ms: int, tf: Timeframe) -> int:
-    """Close time of the candle forming at ``time_ms``."""
-    ms = TF_MS[tf]
-    return (time_ms // ms) * ms + ms

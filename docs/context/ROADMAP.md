@@ -1,150 +1,72 @@
-# Roadmap: from live dashboard to trade confirmations
+# Roadmap
 
-Module specs live in `docs/product/modules/`. Each phase ends with something **measurable**.
-Tick boxes as work lands; delete finished phases' detail once they're summarised in `STATUS.md`.
+One tool, built in small measured steps. Each phase ends with something **measurable**.
+Older plans (QuestDB, monorepo, M1–M9 specs, mind map) were dropped on 2026-12-03: see git
+history and `DECISIONS.md`.
 
 ```mermaid
 flowchart LR
-  P0["P0 Stabilise browser app<br/>M1 · M9 🚧"] --> P1["P1 Backend + history<br/>M1 M2"]
-  P1 --> P2["P2 Research + backtest<br/>M3"]
-  P2 --> P3["P3 Signals<br/>M4 · M9"]
-  P3 --> P4["P4 Forward test<br/>M5"]
-  P1 --> P5["P5 News impact<br/>M6"]
-  P4 --> P6["P6 Risk + confirmations<br/>M7 · M8"]
-  P5 --> P6
+  P1["Phase 1 ✅<br/>chart · patterns · order flow · options"] --> P2["Phase 2 🚧<br/>one tool: Setup Desk<br/>+ verification"]
+  P2 --> P3["Phase 3<br/>measure for real<br/>pooled · out-of-sample · costs"]
+  P3 --> P4["Phase 4<br/>forward record<br/>+ alerts"]
+  P4 --> P5["Phase 5<br/>risk + confirmations"]
 ```
 
-## Phase 0 · Stabilise the browser app (current)
+## Phase 1 · The pieces ✅ (2026-10 → 2026-12-02)
 
-- [x] Fix the runtime crash (`CANDLE_INTERVALS` / `setActiveInterval` undefined in `MainContainer`)
-- [x] Fix the remaining type errors (missing imports in `AlertService`/`AlertEngine`,
-      `CandleService.fetchCandles` in `ChartPanel`)
-- [x] Delete dead files and the unused `@electric-sql/pglite` dependency
-- [x] Backend prototype starts and passes type-check + lint (prototype removed 2026-11-29)
-- [x] Test runner: Vitest via Vite+, 191 tests (master, 2026-10-25)
-- [x] CI: GitHub Action (`.github/workflows/ci.yml`) runs check, tests, build and the backend bundle on each PR
-- [x] Fix symbol filter dropping JUP/SUPER etc. (`toCanonicalSymbols` in `symbolUtils`)
-- [x] Unsubscribe price/funding streams on symbol removal (all three adapters)
-- [x] Exchange badge shows `down` after 3 failed reconnects in a row (`utils/connectionState`)
-- [x] Label Delta instruments as USD; never mix with USDT silently (spread panel compares USDT only)
-- [ ] Verify Delta funding-rate units against the docs (tagged "units unverified" until then)
+Dashboard (market table, scanner, overview), Chart (TradingView-style, one pattern at a time,
+symbol search), GreenMTM engine (patterns, zones, order blocks, six-item checklist), Order Flow
+(footprint, CVD, heatmap, OI, liquidations, 5 venues, 4/4 model with its record), options walls
+with their record. Details: `STATUS.md`.
 
-**Exit:** app loads with no errors; `npm run build` and CI green; STATUS issues 1–5 closed.
+## Phase 2 · One advanced tool (current)
 
-> The old module roadmap from `agent-docs/projectNotes.txt` (Modules 0–11) is folded in here:
-> 0–6 ≈ done (see STATUS); 7 Telegram → P6 alerts; 8 history/replay → P1 + P2; 9 liquidity
-> heatmap and 10 derivatives stats → Parking lot / P2 features; 11 reliability → every phase's exit.
+Goal: everything about a setup in one place, and every claim on screen **verified**.
 
-## Phase 1a · Dashboard + Chart workspace in the browser ✅ (2026-11-01)
+- [x] Engine owns the double confirmation (`analysis/follow_through.py`, r17); the skill reads it
+- [x] Engine measures every pattern it shows (`analysis/verify.py`, r17): 1 ATR its way first vs
+      against, per pattern, per score, 4+ checks, double confirmed, against every candle
+- [x] 🧭 **Setup Desk** on the Chart: setup + double confirmation, "verified on this chart" table,
+      levels, multi-venue flow, options walls, data check (source + freshness of every number)
+- [x] Pattern rows and the scanner show 2× (double) and ✓ / ✗ (what happened afterwards)
+- [ ] Desk on phones (today the right column hides under 1000 px)
+- [ ] Desk reads from the Order Flow page too (same column there)
 
-- [x] Analysis engine in `src/utils/`: volume profile, zones, double bottom / bullish engulfing /
-      hammer, outcome resolution, setup statistics with Wilson range and break-even verdict
-- [x] `HistoryService` (Binance public REST) + multi-coin scan
-- [x] Dashboard (setup scanner, setup performance table, pipeline, watchlist)
-- [x] Chart workspace (Lightweight Charts, overlays, setup card, volume levels, zones)
-- [x] Pattern stats, Risk calculator, Alerts screens (designs in `docs/product/ux/reference/`)
-- [x] Dashboard v2 market overview (bubbles, sentiment, monitor, correlation, liquidations,
-      volatility regime, sessions, movers, data health)
-- [x] Product name: GreenMTM (logo removed 2026-11-29)
-- [x] Chart detection settings (simplified 2026-11-21 to one timeframe choice for chart patterns), multi-timeframe overlay,
-      background stats per context
-- [x] Level source applied to Dashboard and Pattern stats (Alerts use same-timeframe levels)
-- [ ] Versioned rule presets (v2 editing, labelled exploratory until tested out-of-sample)
-- [x] TradingView-style chart: timeframes, chart types, indicators + panes, drawing tools
-- [x] Candlestick patterns in the analysis service (10, both directions; in-house since r5)
-- [x] Bull flag and inverse head and shoulders (in-house)
-- [x] Triangles (ascending, descending, symmetrical) and wedges; bearish twins of every pattern
+**Exit:** the owner can open one coin and see setup, evidence, context and data health without
+switching pages.
 
-## Phase 1 · Backend + history (M1, M2)
+## Phase 3 · Measure for real
 
-- [x] Decide backend stack: Python 3.12 + FastAPI + QuestDB (see DECISIONS, ARCHITECTURE)
-- [x] Scaffold `backend/` with uv (FastAPI, tests, CI job) (2026-11-04; rule set 2026-11-11)
-- [ ] Monorepo layout per `ARCHITECTURE.md`: move frontend to `apps/web`
-- [ ] Collector service: Binance + OKX (+ Delta) via CCXT; health + gap detection
-- [ ] `infra/docker-compose.yml`: QuestDB + backend + web
-- [ ] QuestDB tables: candles 1m, funding, OI
-- [ ] Backfill job: 2 years of the top 20 USDT pairs
-- [ ] Data quality report (gaps, dupes, outliers)
-- [x] Detectors (deterministic, versioned, unit-tested): candlestick and chart patterns,
-      demand/supply zones, order blocks, FVG, BOS/CHoCH (`backend/src/greenmtm/analysis`)
-- [x] Setup history engine: pattern × direction × location → outcome, n, Wilson 95% range,
-      break-even, expectancy; per coin and pooled (background job, 1–2 years)
-- [ ] Random-entry baseline per setup (same stop/target distances)
-- [ ] API: `/candles`, `/indicators`, `/patterns`, `/zones`, `/volume-profile`, `/scanner/now`,
-      `/setups`, `/setups/{id}/history`, `/alerts`, `/coverage`, `/quality`, `/backfill`, `/health`
-- [ ] Phase 1 UI per `docs/product/ux/PHASE1_UX.md`, in priority order: **Dashboard** (setup
-      scanner), **Chart workspace** (Lightweight Charts + indicators, patterns, zones, volume
-      levels, setup card), Pattern stats, Risk calculator, Alerts, Research data
-- [ ] Server-side setup alerts + Telegram delivery (Node prototype removed 2026-11-29; build in Python)
+- [ ] Pooled record: the same verification over the 10 research coins × 2 years (background job)
+- [ ] Out-of-sample split (year 1 / year 2) and a multiple-testing correction (FDR) on verdicts
+- [ ] Costs: fees + slippage in the break-even line
+- [ ] Research harness in `backend/src/greenmtm/research/` (re-run any study with one command)
 
-**Exit:** 7 days of unattended collection; < 0.1 % gaps after backfill; Phase 1 UI acceptance
-criteria met.
+**Exit:** each verdict on the Desk names its sample, its split and its after-cost break-even.
 
-## Phase 2 · Research + backtest (M3)
+## Phase 4 · Forward record + alerts
 
-- [ ] Feature library (TA, funding percentile, basis, OI change, regime)
-- [ ] Multiple-testing correction on the verdict (Bonferroni or FDR across every setup tested;
-      from PR #6: on a random walk the uncorrected 95% rule flagged 2 of 146 patterns as edges)
-- [ ] Vectorised screener + event-driven backtester with the shared cost model
-- [ ] Strategy report generator (HTML) + gate checker
-- [ ] Research journal: every hypothesis and result logged, including failures
-- [ ] First 3 hypotheses tested (funding extremes, breakout+vol, basis reversion)
+- [ ] Log every double confirmation as it happens (never edited), compare with the backtest band
+- [ ] Server-side alerts (Telegram) for double confirmations, with the record attached
+- [ ] Run the engine 24/7 (fills the wall record, flow history, forward log)
 
-**Exit:** ≥ 1 strategy passes the gate in `M3-research-backtest.md`.
+**Exit:** ≥ 30 forward cases per promoted setup, inside the backtest's 95% band.
 
-## Phase 3 · Signal engine (M4) + UI
+## Phase 5 · Risk + confirmations
 
-- [ ] Strategy runtime shared with the backtester (parity test)
-- [ ] Signals table + API; Strategies and Confirmations screens (paper only)
-- [ ] Upgrade the spread panel to fee- and USD/USDT-aware basis/spread calculations
-- [ ] Add TanStack Query for API data on the new screens (plain `fetch` until then)
+- [ ] Position sizing, exposure and loss limits (veto any setup)
+- [ ] Confirmation card only for setups whose after-cost range is above break-even out of sample
 
-**Exit:** live signals match replayed backtest entries 1:1.
-
-## Phase 4 · Forward test (M5)
-
-- [ ] Paper ledger for every signal and veto; drift detection + auto-pause
-
-**Exit:** ≥ 30 forward trades per promoted strategy inside the backtest 95 % band.
-
-## Phase 5 · News impact (M6), can run in parallel after P1
-
-- [ ] Ingest news + calendar + exchange announcements; classify
-- [ ] Event-study per category; impact rules
-
-**Exit:** measured improvement (or none) of news filtering, documented.
-
-## Phase 6 · Risk + confirmations (M7, M8)
-
-- [ ] Risk manager with all veto paths unit-tested
-- [ ] Calibrated confidence + confirmation cards + alerts (Telegram)
-- [ ] Monthly calibration report
-
-**Exit:** confirmations live; calibration within ± 5 %.
+**Exit:** confirmations live; calibration within ± 5%.
 
 ## Parking lot (ideas, not scheduled)
 
-- Options walls, next: gamma-weighted walls (GEX from each venue's IV), max pain, Binance options
-  (`eapi`, per-expiry OI calls), a Read in the Reads tab. The wall record exists (r16) but needs
-  weeks of the engine running (or historical OI by strike) to reach n 30.
-
-- Research harness in the repo (`backend/src/greenmtm/research/`): the filter and exit studies of
-  2026-11-18 (momentum / volume / trend filters, 11 exits, random-entry control, year split) as
-  a CLI, so any rule change can be re-measured the same way.
-- Owner decision (rule change, new `RULESET_VERSION`): skip setups whose reward / risk is under
-  0.5 (2026-11-18 sample: 89 of 453 double bottoms/tops). Targets already passed at entry are
-  skipped since r5.
-- Order-book features for research: full depth needs snapshot + diff sync (today: top-20 partial book).
-- Liquidity heatmap (old Module 9); candidate renderer: nazmiefearmutcu/flowmap (see TOOLING).
-- Order-flow toolkit, free rebuild of paid tools (DeepCharts, Bookmap, CoinGlass, LuxAlgo); order and
-  method in `docs/product/COMPETITORS.md` §4: delta/CVD + big trades → footprint → recorded heatmap →
-  liquidations, OI, estimated liquidation map → absorption / stop-run / iceberg as measured context →
-  rule builder + backtester. Supersedes the old Module 10 derivatives-stats idea.
-  Step 1 ✅ 2026-11-17 (delta, CVD, big trades on the chart; measured as setup context, r2).
-  Step 2 ✅ 2026-11-17 (live footprint layer). Step 3 ✅ 2026-11-17 (depth recorder, heatmap
-  history). Next: step 4, liquidations + OI/funding + estimated liquidation map.
-- Angel One / Indian equities (removed in `4350c71`).
-- Auto-execution, only after Phase 4/6 evidence justifies it.
-- Top news panel (needs a source: backend-fetched RSS or a free CryptoPanic key, owner to approve).
-- Browser push notifications and quiet hours for setup alerts.
-- ML models (gradient boosting on features) as a _filter_ on rule-based signals, never a black box.
+- Options: gamma-weighted walls (GEX), max pain, Binance options, a Read in the Reads tab.
+- Owner decision (rule change): skip setups whose reward / risk is under 0.5.
+- Order-book features for research (full depth needs snapshot + diff sync).
+- Estimated liquidation map; absorption / stop-run / iceberg as measured context.
+- Top news panel (needs a source: backend RSS or a free key, owner to approve).
+- Browser push notifications and quiet hours.
+- ML as a _filter_ on rule-based signals, never a black box.
+- Auto-execution, only after Phase 4/5 evidence justifies it.
+- Verify Delta funding-rate units against the docs.

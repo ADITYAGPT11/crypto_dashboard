@@ -142,6 +142,38 @@ const PatternRows: React.FC<Props> = (p) => {
                 >
                   {f.occ.score}/{f.occ.checks.length}
                 </span>
+                <span
+                  className={f.occ.follow.double ? styles.dbl : `${styles.dbl} ${styles.dblOff}`}
+                  title={
+                    f.occ.follow.double
+                      ? "Double confirmed: 4+ checks and a later close beyond the signal candle on 1.5× volume"
+                      : `Not double confirmed (follow-through ${f.occ.follow.status})`
+                  }
+                >
+                  2×
+                </span>
+                <span
+                  className={
+                    f.occ.result.outcome === "reached"
+                      ? styles.resYes
+                      : f.occ.result.outcome === "failed"
+                        ? styles.resNo
+                        : styles.resOpen
+                  }
+                  title={
+                    f.occ.result.outcome === "reached"
+                      ? `Afterwards: moved 1 ATR its way first (${f.occ.result.bars} candles)`
+                      : f.occ.result.outcome === "failed"
+                        ? `Afterwards: moved 1 ATR against first (${f.occ.result.bars} candles)`
+                        : "Afterwards: still open (neither 1 ATR side yet)"
+                  }
+                >
+                  {f.occ.result.outcome === "reached"
+                    ? "✓"
+                    : f.occ.result.outcome === "failed"
+                      ? "✗"
+                      : "·"}
+                </span>
               </button>
             </li>
           );
@@ -155,8 +187,9 @@ const PatternRows: React.FC<Props> = (p) => {
         <div className={styles.rowFoot}>
           <span>
             Drawn: <b>{patternLabel(sel.pattern)}</b> on {sel.tf}, {sel.occ.score} of{" "}
-            {sel.occ.checks.length} checks . A checklist of where it formed, not a probability: you
-            decide the trade.
+            {sel.occ.checks.length} checks. 2× = double confirmed; ✓ / ✗ = moved 1 ATR its way /
+            against first afterwards. The 🧭 Desk shows how often each did on this chart: you decide
+            the trade.
           </span>
         </div>
       )}

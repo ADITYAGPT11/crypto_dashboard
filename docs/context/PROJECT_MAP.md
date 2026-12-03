@@ -9,12 +9,12 @@ FastAPI, numpy, TA-Lib, httpx, SQLite** (`backend/src/greenmtm/`).
 
 ## Pages
 
-| Route                | Component        | What it shows                                                                   |
-| -------------------- | ---------------- | ------------------------------------------------------------------------------- |
-| `/`                  | `DashboardPage/` | Market overview, market table, scanner, watchlist cards                         |
-| `/orderflow/:symbol` | `OrderFlowPage/` | ATAS-style footprint, profiles, signals, Confirm / Signals / Tape / DOM, replay |
-| `/chart/:symbol`     | `ChartPage/`     | Chart + **one** pattern drawn at a time, zones, heatmap, last 10                |
-| anything else        | redirect to `/`  |                                                                                 |
+| Route                | Component        | What it shows                                                                                |
+| -------------------- | ---------------- | -------------------------------------------------------------------------------------------- |
+| `/`                  | `DashboardPage/` | Market overview, market table, scanner, watchlist cards                                      |
+| `/orderflow/:symbol` | `OrderFlowPage/` | ATAS-style footprint, profiles, signals, Confirm / Signals / Tape / DOM, replay              |
+| `/chart/:symbol`     | `ChartPage/`     | Chart + **one** pattern drawn, zones, heatmap; right column 🧭 Desk · ⚡ Flow · ☰ Watchlist |
+| anything else        | redirect to `/`  |                                                                                              |
 
 Both pages share the **symbol search** (`common-components/SymbolSearch/`).
 
@@ -27,7 +27,9 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   ATR/EMA/SMA/RSI, VWAP, Supertrend), `swings.py` (pivots + `known_at`), `candlesticks.py`,
   `chart_patterns.py`, `mirroring.py` (bearish twins), `trendlines.py` (triangles, wedges,
   rectangles, channels), `sweeps.py`, `zones.py`, `smc.py` (BOS/CHoCH, order blocks, FVG),
-  `location.py`, `checklist.py` (six checks → "4/6"), `engine.py`, `types.py`.
+  `location.py`, `checklist.py` (six checks → "4/6"), `follow_through.py` (double confirmation's
+  2nd step), `verify.py` (every shown pattern vs every candle: 1 ATR first, n, Wilson),
+  `engine.py`, `types.py`.
   Rules in words: `docs/product/patterns.md`.
 - `marketdata/`: `binance.py` (REST klines + `data.binance.vision` zips), `history.py`
 - `depth/`: `books.py` (sequence-checked sync: Binance, OKX, Bybit, Coinbase; Delta snapshots),
@@ -58,7 +60,7 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
 - `analysis/profile.py` (sessions, value area, nodes, IB, singles, state), `analysis/orderflow.py`
   (imbalances, stacks, absorption, exhaustion, trapped, divergence, failed auction, big trades),
   `analysis/confirmation.py` (four-step model + record); entry `engine.analyze_orderflow`;
-  `api/orderflow_service.py` (background day downloads, `pending`, 15 s cache, `gap_candles`)
+  `api/orderflow_service.py` (background day downloads, `pending`, `gap_candles`)
 - `cli.py`: `greenmtm serve | backfill | openapi | ts-types`
 - `tests/`: invariants (no look-ahead, scale, determinism, mirror), per-clause rules, golden
   snapshot, API
@@ -98,7 +100,7 @@ source fails on its own).
 `useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useFlow`, `useFootprint`,
 `useBigTrades`, `useNow`.
 
-**Pure utils** (tests in `utils/__tests__/`): `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
+**Pure utils** (tests in `utils/__tests__/`): `setupDesk` (Desk wording: verdicts, evidence rows, levels, flow, walls, data check), `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
 `indicators`, `symbolSearch` (query parsing, ranking, filters),
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,
@@ -106,7 +108,8 @@ source fails on its own).
 `chartDisplay`, `softCandles` (3D candle geometry), `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
-**UI**: `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (tool chips + side tabs; `FootprintChart` (price, CVD, all-venue CVD, OI and stats panes), `VenuesPanel/` (every exchange side by side, latency), `OptionsPanel/` (call / put walls, OI by strike, venues), `drawOrderflow` (cells, levels, options walls, signals, big trades, liquidations), `SidePanel` (Book / Tape / Signals / 4/4 tabs, also used by `FlowPanel`; `DomLadder` draws any combined book), `BookShares/` (resting within 1% per exchange), `ReadsPanel/`, `OrderFlowGuide/` ("What is order flow" + pictures), `Guide` (Flow panel cards), `ChartLegend`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
+**UI**: `SetupDesk/` (🧭 the one tool: setup, double confirmation, verified record, levels,
+flow, options, data check; wording in `utils/setupDesk.ts`), `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (tool chips + side tabs; `FootprintChart` (price, CVD, all-venue CVD, OI and stats panes), `VenuesPanel/` (every exchange side by side, latency), `OptionsPanel/` (call / put walls, OI by strike, venues), `drawOrderflow` (cells, levels, options walls, signals, big trades, liquidations), `SidePanel` (Book / Tape / Signals / 4/4 tabs, also used by `FlowPanel`; `DomLadder` draws any combined book), `BookShares/` (resting within 1% per exchange), `ReadsPanel/`, `OrderFlowGuide/` ("What is order flow" + pictures), `Guide` (Flow panel cards), `ChartLegend`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
 `ConnectionStatus`), `ChartPage/` (`PriceChart`, `ChartToolbar`, `DrawingToolbar`,
@@ -114,7 +117,7 @@ symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Corre
 `common-components/` (`SymbolSearch`, `Evidence`, `RealTimeClock`).
 
 **Claude Code** (`.claude/`): `skills/visual-brief` (reply style), `skills/double-confirm`
-(crypto double confirmation via the engine), `settings.json` (Graphify hooks).
+(reads the engine's `follow` and `verification`), `settings.json` (Graphify hooks).
 
 ## Endpoints used
 

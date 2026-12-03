@@ -745,3 +745,26 @@ strikes: the question is whether open interest adds anything over roundness; (3)
 backfill: venues publish no history of OI by strike, so the record starts at n 0 and grows
 while the engine runs. Historical OI from a third party (e.g. Tardis.dev) is an owner decision
 (guardrail 2) and not used.
+
+### 2026-12-03 · Phase 2: one tool (Setup Desk), verification on screen, plans trimmed
+
+Owner: everything built so far is Phase 1; combine the mini-modules into one advanced tool, with
+the focus on verifying what the UI shows; clean extra code, assets and planning first. Chosen:
+(1) **the Chart page is the tool** and its right column becomes tabs (🧭 Desk · ⚡ Flow · ☰
+Watchlist), rather than a fourth page: the chart already draws the pattern, so the Desk only has
+to explain it; the Order Flow page stays as the deep dive. (2) **The double confirmation moved
+into the engine** (`follow_through.py`, r17); it lived in a skill script, against the rule that
+the engine owns every rule. The script had no time limit; the engine gives it 10 candles and an
+invalidation (close through the pattern extreme), fixed before measuring. (3) **Verification =
+the wall-record style**: 1 ATR its way first vs against, break-even 50%, against the same rule
+from every candle. This is not the trade plan removed on 2026-11-22 (no entry, stop or target is
+shown or suggested); it is the measurement guardrail 3 asks for, and the 4/4 and wall records
+already use it. Per chart only for now (pooled and out-of-sample are Phase 3), so verdicts say
+"too few" or "no edge shown" far more than anything else; first read BTC 4h double confirmed
+55% (46–64%, n 113) vs any candle 48%. (4) **A data check** lists each source with its freshness,
+so a stale feed is visible next to the numbers it feeds. (5) **Removed:** the M1–M9 specs,
+the mind map, Phase 1 UX doc with its two mock-up PNGs, `.idx/` (Firebase Studio config) and the
+QuestDB / monorepo target architecture: none matched the code and they described a different
+plan. `ROADMAP.md` now holds the plan in five short phases; `ARCHITECTURE.md` describes what
+runs. Dead code: `bollingerBands`, `shortDate`, `SetupLocation` (TS); `next_close`, `SPECS`,
+`LOCATIONS`, `CACHE_S` (Python; the documented 15 s order-flow cache never existed).

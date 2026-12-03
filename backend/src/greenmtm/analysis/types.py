@@ -15,7 +15,6 @@ Location = Literal["confluence", "zone", "orderBlock", "openSpace"]
 - ``confluence``: both at once;
 - ``openSpace``: neither.
 """
-LOCATIONS: tuple[Location, ...] = ("confluence", "zone", "orderBlock", "openSpace")
 
 
 @dataclass(frozen=True, slots=True)

@@ -24,10 +24,6 @@ export function price(value: number): string {
   });
 }
 
-export function shortDate(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
-}
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Compact UTC date ("Nov 22"), with the time ("Nov 22 14:15") when `withTime`. */

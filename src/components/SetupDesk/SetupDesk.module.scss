@@ -1,0 +1,234 @@
+/* 🧭 Setup Desk: the right-hand column of the chart (TradingView dark, like the Flow panel). */
+.desk {
+  --line: #2a2e39;
+  --panel: #1e222d;
+  --text: #d1d4dc;
+  --muted: #9598a1;
+  --up: #22ab94;
+  --down: #f23645;
+  --amber: #f0a35e;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.section {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  h3 {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+.good {
+  color: var(--up);
+}
+.bad {
+  color: var(--down);
+}
+.warn {
+  color: var(--amber);
+}
+.muted {
+  color: var(--muted);
+}
+.setupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  b {
+    font-size: 14px;
+  }
+}
+.chip {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11px;
+}
+.link {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #5b8cff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  &:hover {
+    background: var(--panel);
+  }
+}
+.status {
+  margin: 8px 0 6px;
+  font-weight: 600;
+}
+.steps {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  li {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  i {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--panel);
+    font-style: normal;
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+  }
+  b {
+    display: block;
+    font-weight: 500;
+  }
+  small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+}
+.step_yes i {
+  background: #12392f;
+  color: var(--up);
+}
+.step_no i {
+  color: var(--muted);
+}
+.step_wait i {
+  background: #3a2a14;
+  color: var(--amber);
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  span {
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+  }
+}
+.tagYes {
+  background: #12392f;
+  color: var(--up);
+}
+.tagNo {
+  background: var(--panel);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.after {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.ev {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  th,
+  td {
+    padding: 3px 4px;
+    text-align: right;
+    font-size: 12px;
+  }
+  th:first-child {
+    text-align: left;
+    font-weight: 400;
+  }
+  thead th {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  tbody tr {
+    border-top: 1px solid var(--line);
+  }
+}
+.mine th:first-child {
+  font-weight: 600;
+}
+.base {
+  color: var(--muted);
+}
+.verdict {
+  margin: 8px 0 4px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.foot,
+.disclaimer {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.disclaimer {
+  padding: 10px 12px 16px;
+}
+.kv {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  dt {
+    color: var(--muted);
+  }
+  dd {
+    margin: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.checks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  li {
+    display: grid;
+    grid-template-columns: 18px 72px 1fr;
+    gap: 6px;
+    align-items: baseline;
+    font-size: 12px;
+  }
+  i {
+    font-style: normal;
+    text-align: center;
+  }
+  b {
+    font-weight: 500;
+  }
+  span {
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+}
+.check_ok i {
+  color: var(--up);
+}
+.check_warn i {
+  color: var(--amber);
+}
+.check_bad i {
+  color: var(--down);
+}

@@ -41,7 +41,6 @@ from greenmtm.orderflow.recorder import TradeRecorder
 from greenmtm.orderflow.ticks import DayCache, DayData, TickSource
 
 DAY_MS = 86_400_000
-CACHE_S = 15.0
 RETRY_S = 300.0
 #: Sessions whose histogram rows are sent (the chart draws the latest two).
 HISTOGRAM_SESSIONS = 2

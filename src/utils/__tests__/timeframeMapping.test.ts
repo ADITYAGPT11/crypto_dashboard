@@ -32,6 +32,8 @@ function occurrence(partial: Partial<OccurrenceOut>): OccurrenceOut {
     extreme: 95,
     points: [],
     lines: [],
+    follow: { status: "lapsed", level: 101, first: false, double: false },
+    result: { outcome: null, bars: 0 },
     score: 2,
     checks: [
       {
