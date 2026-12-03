@@ -55,6 +55,12 @@ class Settings:
     )
     #: Days of per-minute venue flow and liquidations kept.
     flow_days: int = field(default_factory=lambda: int(os.environ.get("GREENMTM_FLOW_DAYS", "30")))
+    #: Keep the pooled study (research/) fresh in the background of the API.
+    research: bool = field(default_factory=lambda: os.environ.get("GREENMTM_RESEARCH", "1") != "0")
+    #: Days of candles the pooled study covers (split in two halves).
+    research_days: int = field(
+        default_factory=lambda: int(os.environ.get("GREENMTM_RESEARCH_DAYS", "730"))
+    )
     #: Poll every venue's options open interest (call / put walls, options/) in the API.
     record_options: bool = field(
         default_factory=lambda: os.environ.get("GREENMTM_OPTIONS_RECORD", "1") != "0"

@@ -14,9 +14,14 @@ looking at any result (change = new ``RULESET_VERSION``):
   the series ends first = open, not counted.
 - **Control (baseline):** the same rule from the close of EVERY candle, long and short apart.
   It answers "did the setup beat a random entry on this coin and timeframe?".
-- **Break-even 50%:** both outcomes are the same distance, so a reached rate above 50% is
-  needed to profit with a 1 ATR target and a 1 ATR stop, before costs (fees and slippage push
-  it higher). Every record carries n and a Wilson 95% range; under 30 resolved = too few.
+- **Break-even after costs (r18):** both outcomes are the same distance, so 50% breaks even
+  before costs. A round trip costs ``COST_PCT`` of price (taker fees + slippage), which is
+  ``c = COST_PCT x close / (MOVE_ATR x ATR)`` of the distance; winning ``1 - c`` and losing
+  ``1 + c`` breaks even at ``(1 + c) / 2``. Each record's break-even is that, with ``c``
+  averaged over its resolved cases. Every record carries n and a Wilson 95% range; under 30
+  resolved = too few.
+- **Split (r18):** ``tally`` can count cases before and after a time apart (year 1 / year 2),
+  for the pooled study in ``research/pooled.py``.
 
 Not a trade plan and not a prediction: a measured description of this chart's past.
 """
@@ -37,6 +42,8 @@ from greenmtm.common.series import FloatArray, IntArray, Series
 MOVE_ATR = 1.0
 HORIZON = 20
 BREAK_EVEN = 0.5
+#: Round trip in fraction of price: Binance USDⓈ-M taker 0.05% x 2 + about 0.025% slippage x 2.
+COST_PCT = 0.0015
 
 Outcome = Literal["reached", "failed"]
 
@@ -46,6 +53,39 @@ class Result:
     outcome: Outcome | None
     #: Candles from the start to the outcome (or to the horizon when open).
     bars: int
+    #: Round-trip cost as a fraction of the 1-ATR distance (0 when ATR is unknown).
+    cost_r: float = 0.0
+
+
+@dataclass(slots=True)
+class Tally:
+    """Resolved cases of one group: n, reached, and the summed cost (for the break-even)."""
+
+    n: int = 0
+    wins: int = 0
+    cost: float = 0.0
+
+    def add(self, r: Result) -> None:
+        if r.outcome is None:
+            return
+        self.n += 1
+        self.wins += r.outcome == "reached"
+        self.cost += r.cost_r
+
+    def merge(self, o: Tally) -> None:
+        self.n += o.n
+        self.wins += o.wins
+        self.cost += o.cost
+
+    def record(self) -> Record:
+        lo, hi = wilson(self.wins, self.n)
+        be = BREAK_EVEN + (self.cost / self.n) / 2 if self.n else BREAK_EVEN
+        return Record(self.n, self.wins, lo, hi, be)
+
+
+#: Group ids: ``all``, ``first``, ``double``, ``score:<n>``, ``pattern:<id>|<direction>``,
+#: and the controls ``base:long``, ``base:short``.
+Tallies = dict[str, Tally]
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,15 +107,8 @@ class Verification:
     open: int
     horizon: int = HORIZON
     move_atr: float = MOVE_ATR
-    break_even: float = BREAK_EVEN
+    cost_pct: float = COST_PCT
     results: list[Result] = field(default_factory=list[Result])
-
-
-def _record(xs: list[Outcome | None]) -> Record:
-    done = [x for x in xs if x is not None]
-    wins = sum(1 for x in done if x == "reached")
-    lo, hi = wilson(wins, len(done))
-    return Record(len(done), wins, lo, hi, BREAK_EVEN)
 
 
 def first_moves(s: Series, starts: IntArray, long: bool) -> list[Result]:
@@ -96,16 +129,20 @@ def first_moves(s: Series, starts: IntArray, long: bool) -> list[Result]:
     good, bad = (up, down) if long else (down, up)
     first_good = np.where(good.any(axis=1), good.argmax(axis=1), HORIZON)
     first_bad = np.where(bad.any(axis=1), bad.argmax(axis=1), HORIZON)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        cost = np.abs(COST_PCT * c / r)
     out: list[Result] = []
-    for g, b, rr in zip(first_good.tolist(), first_bad.tolist(), r.tolist(), strict=True):
+    for g, b, rr, cr in zip(
+        first_good.tolist(), first_bad.tolist(), r.tolist(), cost.tolist(), strict=True
+    ):
         if not np.isfinite(rr) or rr <= 0:
             out.append(Result(None, 0))
         elif b < HORIZON and b <= g:
-            out.append(Result("failed", b + 1))
+            out.append(Result("failed", b + 1, cr))
         elif g < HORIZON:
-            out.append(Result("reached", g + 1))
+            out.append(Result("reached", g + 1, cr))
         else:
-            out.append(Result(None, HORIZON))
+            out.append(Result(None, HORIZON, cr))
     return out
 
 
@@ -122,38 +159,67 @@ class Item:
     double_at: int | None
 
 
-def verify(s: Series, items: list[Item]) -> Verification:
-    """Measure every item on ``s`` and the every-candle control."""
+def _run(s: Series, idx: list[int], long: list[bool]) -> list[Result]:
+    res: list[Result | None] = [None] * len(idx)
+    for side in (True, False):
+        pos = [p for p, lg in enumerate(long) if lg == side]
+        got = first_moves(s, np.asarray([idx[p] for p in pos], dtype=np.int64), side)
+        for p, g in zip(pos, got, strict=True):
+            res[p] = g
+    return [x if x is not None else Result(None, 0) for x in res]
 
-    def run(idx: list[int], long: list[bool]) -> list[Result]:
-        res: list[Result | None] = [None] * len(idx)
-        for side in (True, False):
-            pos = [p for p, lg in enumerate(long) if lg == side]
-            got = first_moves(s, np.asarray([idx[p] for p in pos], dtype=np.int64), side)
-            for p, g in zip(pos, got, strict=True):
-                res[p] = g
-        return [x if x is not None else Result(None, 0) for x in res]
 
-    results = run([x.index for x in items], [x.long for x in items])
-    dbl = [x for x in items if x.double_at is not None]
-    dbl_res = run([x.double_at for x in dbl if x.double_at is not None], [x.long for x in dbl])
-    every = np.arange(len(s), dtype=np.int64)
-    base_long: list[Outcome | None] = [r.outcome for r in first_moves(s, every, True)]
-    base_short: list[Outcome | None] = [r.outcome for r in first_moves(s, every, False)]
+def tally(
+    s: Series, items: list[Item], split_at: int | None = None
+) -> tuple[list[Tallies], list[Result]]:
+    """Every group's tally on ``s``: one part, or two when ``split_at`` (ms) is given (cases
+    starting before it, then the rest). Also each item's own result."""
+    parts: list[Tallies] = [{}, {}] if split_at is not None else [{}]
+    times = s.open_time
 
-    groups: dict[str, list[Outcome | None]] = {}
-    scores: list[list[Outcome | None]] = [[] for _ in range(MAX_SCORE + 1)]
+    def part(i: int) -> Tallies:
+        return parts[1] if split_at is not None and int(times[i]) >= split_at else parts[0]
+
+    def add(group: str, i: int, r: Result) -> None:
+        part(i).setdefault(group, Tally()).add(r)
+
+    results = _run(s, [x.index for x in items], [x.long for x in items])
     for x, r in zip(items, results, strict=True):
-        groups.setdefault(x.key, []).append(r.outcome)
-        scores[min(max(x.score, 0), MAX_SCORE)].append(r.outcome)
+        add("all", x.index, r)
+        add(f"pattern:{x.key}", x.index, r)
+        add(f"score:{min(max(x.score, 0), MAX_SCORE)}", x.index, r)
+        if x.first:
+            add("first", x.index, r)
+    dbl = [x for x in items if x.double_at is not None]
+    at = [x.double_at for x in dbl if x.double_at is not None]
+    for i, r in zip(at, _run(s, at, [x.long for x in dbl]), strict=True):
+        add("double", i, r)
+    every = np.arange(len(s), dtype=np.int64)
+    for side, name in ((True, "base:long"), (False, "base:short")):
+        for i, r in enumerate(first_moves(s, every, side)):
+            add(name, i, r)
+    return parts, results
+
+
+def verify(s: Series, items: list[Item]) -> Verification:
+    """Measure every item on ``s`` and the every-candle control (no split)."""
+    (t,), results = tally(s, items)
+
+    def rec(group: str) -> Record:
+        return t.get(group, Tally()).record()
+
     return Verification(
-        patterns=_record([r.outcome for r in results]),
-        by_pattern={k: _record(v) for k, v in sorted(groups.items())},
-        by_score=[_record(v) for v in scores],
-        first=_record([r.outcome for x, r in zip(items, results, strict=True) if x.first]),
-        double=_record([r.outcome for r in dbl_res]),
-        baseline_long=_record(base_long),
-        baseline_short=_record(base_short),
+        patterns=rec("all"),
+        by_pattern={
+            k.removeprefix("pattern:"): v.record()
+            for k, v in sorted(t.items())
+            if k.startswith("pattern:")
+        },
+        by_score=[rec(f"score:{i}") for i in range(MAX_SCORE + 1)],
+        first=rec("first"),
+        double=rec("double"),
+        baseline_long=rec("base:long"),
+        baseline_short=rec("base:short"),
         candles=len(s),
         open=sum(1 for r in results if r.outcome is None),
         results=results,

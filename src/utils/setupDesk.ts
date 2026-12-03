@@ -12,6 +12,8 @@ import type {
   OccurrenceOut,
   OptionsOut,
   RecordOut,
+  ResearchGroupOut,
+  ResearchOut,
   VerificationOut,
 } from "../api/schema";
 import { liqTotals, oiChangePct, type Liq } from "./derivatives";
@@ -44,7 +46,7 @@ export function verdict(r: RecordOut, baseline?: RecordOut | null): { text: stri
   let text: string;
   let tone: Tone;
   if (r.low > r.breakEven) {
-    text = "above break-even (before costs)";
+    text = "above break-even after costs";
     tone = "good";
   } else if (r.high < r.breakEven) {
     text = "below break-even";
@@ -86,7 +88,7 @@ export function evidenceRows(
 ): EvidenceRow[] {
   const long = occ.direction === "long";
   const baseline = long ? v.baselineLong : v.baselineShort;
-  const none: RecordOut = { n: 0, wins: 0, low: 0, high: 1, breakEven: v.breakEven };
+  const none: RecordOut = { n: 0, wins: 0, low: 0, high: 1, breakEven: 0.5 };
   const rows: [EvidenceRow["id"], string, string, RecordOut, boolean][] = [
     [
       "pattern",
@@ -446,4 +448,102 @@ export function dataChecks(x: DataInput): DataCheck[] {
     });
   }
   return out;
+}
+
+// ------------------------------------------------------------------ pooled study (Phase 3)
+
+const VERDICT: Record<ResearchGroupOut["verdict"], { text: string; tone: Tone }> = {
+  edge: { text: "edge: passed year 1 (FDR) and held in year 2", tone: "good" },
+  inSampleOnly: { text: "year 1 only: did not hold in year 2", tone: "warn" },
+  below: { text: "below break-even after costs", tone: "bad" },
+  tooFew: { text: "too few in a year (n < 30)", tone: "neutral" },
+  noEdge: { text: "no edge", tone: "neutral" },
+  control: { text: "control (every candle)", tone: "neutral" },
+};
+
+export interface PooledRow {
+  id: "pattern" | "score" | "first" | "double" | "baseline";
+  label: string;
+  y1: string;
+  y2: string;
+  /** After-cost break-even over both years. */
+  be: string;
+  verdict: string;
+  tone: Tone;
+  mine: boolean;
+  /** Full numbers for the row's tooltip. */
+  title: string;
+}
+
+const yearCell = (r: RecordOut) => (r.n ? `${pct0(r.wins / r.n)} ·${r.n}` : "–");
+
+/** The selected setup's groups in the pooled study (every coin, two years, split in halves). */
+export function pooledRows(study: ResearchOut, occ: OccurrenceOut, label: string): PooledRow[] {
+  const by = new Map(study.groups.map((g) => [g.group, g]));
+  const long = occ.direction === "long";
+  const wanted: [PooledRow["id"], string, string, boolean][] = [
+    ["pattern", `${label} ${long ? "▲" : "▼"}`, `pattern:${occ.pattern}|${occ.direction}`, true],
+    ["score", `Any pattern at ${occ.score}/6`, `score:${occ.score}`, true],
+    ["first", "Any pattern 4+ checks", "first", occ.follow.first],
+    ["double", "Double confirmed", "double", occ.follow.double],
+    ["baseline", `Any candle ${long ? "long" : "short"}`, long ? "base:long" : "base:short", false],
+  ];
+  return wanted.map(([id, rowLabel, key, mine]) => {
+    const g = by.get(key);
+    if (!g)
+      return {
+        id,
+        label: rowLabel,
+        y1: "–",
+        y2: "–",
+        be: "–",
+        verdict: "not seen in the sample",
+        tone: "neutral",
+        mine,
+        title: "No case of this group in the pooled sample",
+      };
+    const v = VERDICT[g.verdict];
+    const r = (x: RecordOut, name: string) =>
+      x.n ? `${name} ${pct0(x.wins / x.n)} (${rangeText(x)}, n ${x.n})` : `${name} n 0`;
+    return {
+      id,
+      label: rowLabel,
+      y1: yearCell(g.y1),
+      y2: yearCell(g.y2),
+      be: pct0(g.all.breakEven),
+      verdict: v.text,
+      tone: v.tone,
+      mine,
+      title:
+        `${r(g.y1, "Year 1")} · ${r(g.y2, "Year 2")} · break-even after costs ` +
+        `${(g.all.breakEven * 100).toFixed(1)}%` +
+        (g.pY1 != null ? ` · year-1 p ${g.pY1 < 0.001 ? "< 0.001" : g.pY1.toFixed(3)}` : ""),
+    };
+  });
+}
+
+const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** One line naming the sample, the split, the costs and the multiple-testing result. */
+export function pooledSample(study: ResearchOut): string {
+  if (study.state !== "ready" || study.since == null || study.until == null) return "";
+  const split = study.splitAt != null ? ` · split ${day(study.splitAt)}` : "";
+  return (
+    `${study.coins.length} coins · ${day(study.since)} → ${day(study.until)}${split} · ` +
+    `costs ${(study.costPct * 100).toFixed(2)}% round trip · FDR q ${study.fdrQ}: ` +
+    `${study.passed} of ${study.tested} groups pass year 1`
+  );
+}
+
+/** Why there is no table yet (or why it may be stale). */
+export function pooledState(study: ResearchOut | null, error: string | null): string | null {
+  if (!study) return error ? `Engine: ${error}` : "Loading…";
+  if (study.state === "missing")
+    return study.running
+      ? `Computing (${study.running} now): about 1–3 minutes per timeframe.`
+      : study.error
+        ? `Failed: ${study.error}`
+        : "Not computed yet: the engine runs it in the background (or `greenmtm research`).";
+  if (!study.current) return `From rule set ${study.ruleset}; recomputing.`;
+  return null;
 }

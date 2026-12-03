@@ -70,7 +70,8 @@ class OutcomeOut(Out):
 
 class VerificationOut(Out):
     """Every pattern on this chart measured against every candle (``analysis/verify.py``).
-    ``wins`` = reached 1 ATR its way first; break-even 50% before costs."""
+    ``wins`` = reached 1 ATR its way first; each record's ``break_even`` is after
+    ``cost_pct`` round-trip costs."""
 
     patterns: RecordOut
     #: Key ``pattern|direction``.
@@ -85,7 +86,52 @@ class VerificationOut(Out):
     open: int
     horizon: int
     move_atr: float
-    break_even: float
+    #: Round-trip cost assumed (fraction of price).
+    cost_pct: float
+
+
+class ResearchGroupOut(Out):
+    """One group of the pooled study (``research/pooled.py``): year 1, year 2 and both."""
+
+    #: ``all``, ``first``, ``double``, ``score:<n>``, ``pattern:<id>|<direction>``,
+    #: ``base:long``, ``base:short`` (controls).
+    group: str
+    y1: RecordOut
+    y2: RecordOut
+    all: RecordOut
+    #: Year-1 one-sided exact binomial p-value vs the after-cost break-even (null = not tested).
+    p_y1: float | None = None
+    fdr_pass: bool
+    verdict: Literal["edge", "inSampleOnly", "below", "tooFew", "noEdge", "control"]
+
+
+class ResearchOut(Out):
+    """The pooled study for one timeframe: every research coin, two years, split in halves."""
+
+    tf: str
+    #: ready = a stored study (``running`` may still be refreshing it); missing = none yet.
+    state: Literal["ready", "missing"]
+    #: Timeframe the background job is working on now, if any.
+    running: str | None = None
+    error: str | None = None
+    #: Rule set the study was computed with, and whether it is the engine's current one.
+    ruleset: str | None = None
+    current: bool = True
+    computed_at: int | None = None
+    coins: list[str]
+    failed: list[str]
+    since: int | None = None
+    split_at: int | None = None
+    until: int | None = None
+    days: int
+    cost_pct: float
+    move_atr: float
+    horizon: int
+    fdr_q: float
+    min_n: int
+    tested: int
+    passed: int
+    groups: list[ResearchGroupOut]
 
 
 class OccurrenceOut(Out):

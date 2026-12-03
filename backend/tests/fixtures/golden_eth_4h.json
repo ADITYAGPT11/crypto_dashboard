@@ -1,5 +1,5 @@
 {
- "ruleset": "2026.12-r17",
+ "ruleset": "2026.12-r18",
  "candles": 2190,
  "hits": {
   "ascendingTriangle|openSpace": 5,
@@ -121,6 +121,7 @@
    "7/30",
    "3/6"
   ],
-  "open": 3
+  "open": 3,
+  "doubleBreakEven": 0.5436
  }
 }

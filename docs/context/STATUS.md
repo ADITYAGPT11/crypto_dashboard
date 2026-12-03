@@ -1,10 +1,12 @@
 # Project status
 
-_Last verified: 2026-12-03 · Phase 2: Setup Desk + verification · rule set r17_
+_Last verified: 2026-12-03 · Phase 3: pooled study, year split, FDR, costs · rule set r18_
 
 ## Phase
 
-**Phase 2 · one tool (2026-12-03, owner).** Phase 1 (the pieces) is done. The **Chart** is the
+**Phase 3 · measured for real (2026-12-03, owner).** The Desk's verdicts now come from a pooled
+study (10 coins × 2 years, year 1 / year 2, FDR, after costs). **Result: no group passes on any
+timeframe.** Phase 2 (one tool) is done. The **Chart** is the
 tool: one pattern drawn, the **🧭 Setup Desk** beside it. Also **Dashboard** and **Order Flow**
 (deep dive). Crypto only. The **GreenMTM engine** (`backend/src/greenmtm/`, Python) owns every
 rule: patterns, zones, order blocks, the "4/6" checklist, the follow-through (2×) and the
@@ -12,26 +14,25 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
 
 ## Next up (details in `ROADMAP.md`)
 
-0. Owner: open `/chart/BTC-USDT` → **🧭 Desk**: read the "Verified on this chart" table for a few
-   coins and timeframes; say which rows matter and which are noise.
-1. Pooled verification over the 10 coins × 2 years, out-of-sample split, costs (Phase 3).
-2. Desk under 1000 px (phones) and on the Order Flow page.
-3. Owner: try the rebuilt **Order Flow** page (`/orderflow/BTC-USDT`) where Binance is
+0. Owner: read the Desk's **Pooled** table (or `cd backend && uv run greenmtm research`): nothing
+   passes. Decide: new rules to test (pre-registered), or start the forward log (Phase 4) anyway.
+1. Desk under 1000 px (phones) and on the Order Flow page.
+2. Owner: try the rebuilt **Order Flow** page (`/orderflow/BTC-USDT`) where Binance is
    reachable: OI should say "Binance" and Binance liquidations should be live. The first open of a
    coin downloads 12 days of Binance ticks (BTC ≈ 25 MB a day) in the background.
-4. Owner: run `npm start` 24/7 so the wall record fills (weeks for n 30), or pick a source of
+3. Owner: run `npm start` 24/7 so the wall record fills (weeks for n 30), or pick a source of
    historical OI by strike.
-5. Verify Delta funding-rate units.
+4. Verify Delta funding-rate units.
 
 ## Health (2026-12-03)
 
 | Check               | State                                                                                     |
 | ------------------- | ----------------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                        |
-| `npm test`          | ✅ 332 tests, 40 files                                                                    |
+| `npm test`          | ✅ 336 tests, 40 files                                                                    |
 | `npm run build`     | ✅                                                                                        |
-| `npm run api:check` | ✅ 293 tests                                                                              |
-| App in Chromium     | ✅ Chart + 🧭 Desk live (BTC, ETH 4h) at 1440 px; 400 px no sideways scroll (Desk hidden) |
+| `npm run api:check` | ✅ 302 tests                                                                              |
+| App in Chromium     | ✅ 🧭 Desk + Pooled table live (BTC 4h, 1440 px); 400 px no sideways scroll (Desk hidden) |
 | Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX     |
 | Double-confirm      | ✅ rule in the engine (r17); `confirm.py` reads `/analysis` (BTC 4h)                      |
 | Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`          |
@@ -49,6 +50,14 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
   venues, options: source + age, ✓ / ! / ✗). Pattern rows show **2×** and ✓ / ✗ / ·; the
   Dashboard scanner shows 2×. Engine: `analysis/follow_through.py`, `analysis/verify.py` (r17),
   in every `/analysis` response (`occurrence.follow`, `occurrence.result`, `verification`).
+- **Pooled study** (Phase 3, r18, `research/`): the same verification over the 10 research coins ×
+  730 days per timeframe (4h, 1d, 1h, 15m), year 1 / year 2, exact binomial + Benjamini–Hochberg
+  (q 0.05), verdict edge / in-sample only / below / too few / no edge, break-even after 0.15%
+  round-trip costs. Background job in the engine (child process, daily or on a new rule set),
+  `/api/v1/research?tf=`, CLI `greenmtm research`. Desk section **Pooled · every coin · 2 years**:
+  this pattern, this score, 4+, double confirmed, any candle: Y1, Y2, break-even, verdict, and
+  the sample line (coins, dates, split, costs, FDR count). Per-chart rows now use the after-cost
+  break-even too.
 - **Dashboard** (`/`), top to bottom: market overview for the 10 research coins (search ⌘K
   opens the symbol search, sentiment, movers, correlation, liquidations, regime, data health);
   **market table** (your coins × Binance / Delta / OKX, spot + perp, live price, 24 h change,
@@ -105,7 +114,7 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
   Live (BTC, all expiries): call wall 70 000 ($1.0B), put wall 50 000 ($0.98B), P/C 0.84.
   **Wall record** (`analysis/wall_record.py`, r16, Options tab): held 1 ATR vs broke 1 ATR at
   walls against every other round level, n + Wilson 95%, break-even 50%. **n 0 so far.**
-- **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options}` on
+- **Engine API**: `/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options,research}` on
   :8000, plus the WebSocket `/api/v1/flow/{symbol}/stream`.
 - **Claude Code skills** (`.claude/skills/`): `visual-brief` (replies: visual + ≤ 5 bullets),
   `double-confirm` (crypto: pattern 4+/6, then a later close beyond the signal candle on 1.5×
@@ -116,10 +125,11 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
 1. **Binance REST and spot WebSocket refuse the dev sandbox** (HTTP 451, Binance's geo rule).
    In the sandbox: candles from the archive (up to a day behind), search lists only OKX + Delta,
    Binance spot prices show "–". Not an issue where Binance is reachable.
-2. **Verification is per chart only** (one coin, one timeframe, the candles on screen): most
-   verdicts read "too few" or "no edge shown"; no out-of-sample split, no costs, no multiple-
-   testing correction yet (Phase 3). First read: BTC 4h double confirmed 55% (46–64%, n 113)
-   vs any candle long 48%. The Desk hides under 1000 px.
+2. **No measured edge.** Pooled study (10 coins, 2024-12-03 → 2026-12-03, after costs):
+   0 / 30 groups pass on 4h, 0 / 12 on 1d, 0 / 45 on 1h, 0 / 48 on 15m (break-even 69%: costs dominate small ATRs). 4h double confirmed: 55%
+   (n 593) year 1, 48% (n 580) year 2, break-even 54%. Costs exclude funding. The Desk hides
+   under 1000 px. The first engine start runs the study (about 2 min for 4 timeframes, downloads
+   2 years of candles per coin first).
 3. Order-book heatmap, Book tab and liquidity Read add Binance + OKX + Bybit + Coinbase (spot,
    USD) + Delta within ±2% of mid, all from the engine; Delta is USD-quoted and its shown book is
    deep for its size (BTC ~$100M+ within 1% vs ~$50M open interest): quotes, not positions.
@@ -134,6 +144,11 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
    verified live (sandbox 451).
 
 ## History
+
+- 2026-12-03 · **Phase 3: measure for real** (owner): costs in every break-even (r18,
+  `verify.py`), `research/` (pooled study, exact binomial, Benjamini–Hochberg, store, background
+  job), `/api/v1/research`, `greenmtm research`, Desk **Pooled** section. First run: 0 groups pass
+  on any timeframe over 10 coins × 2 years.
 
 - 2026-12-03 · **Phase 2: one tool** (owner): cleanup first (M1–M9 specs, mind map, Phase 1 UX
   doc + 2 PNGs, `.idx/`, QuestDB / monorepo target removed; 7 dead functions / constants;

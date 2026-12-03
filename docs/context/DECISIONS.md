@@ -768,3 +768,22 @@ QuestDB / monorepo target architecture: none matched the code and they described
 plan. `ROADMAP.md` now holds the plan in five short phases; `ARCHITECTURE.md` describes what
 runs. Dead code: `bollingerBands`, `shortDate`, `SetupLocation` (TS); `next_close`, `SPECS`,
 `LOCATIONS`, `CACHE_S` (Python; the documented 15 s order-flow cache never existed).
+
+### 2026-12-03 · Phase 3: pooled study, year split, FDR, costs (r18)
+
+Owner: "start phase 3". Chosen, all fixed before the first real run: (1) **Costs 0.15% round
+trip** (`verify.COST_PCT`: taker fee ~0.05% a side on the main perps plus ~0.025% slippage a
+side), turned into ATR per case, so break-even = 0.5 + mean(cost in ATR) / 2; it rises on low
+timeframes where the ATR is small (1h ≈ 58.7% vs 1d ≈ 51.5%). Funding is not included (said on
+screen). (2) **Year 1 / year 2 at the window's midpoint**: a replication test, not a
+train / test fit, because no parameter is tuned. (3) **Exact one-sided binomial** on year 1 vs
+each group's own after-cost break-even (no normal approximation, n can be 30). (4)
+**Benjamini–Hochberg q 0.05** across every tested group of a timeframe (about 12–45), the usual
+choice when many correlated groups are screened; Bonferroni would be harsher. (5) A group is
+**edge** only if it passes FDR in year 1 AND year 2's Wilson low clears its break-even; n ≥ 30 in
+both years to be tested. (6) **Runs in a child process**, one timeframe at a time, from the API's
+lifespan (daily, or when the rule set changes); the API serves the last stored study, so a
+request never waits on it. CLI `greenmtm research` does the same by hand. (7) A trending random
+walk in the tests showed "edge" for double confirmation: that is real (momentum is what the rule
+measures), so the test asserts it, and a pure i.i.d. walk asserts no edge. First real run (10
+coins, 2 years): **0 groups pass** on any timeframe. Nothing is promoted; the Desk now shows that.

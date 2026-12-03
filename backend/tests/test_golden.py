@@ -50,6 +50,7 @@ def snapshot() -> dict[str, object]:
             "baselineShort": rec(v.baseline_short),
             "byScore": [rec(r) for r in v.by_score],
             "open": v.open,
+            "doubleBreakEven": round(v.double.break_even, 4),
         },
     }
 

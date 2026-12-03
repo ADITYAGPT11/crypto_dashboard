@@ -28,16 +28,22 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   `chart_patterns.py`, `mirroring.py` (bearish twins), `trendlines.py` (triangles, wedges,
   rectangles, channels), `sweeps.py`, `zones.py`, `smc.py` (BOS/CHoCH, order blocks, FVG),
   `location.py`, `checklist.py` (six checks → "4/6"), `follow_through.py` (double confirmation's
-  2nd step), `verify.py` (every shown pattern vs every candle: 1 ATR first, n, Wilson),
+  2nd step), `verify.py` (every shown pattern vs every candle: 1 ATR first, n, Wilson, after-cost
+  break-even, year split via `tally`),
   `engine.py`, `types.py`.
   Rules in words: `docs/product/patterns.md`.
+- `research/` (Phase 3): `pooled.py` (the pooled study: every coin × 730 days, year 1 / year 2,
+  verdicts), `stats.py` (exact binomial tail, Benjamini–Hochberg), `store.py` (`research_studies`
+  table, one row per timeframe), `job.py` (background job: child process, one timeframe at a
+  time, daily or on a new rule set; `GREENMTM_RESEARCH`, `GREENMTM_RESEARCH_DAYS`); API
+  `api/research_service.py`: `/api/v1/research?tf=`; CLI `greenmtm research [tf…]`
 - `marketdata/`: `binance.py` (REST klines + `data.binance.vision` zips), `history.py`
 - `depth/`: `books.py` (sequence-checked sync: Binance, OKX, Bybit, Coinbase; Delta snapshots),
   `sampler.py`, `recorder.py` (order-book recorder for the heatmap; `live()` = all books added
   up now, pushed on the flow stream as a `book` frame;
   `GREENMTM_DEPTH_RECORD`, `GREENMTM_DEPTH_SYMBOLS`, `GREENMTM_DEPTH_DAYS`)
 - `store/sqlite.py`: candles and depth (WAL), default `data/greenmtm.sqlite3`
-- `api/`: `app.py` (`/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options}`), `service.py`,
+- `api/`: `app.py` (`/api/v1/{health,patterns,candles,analysis,scanner,depth,orderflow,flow,options,research}`), `service.py`,
   `schemas.py`, `convert.py`, `ts_types.py` (generates `src/api/schema.ts`)
 - `feeds/` (M10 multi-venue, collected 24/7 in the API process): `model.py` (one generic structure:
   `Trade`, `Liquidation`, `OpenInterest`, `Funding`; base units, USD notional, ms), `venues.py`
@@ -95,12 +101,12 @@ the engine: REST history, then its push stream; reloads history on reconnect; ho
 `SymbolService` (every USDT instrument: Binance spot + perp, OKX spot + swap, Delta perps; each
 source fails on its own).
 
-**Hooks** (`custom-hooks/`): `useAnalysisApi` (`useCatalog`, `useAnalysis`, `useScanner`), `useMarketOverview`, `useSymbolListings`, `useUniverseCandles`,
+**Hooks** (`custom-hooks/`): `useAnalysisApi` (`useCatalog`, `useAnalysis`, `useScanner`, `useOptions`, `useResearch`), `useMarketOverview`, `useSymbolListings`, `useUniverseCandles`,
 `useHistories`, `useLiveCandle`, `useLivePrice`, `useLiveFundingRate`, `useDataFreshness`,
 `useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useFlow`, `useFootprint`,
 `useBigTrades`, `useNow`.
 
-**Pure utils** (tests in `utils/__tests__/`): `setupDesk` (Desk wording: verdicts, evidence rows, levels, flow, walls, data check), `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
+**Pure utils** (tests in `utils/__tests__/`): `setupDesk` (Desk wording: verdicts, evidence rows, pooled rows / sample / state, levels, flow, walls, data check), `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
 `indicators`, `symbolSearch` (query parsing, ranking, filters),
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,

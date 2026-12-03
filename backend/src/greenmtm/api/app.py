@@ -13,7 +13,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from greenmtm.analysis.catalog import RULESET_VERSION
 from greenmtm.analysis.options import Expiry
 from greenmtm.analysis.orderflow import Params as FlowParams
-from greenmtm.api import flow_service, options_service
+from greenmtm.api import flow_service, options_service, research_service
 from greenmtm.api.orderflow_service import OrderflowService
 from greenmtm.api.schemas import (
     AnalysisOut,
@@ -26,6 +26,7 @@ from greenmtm.api.schemas import (
     HealthOut,
     OptionsOut,
     OrderflowOut,
+    ResearchOut,
     ScannerOut,
     WallRecordOut,
 )
@@ -44,6 +45,8 @@ from greenmtm.orderflow.footprint import BAR_MINUTES, BarType
 from greenmtm.orderflow.gapfill import GapFiller
 from greenmtm.orderflow.recorder import TradeRecorder
 from greenmtm.orderflow.ticks import BinanceTickArchive
+from greenmtm.research.job import ResearchJob
+from greenmtm.research.store import ResearchStore
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +73,7 @@ def create_app(
     collector: FlowCollector | None = None,
     options: OptionsCollector | None = None,
     wall_records: WallRecords | None = None,
+    research: ResearchJob | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     svc = service or Service(settings)
@@ -108,8 +112,15 @@ def create_app(
     if records is None and opts is not None and opts.store is not None:
         records = WallRecords(opts.store)
 
+    studies = research.store if research is not None else ResearchStore(svc.store)
+    job = research
+    if job is None and settings.research:
+        job = ResearchJob(studies, settings.db_path, settings.universe, settings.research_days)
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        if job and research is None:
+            job.start()
         if depth:
             await depth.start()
         if flow.recorder:
@@ -129,6 +140,8 @@ def create_app(
                 await feeds.stop()
             if opts:
                 await opts.stop()
+            if job:
+                job.stop()
 
     app = FastAPI(
         title="GreenMTM analysis API",
@@ -254,6 +267,11 @@ def create_app(
         if records is None:
             raise HTTPException(503, "options walls are off (GREENMTM_OPTIONS_RECORD=0)")
         return await options_service.wall_record(records, _symbol(symbol), expiry)
+
+    @r.get("/research")
+    def research_route(tf: str = "4h") -> ResearchOut:
+        """The pooled study: every research coin, two years, year 1 vs year 2, after costs."""
+        return research_service.research(studies, job, _tf(tf))
 
     @r.get("/scanner")
     def scanner(

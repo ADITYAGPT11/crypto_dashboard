@@ -6,6 +6,7 @@ import type {
   CatalogOut,
   OptionsOut,
   OrderflowOut,
+  ResearchOut,
   ScannerOut,
   WallRecordOut,
 } from "../api/schema";
@@ -85,4 +86,9 @@ export function useWallRecord(
   expiry: WallExpiry,
 ): ResourceState<WallRecordOut> {
   return useResource(analysisApi().wallRecord, symbol ? `${symbol}|${expiry}` : null);
+}
+
+/** The pooled study for one timeframe: every research coin, two years, year 1 vs year 2. */
+export function useResearch(tf: CandleInterval | null): ResourceState<ResearchOut> {
+  return useResource(analysisApi().research, tf);
 }

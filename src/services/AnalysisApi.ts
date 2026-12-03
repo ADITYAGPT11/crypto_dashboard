@@ -6,13 +6,15 @@
  *   patterns appear as live candles complete;
  * - scanner: after each candle close; catalogue: once;
  * - options (call / put walls): after each engine poll (once a minute); their record every
- *   5 minutes (the engine recomputes it no more often).
+ *   5 minutes (the engine recomputes it no more often);
+ * - research (pooled study): every minute while the engine is computing it, else hourly.
  */
 import type {
   AnalysisOut,
   CatalogOut,
   OptionsOut,
   OrderflowOut,
+  ResearchOut,
   ScannerOut,
   WallRecordOut,
 } from "../api/schema";
@@ -79,6 +81,10 @@ function createResources() {
         return apiGet<WallRecordOut>(`/options/${symbol}/record`, { expiry });
       },
       refreshIn: () => 300_000,
+    }),
+    research: new ApiResource<ResearchOut>({
+      fetch: (tf) => apiGet<ResearchOut>("/research", { tf }),
+      refreshIn: (d) => (d.state === "missing" || d.running || !d.current ? 60_000 : 3_600_000),
     }),
     scanner: new ApiResource<ScannerOut>({
       fetch: (key) => {

@@ -6,8 +6,8 @@ history and `DECISIONS.md`.
 
 ```mermaid
 flowchart LR
-  P1["Phase 1 ✅<br/>chart · patterns · order flow · options"] --> P2["Phase 2 🚧<br/>one tool: Setup Desk<br/>+ verification"]
-  P2 --> P3["Phase 3<br/>measure for real<br/>pooled · out-of-sample · costs"]
+  P1["Phase 1 ✅<br/>chart · patterns · order flow · options"] --> P2["Phase 2 ✅<br/>one tool: Setup Desk<br/>+ verification"]
+  P2 --> P3["Phase 3 ✅<br/>measure for real<br/>pooled · out-of-sample · costs"]
   P3 --> P4["Phase 4<br/>forward record<br/>+ alerts"]
   P4 --> P5["Phase 5<br/>risk + confirmations"]
 ```
@@ -19,7 +19,7 @@ symbol search), GreenMTM engine (patterns, zones, order blocks, six-item checkli
 (footprint, CVD, heatmap, OI, liquidations, 5 venues, 4/4 model with its record), options walls
 with their record. Details: `STATUS.md`.
 
-## Phase 2 · One advanced tool (current)
+## Phase 2 · One advanced tool ✅ (2026-12-03; two items left)
 
 Goal: everything about a setup in one place, and every claim on screen **verified**.
 
@@ -35,16 +35,18 @@ Goal: everything about a setup in one place, and every claim on screen **verifie
 **Exit:** the owner can open one coin and see setup, evidence, context and data health without
 switching pages.
 
-## Phase 3 · Measure for real
+## Phase 3 · Measure for real ✅ (2026-12-03)
 
-- [ ] Pooled record: the same verification over the 10 research coins × 2 years (background job)
-- [ ] Out-of-sample split (year 1 / year 2) and a multiple-testing correction (FDR) on verdicts
-- [ ] Costs: fees + slippage in the break-even line
-- [ ] Research harness in `backend/src/greenmtm/research/` (re-run any study with one command)
+- [x] Pooled record: the same verification over the 10 research coins × 2 years (background job)
+- [x] Out-of-sample split (year 1 / year 2) and a multiple-testing correction (FDR) on verdicts
+- [x] Costs: fees + slippage in the break-even line
+- [x] Research harness in `backend/src/greenmtm/research/` (re-run any study with one command)
 
-**Exit:** each verdict on the Desk names its sample, its split and its after-cost break-even.
+**Exit:** each verdict on the Desk names its sample, its split and its after-cost break-even. ✅
+First result: **0 groups pass** FDR on 4h, 1d, 1h, 15m over 10 coins × 2 years. Nothing to promote
+to Phase 4 yet; next is the owner's call (new rules to test, or forward-log anyway).
 
-## Phase 4 · Forward record + alerts
+## Phase 4 · Forward record + alerts (next)
 
 - [ ] Log every double confirmation as it happens (never edited), compare with the backtest band
 - [ ] Server-side alerts (Telegram) for double confirmations, with the record attached

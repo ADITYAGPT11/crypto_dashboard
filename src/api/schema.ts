@@ -378,6 +378,40 @@ export interface RecordOut {
   breakEven: number;
 }
 
+export interface ResearchGroupOut {
+  group: string;
+  y1: RecordOut;
+  y2: RecordOut;
+  all: RecordOut;
+  pY1?: number | null;
+  fdrPass: boolean;
+  verdict: "edge" | "inSampleOnly" | "below" | "tooFew" | "noEdge" | "control";
+}
+
+export interface ResearchOut {
+  tf: string;
+  state: "ready" | "missing";
+  running?: string | null;
+  error?: string | null;
+  ruleset?: string | null;
+  current?: boolean;
+  computedAt?: number | null;
+  coins: string[];
+  failed: string[];
+  since?: number | null;
+  splitAt?: number | null;
+  until?: number | null;
+  days: number;
+  costPct: number;
+  moveAtr: number;
+  horizon: number;
+  fdrQ: number;
+  minN: number;
+  tested: number;
+  passed: number;
+  groups: ResearchGroupOut[];
+}
+
 export interface ScannerItemOut {
   symbol: string;
   occurrence: OccurrenceOut;
@@ -439,7 +473,7 @@ export interface VerificationOut {
   open: number;
   horizon: number;
   moveAtr: number;
-  breakEven: number;
+  costPct: number;
 }
 
 export interface WallRecordOut {

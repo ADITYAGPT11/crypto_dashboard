@@ -52,7 +52,7 @@ def verification(v: Verification) -> VerificationOut:
         open=v.open,
         horizon=v.horizon,
         move_atr=v.move_atr,
-        break_even=v.break_even,
+        cost_pct=v.cost_pct,
     )
 
 

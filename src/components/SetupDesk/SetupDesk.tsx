@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { AnalysisOut, OccurrenceOut } from "../../api/schema";
 import type { CandleInterval } from "../../types/marketData";
 import { useFlow } from "../../custom-hooks/useFlow";
-import { useOptions } from "../../custom-hooks/useAnalysisApi";
+import { useOptions, useResearch } from "../../custom-hooks/useAnalysisApi";
 import { useNow } from "../../custom-hooks/useNow";
 import { patternLabel } from "../../utils/patternLabels";
 import { monthDay } from "../../utils/format";
@@ -14,6 +14,9 @@ import {
   levelRows,
   optionRows,
   outcomeText,
+  pooledRows,
+  pooledSample,
+  pooledState,
   setupStatus,
   type ContextRow,
   type Tone,
@@ -93,12 +96,22 @@ const SetupDesk: React.FC<Props> = (p) => {
   const now = useNow(5_000);
   const flow = useFlow(p.symbol);
   const options = useOptions(p.symbol, "all");
+  const research = useResearch(p.setup?.tf ?? null);
   const occ = p.setup?.occ ?? null;
   const v = p.analysis?.verification ?? null;
   const evidence = useMemo(
     () => (occ && v ? evidenceRows(v, occ, patternLabel(occ.pattern), p.maxScore) : []),
     [occ, v, p.maxScore],
   );
+  const study = research.data;
+  const pooled = useMemo(
+    () =>
+      occ && study && study.state === "ready"
+        ? pooledRows(study, occ, patternLabel(occ.pattern))
+        : [],
+    [occ, study],
+  );
+  const pooledMsg = pooledState(study ?? null, research.error);
   const levels = useMemo(
     () => (p.analysis && p.price ? levelRows(p.analysis, p.price, p.fmt) : []),
     [p.analysis, p.price, p.fmt],
@@ -226,10 +239,69 @@ const SetupDesk: React.FC<Props> = (p) => {
           })()}
           <p className={styles.foot}>
             Hit = price moved {v.moveAtr} ATR the pattern&apos;s way before {v.moveAtr} ATR against
-            (within {v.horizon} candles, from the close where it was known). Break-even{" "}
-            {Math.round(v.breakEven * 100)}% before costs. {v.candles} candles, {v.open} still open.
-            Past behaviour on this coin, not a forecast.
+            (within {v.horizon} candles, from the close where it was known). Break-even = 50% plus
+            half the {(v.costPct * 100).toFixed(2)}% round-trip cost in ATR (this pattern:{" "}
+            {evidence[0] ? `${Math.round(evidence[0].record.breakEven * 100)}%` : "–"}). Sample:
+            this coin, {v.candles} candles, no split ({v.open} still open). Past behaviour, not a
+            forecast.
           </p>
+        </Section>
+      )}
+
+      {occ && (
+        <Section
+          title={`Pooled · every coin · 2 years · ${p.setup?.tf ?? ""}`}
+          hint="The same measurement over the 10 research coins, year 1 vs year 2 (research/pooled.py)"
+        >
+          {pooledMsg ? (
+            <p className={styles.muted}>{pooledMsg}</p>
+          ) : (
+            <>
+              <table className={styles.ev}>
+                <thead>
+                  <tr>
+                    <th scope="col">Group</th>
+                    <th scope="col" title="Year 1: hit rate · resolved cases">
+                      Y1
+                    </th>
+                    <th scope="col" title="Year 2 (held out): hit rate · resolved cases">
+                      Y2
+                    </th>
+                    <th scope="col" title="Break-even after costs">
+                      BE
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pooled.map((r) => (
+                    <tr
+                      key={r.id}
+                      className={
+                        r.id === "baseline" ? styles.base : r.mine ? styles.mine : undefined
+                      }
+                      title={`${r.title} · ${r.verdict}`}
+                    >
+                      <th scope="row">{r.label}</th>
+                      <td>{r.y1}</td>
+                      <td className={TONE[r.tone]}>{r.y2}</td>
+                      <td>{r.be}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {pooled[0] && (
+                <p className={`${styles.verdict} ${TONE[pooled[0].tone]}`}>
+                  This pattern: {pooled[0].verdict}
+                </p>
+              )}
+              {pooled[3] && pooled[3].mine && (
+                <p className={`${styles.verdict} ${TONE[pooled[3].tone]}`}>
+                  Double confirmed: {pooled[3].verdict}
+                </p>
+              )}
+              {study && <p className={styles.foot}>{pooledSample(study)}</p>}
+            </>
+          )}
         </Section>
       )}
 

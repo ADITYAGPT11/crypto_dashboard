@@ -228,7 +228,7 @@ Was a skill script; the engine owns it since r17. **1st:** the pattern meets 4+ 
 through the pattern's extreme first = **invalid**; 10 candles with neither = **lapsed**; fewer
 than 10 candles so far = **waiting**. Shorts = the mirror (tested). Shown as **2×**.
 
-## Verification (r17: `analysis/verify.py`)
+## Verification (r17, costs r18: `analysis/verify.py`)
 
 What the chart shows, measured on the same candles, fixed before any result was seen. Start =
 the close where the thing is known (pattern confirmation candle; for a double confirmation the
@@ -236,6 +236,24 @@ follow-through candle). **Reached** = price moves 1 × ATR(14) of that candle it
 **failed** = 1 ATR against first; a candle doing both = failed; neither in 20 candles = open,
 not counted. Groups: each pattern + direction, each checklist score, 4+ checks, double
 confirmed, and the **control**: the same rule from every candle's close (long and short). n +
-Wilson 95%; break-even 50% before costs; under 30 = too few. Shown in the 🧭 Desk and as ✓ / ✗
+Wilson 95%; under 30 = too few. **Break-even after costs (r18):** each case's round-trip cost
+in ATR, `cost_r = 0.15% × close / ATR` (fees + slippage, `COST_PCT`), and break-even
+`= 0.5 + mean(cost_r) / 2` (win 1 ATR − cost, lose 1 ATR + cost). ETH 4h: 54.4%. Shown in the 🧭 Desk and as ✓ / ✗
 on each pattern row. First live read (BTC 4h, 2 996 candles): double confirmed 55% (46–64%,
 n 113) vs any candle long 48%: no edge shown.
+
+## Pooled study (r18: `research/pooled.py`, Phase 3)
+
+The same verification over every research coin (`common/universe.py`, 10 coins), the last
+730 days, per pattern timeframe (4h, 1d, 1h, 15m), fixed before any result was seen. **Split:**
+cases that start before the window's midpoint are **year 1**, the rest **year 2**; nothing is
+tuned on either. **Test:** year 1, one-sided exact binomial vs that group's after-cost
+break-even, only groups with n ≥ 30 in both years; **Benjamini–Hochberg** at q 0.05 over every
+tested group of the timeframe. **Verdict:** `edge` = passes FDR in year 1 AND year 2's Wilson low
+is above its break-even; `inSampleOnly` = passes year 1 only; `below` = the whole sample's Wilson
+high is under break-even; `tooFew` = n < 30 in either year; `noEdge` = the rest; controls (every
+candle long / short) get none. Run in the background by the engine (refreshed daily or on a new
+rule set), or `greenmtm research [tf…]`. First run (2026-12-03, 10 coins): **0 groups pass** on
+any timeframe (4h 0 / 30, 1d 0 / 12, 1h 0 / 45, 15m 0 / 48); 4h double confirmed 55% (n 593) in year 1, 48%
+(n 580) in year 2, break-even 54%; 15m 0 / 48 (break-even 69%: the 0.15% cost is large next to a
+15m ATR). Gross of funding.

@@ -5,7 +5,16 @@ from __future__ import annotations
 import numpy as np
 
 from greenmtm.analysis.engine import analyze
-from greenmtm.analysis.verify import HORIZON, Item, first_moves, verify
+from greenmtm.analysis.verify import (
+    COST_PCT,
+    HORIZON,
+    Item,
+    Result,
+    Tally,
+    first_moves,
+    tally,
+    verify,
+)
 from greenmtm.common.series import Candle, Series, mirror
 from greenmtm.common.timeframes import TF_MS
 
@@ -76,7 +85,7 @@ def test_groups_and_double_start_from_the_follow_through() -> None:
     assert (v.first.n, v.first.wins) == (2, 2)
     assert v.double.n == 0
     assert [r.n for r in v.by_score] == [0, 0, 1, 0, 1, 1, 0]
-    assert v.break_even == 0.5 and v.open == 0
+    assert v.cost_pct == COST_PCT and v.open == 0
     assert v.baseline_long.n > 0 and v.baseline_short.n > 0
 
 
@@ -90,3 +99,26 @@ def test_records_on_real_candles_are_consistent() -> None:
     assert v.double.n <= sum(o.follow.double for o in a.occurrences)
     for r in (v.patterns, v.first, v.double, v.baseline_long, v.baseline_short):
         assert 0 <= r.low <= r.high <= 1 and r.wins <= r.n
+
+
+def test_costs_raise_the_break_even() -> None:
+    # Flat 99-101 candles: ATR 2 at price 100, so a 0.15% round trip is 0.075 of 1 ATR.
+    s = bars([(101.0, 99.5, 100.5), (103.0, 100.0, 102.5)] + [(103.0, 101.0, 102.0)] * 30)
+    r = first_moves(s, np.asarray([START], dtype=np.int64), True)[0]
+    assert abs(r.cost_r - COST_PCT * 100 / 2) < 1e-6
+    t = Tally()
+    t.add(r)
+    t.add(Result(None, 20, 9.9))  # open cases never count, not even their cost
+    rec = t.record()
+    assert rec.n == 1 and abs(rec.break_even - (0.5 + r.cost_r / 2)) < 1e-12
+
+
+def test_tally_splits_by_time() -> None:
+    s = random_walk(3)
+    items = [Item(i, i % 2 == 0, "x|long", 4, True, None) for i in range(40, 600, 13)]
+    split = int(s.open_time[300])
+    (one,), _ = tally(s, items)
+    (a, b), _ = tally(s, items, split)
+    for g in ("all", "first", "base:long", "base:short", "pattern:x|long"):
+        assert one[g].n == a[g].n + b[g].n and one[g].wins == a[g].wins + b[g].wins
+    assert a["base:long"].n > 0 and b["base:long"].n > 0

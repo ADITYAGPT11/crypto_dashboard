@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { AnalysisOut, OccurrenceOut, RecordOut, VerificationOut } from "../../api/schema";
+import type { ResearchGroupOut, ResearchOut } from "../../api/schema";
 import {
   confirmationSteps,
+  pooledRows,
+  pooledSample,
+  pooledState,
   dataChecks,
   evidenceRows,
   flowRows,
@@ -63,7 +67,7 @@ const verification: VerificationOut = {
   open: 3,
   horizon: 20,
   moveAtr: 1,
-  breakEven: 0.5,
+  costPct: 0.0015,
 };
 
 describe("verdict", () => {
@@ -74,7 +78,7 @@ describe("verdict", () => {
 
   it("needs the whole Wilson range above break-even for an edge", () => {
     expect(verdict(rec(70, 100, 0.6, 0.78))).toEqual({
-      text: "above break-even (before costs)",
+      text: "above break-even after costs",
       tone: "good",
     });
     expect(verdict(rec(30, 100, 0.22, 0.4)).tone).toBe("bad");
@@ -260,5 +264,82 @@ describe("dataChecks", () => {
       state: "warn",
       detail: "1/2 venues live · 10 s ago",
     });
+  });
+});
+
+describe("pooled study", () => {
+  const g = (
+    group: string,
+    verdict: ResearchGroupOut["verdict"],
+    y1: RecordOut,
+    y2: RecordOut,
+  ): ResearchGroupOut => ({
+    group,
+    y1,
+    y2,
+    all: rec(y1.wins + y2.wins, y1.n + y2.n, 0.4, 0.6),
+    pY1: verdict === "control" ? null : 0.2,
+    fdrPass: verdict === "edge",
+    verdict,
+  });
+  const study: ResearchOut = {
+    tf: "4h",
+    state: "ready",
+    current: true,
+    ruleset: "2026.12-r18",
+    coins: ["BTC-USDT", "ETH-USDT"],
+    failed: [],
+    since: Date.UTC(2024, 11, 3),
+    splitAt: Date.UTC(2025, 11, 3),
+    until: Date.UTC(2026, 11, 3),
+    days: 730,
+    costPct: 0.0015,
+    moveAtr: 1,
+    horizon: 20,
+    fdrQ: 0.05,
+    minN: 30,
+    tested: 40,
+    passed: 1,
+    groups: [
+      g("pattern:doubleBottom|long", "noEdge", rec(52, 100, 0.42, 0.62), rec(49, 100, 0.39, 0.59)),
+      g("score:5", "below", rec(40, 100, 0.31, 0.5), rec(41, 100, 0.32, 0.51)),
+      g("first", "noEdge", rec(500, 1000, 0.47, 0.53), rec(510, 1000, 0.48, 0.54)),
+      g("double", "edge", rec(70, 100, 0.6, 0.78), rec(65, 100, 0.55, 0.74)),
+      g("base:long", "control", rec(5000, 10000, 0.49, 0.51), rec(5000, 10000, 0.49, 0.51)),
+    ],
+  };
+
+  it("finds the setup's groups and words each verdict", () => {
+    const rows = pooledRows(study, occ(), "Double bottom");
+    expect(rows.map((r) => [r.id, r.y1, r.y2, r.tone])).toEqual([
+      ["pattern", "52% ·100", "49% ·100", "neutral"],
+      ["score", "40% ·100", "41% ·100", "bad"],
+      ["first", "50% ·1000", "51% ·1000", "neutral"],
+      ["double", "70% ·100", "65% ·100", "good"],
+      ["baseline", "50% ·10000", "50% ·10000", "neutral"],
+    ]);
+    expect(rows[3].verdict).toContain("held in year 2");
+    expect(rows[0].title).toContain("year-1 p 0.200");
+    expect(rows[0].be).toBe("50%");
+  });
+
+  it("says when a group never occurred", () => {
+    const rows = pooledRows(study, occ({ pattern: "bullFlag" }), "Bull flag");
+    expect(rows[0]).toMatchObject({ y1: "–", verdict: "not seen in the sample" });
+  });
+
+  it("names the sample, the split, costs and FDR", () => {
+    expect(pooledSample(study)).toBe(
+      "2 coins · 2024-12-03 → 2026-12-03 · split 2025-12-03 · costs 0.15% round trip · " +
+        "FDR q 0.05: 1 of 40 groups pass year 1",
+    );
+  });
+
+  it("explains a missing or stale study", () => {
+    expect(pooledState(null, "offline")).toBe("Engine: offline");
+    const missing = { ...study, state: "missing" as const, running: "4h" };
+    expect(pooledState(missing, null)).toContain("Computing (4h now)");
+    expect(pooledState({ ...study, current: false }, null)).toContain("recomputing");
+    expect(pooledState(study, null)).toBeNull();
   });
 });
