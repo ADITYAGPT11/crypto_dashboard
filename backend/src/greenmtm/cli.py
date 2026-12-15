@@ -127,7 +127,8 @@ def _paper(settings: Settings, check: bool) -> None:
     )
     print(
         f"account ${st.equity:,.2f} (from ${CAPITAL:,.0f}), {st.closed} of {MAX_TRADES} closed, "
-        f"{st.wins} won, {rec}, worst fall {100 * st.max_drawdown:.0f}%, verdict {st.verdict}"
+        f"{st.wins} won, {st.open} open (${st.open_risk:,.2f} at risk), {rec}, "
+        f"worst fall {100 * st.max_drawdown:.0f}%, verdict {st.verdict}"
     )
     for b in BACKTEST:
         print(f"backtest {b.label}: {b.mean:+.2f}R [{b.low:+.2f}, {b.high:+.2f}], n {b.n}")

@@ -1,19 +1,21 @@
 """The paper test: a $1,000 paper account trading the 4h trend rule live, never executed.
 
-Fixed before the first paper trade (a change = a new ``RULE_ID``, a new test):
+Fixed before the first paper trade (a change = a new ``TEST_ID``, a new test):
 
 - **Rule:** ``analysis/trend_rule.py`` (EMA 7/34 cross, 20° within 10 candles, market entry,
   stop at the line - 0.1 ATR, 3R target, 120-candle limit), on Binance USDⓈ-M perpetual 4h
   candles of ``PAPER_UNIVERSE`` (the 20 coins of the research).
-- **One trade at a time** across all coins. When free, the account takes the earliest entry
-  (candle open time at or after the last exit's candle) whose candle closed after the test
-  started; a tie goes to the coin listed first. It waits until every coin that loaded has that
-  candle, so a coin a little behind cannot lose a tie it would have won.
-- **Size:** risk ``RISK`` (2%) of the account's equity at the stop, never more than the equity
-  itself in notional (no leverage). Starts at ``CAPITAL`` ($1,000), profits reinvested.
+- **Every signal, one open trade per coin:** every entry the rule makes on a coin whose candle
+  closed after the test started is taken; a coin's next trade only starts after its last one
+  ended, so several coins can be in trades at once. Entries are written in time order (ties by
+  coin order) and wait until every coin that loaded has that candle.
+- **Size:** risk ``RISK`` (2%) of the closed equity at the stop: ``CAPITAL`` ($1,000) plus every
+  trade that ended at or before the entry candle. One trade's notional never exceeds that
+  equity; the open trades together can (leverage, as in the backtest).
 - **Costs:** 0.05% fee per side, 0.02% slippage on market and stop fills. Funding is not
   included (in the backtest it cost about 0.02R a trade).
-- **Stop the test** after ``MAX_TRADES`` (100) closed trades: no new entries after that.
+- **Stop the test** after ``MAX_TRADES`` (100) trades: no new entry after the 100th; the test
+  ends when all 100 have closed.
 - **Judged by:** the mean R per trade with its 95% range, against the backtest
   (``BACKTEST``). Edge shown = the range is above 0 after costs; anything else = no edge shown.
 
@@ -29,7 +31,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from greenmtm.analysis.trend_rule import PARAMS, RULE_ID, Entry, Exit, Params, exit_of, trades
+from greenmtm.analysis.trend_rule import PARAMS, RULE_ID, Entry, Params, exit_of, trades
 from greenmtm.common.series import Series
 from greenmtm.common.timeframes import TF_MS, Timeframe, last_closed_open
 from greenmtm.forward.alerts import AlertError, Notifier, price_text
@@ -38,6 +40,8 @@ from greenmtm.forward.store import Alert
 
 log = logging.getLogger(__name__)
 
+#: This test (the rule and how the account takes its signals). A change = a new test.
+TEST_ID = f"{RULE_ID}/every-signal"
 TF: Timeframe = "4h"
 CAPITAL = 1000.0
 RISK = 0.02
@@ -65,11 +69,11 @@ class Backtest:
     high: float
 
 
-#: The research numbers this test is compared with (one trade at a time, 20 coins, Binance
-#: spot 4h, fees + slippage + funding, R a trade with 95% range).
+#: The research numbers this test is compared with (every signal, one open trade per coin,
+#: 20 coins, Binance spot 4h, fees + slippage + funding, R a trade with 95% range).
 BACKTEST: tuple[Backtest, ...] = (
-    Backtest("2017-2026", 164, 0.34, 0.08, 0.60),
-    Backtest("2022-2026", 101, 0.16, -0.16, 0.48),
+    Backtest("2017-2026", 468, 0.41, 0.26, 0.57),
+    Backtest("2022-2026", 334, 0.33, 0.15, 0.51),
 )
 
 Loader = Callable[[str, Timeframe, int, int], Series]
@@ -100,11 +104,24 @@ class Stats:
     #: Largest fall from a high of closed equity, as a fraction.
     max_drawdown: float
     verdict: str
+    #: Trades open now and the dollars they lose together if every stop is hit.
+    open: int
+    open_risk: float
+
+
+def closed_equity(ts: list[Trade], t: int) -> float:
+    """``CAPITAL`` plus every trade whose exit candle opened at or before ``t``."""
+    return CAPITAL + sum(x.pnl for _, x in ts if x is not None and x.exit_time <= t)
 
 
 def stats(ts: list[Trade]) -> Stats:
-    rs = [x.r for _, x in ts if x is not None]
-    eq = [CAPITAL] + [x.equity for _, x in ts if x is not None]
+    done = sorted(
+        ((e, x) for e, x in ts if x is not None), key=lambda t: (t[1].exit_time, t[0].seq)
+    )
+    rs = [x.r for _, x in done]
+    eq = [CAPITAL]
+    for _, x in done:
+        eq.append(eq[-1] + x.pnl)
     peak, dd = eq[0], 0.0
     for v in eq:
         peak = max(peak, v)
@@ -121,7 +138,11 @@ def stats(ts: list[Trade]) -> Stats:
         verdict = "edge"
     else:
         verdict = "noEdge"
-    return Stats(eq[-1], n, sum(r > 0 for r in rs), mean, low, high, dd, verdict)
+    still = [e for e, x in ts if x is None]
+    return Stats(
+        eq[-1], n, sum(r > 0 for r in rs), mean, low, high, dd, verdict,
+        len(still), sum(e.risk_usd for e in still),
+    )  # fmt: skip
 
 
 def message(kind: AlertKind, t: Trade, st: Stats) -> str:
@@ -178,7 +199,7 @@ class PaperJob:
         symbols: tuple[str, ...] = PAPER_UNIVERSE,
         notifier: Notifier | None = None,
         params: Params = PARAMS,
-        rule: str = RULE_ID,
+        rule: str = TEST_ID,
     ) -> None:
         self.store = store
         self.load = load
@@ -191,8 +212,8 @@ class PaperJob:
         self._thread: threading.Thread | None = None
 
     def check(self, now: int) -> list[str]:
-        """One pass: load every coin, close the open trade if decided, open the next one if
-        the account is free. Returns what happened ("entry <id>", "exit <id>")."""
+        """One pass: load every coin, close the open trades that ended, open every new signal.
+        Returns what happened ("entry <id>", "exit <id>")."""
         started = self.store.started(self.rule, now)
         since = last_closed_open(now, TF) - (LIMIT - 1) * TF_MS[TF]
         series: dict[str, Series] = {}
@@ -217,66 +238,70 @@ class PaperJob:
 
     def _advance(self, series: dict[str, Series], started: int, now: int) -> list[str]:
         done: list[str] = []
-        per_coin = {sym: trades(s, self.params) for sym, s in series.items()}
+        ts = self.store.trades(self.rule)
+        # 1. close what ended, oldest exit first
+        ended: list[tuple[PaperEntry, PaperExit]] = []
+        for e, x in ts:
+            if x is None:
+                got = self._exit(series.get(e.symbol), e, ts, now)
+                if got is not None:
+                    ended.append((e, got))
+        for e, x in sorted(ended, key=lambda t: (t[1].exit_time, t[0].seq)):
+            self._close(e, x, done)
+        ts = self.store.trades(self.rule)
+        # 2. open every new signal, in time order; an open trade whose coin did not load
+        #    could end before them, so wait for it
+        if any(x is None and e.symbol not in series for e, x in ts):
+            return done
         horizon = min((int(s.open_time[-1]) for s in series.values()), default=0)
-        while True:
-            ts = self.store.trades(self.rule)
-            last = ts[-1] if ts else None
-            if last is not None and last[1] is None:
-                x = self._exit(series.get(last[0].symbol), last[0], now)
-                if x is None:
-                    return done
-                self.store.add_exit(last[0].id, x)
-                log.info("paper: closed %s %s", last[0].id, x.reason)
-                done.append(f"exit {last[0].id}")
-                continue
-            if sum(1 for _, x in ts if x is not None) >= MAX_TRADES:
-                return done
-            free_from = last[1].exit_time if last is not None and last[1] is not None else None
-            pick = self._next(series, per_coin, started, free_from, horizon)
-            if pick is None:
-                return done
-            sym, e = pick
-            s = series[sym]
-            equity = last[1].equity if last is not None and last[1] is not None else CAPITAL
-            qty, risk_usd = size(equity, e)
-            seq = len(ts) + 1
-            entry = PaperEntry(
-                id=f"{self.rule}|{seq}|{sym}|{int(s.open_time[e.index])}",
-                rule=self.rule, seq=seq, symbol=sym, direction=e.direction,
-                cross_time=int(s.open_time[e.cross_index]), entry_time=int(s.open_time[e.index]),
-                closed_at=s.close_time(e.index), line=e.line, atr=e.atr, price=e.price,
-                stop=e.stop, target=e.target, equity=equity, qty=qty, risk_usd=risk_usd,
-                logged_at=now,
-            )  # fmt: skip
-            if not self.store.add_entry(entry):
-                return done
-            log.info("paper: opened %s", entry.id)
-            done.append(f"entry {entry.id}")
-
-    def _next(
-        self,
-        series: dict[str, Series],
-        per_coin: dict[str, list[tuple[Entry, Exit | None]]],
-        started: int,
-        free_from: int | None,
-        horizon: int,
-    ) -> tuple[str, Entry] | None:
-        best: tuple[int, int, str, Entry] | None = None
+        taken = {(e.symbol, e.entry_time) for e, _ in ts}
+        busy_until: dict[str, int] = {}
+        for e, x in ts:
+            busy_until[e.symbol] = max(busy_until.get(e.symbol, 0), x.exit_time if x else 2**62)
+        cands: list[tuple[int, int, str, Entry]] = []
         for rank, sym in enumerate(self.symbols):
             s = series.get(sym)
             if s is None:
                 continue
-            for e, _ in per_coin[sym]:
-                t = int(s.open_time[e.index])
-                if s.close_time(e.index) < started or (free_from is not None and t < free_from):
+            for en, _ in trades(s, self.params):
+                t = int(s.open_time[en.index])
+                if s.close_time(en.index) < started or t > horizon or (sym, t) in taken:
                     continue
-                if t <= horizon and (best is None or (t, rank) < (best[0], best[1])):
-                    best = (t, rank, sym, e)
+                if t < busy_until.get(sym, 0):
+                    continue
+                cands.append((t, rank, sym, en))
+        for t, _, sym, en in sorted(cands, key=lambda c: (c[0], c[1])):
+            ts = self.store.trades(self.rule)
+            if len(ts) >= MAX_TRADES:
                 break
-        return None if best is None else (best[2], best[3])
+            s = series[sym]
+            equity = closed_equity(ts, t)
+            qty, risk_usd = size(equity, en)
+            seq = len(ts) + 1
+            entry = PaperEntry(
+                id=f"{self.rule}|{seq}|{sym}|{t}",
+                rule=self.rule, seq=seq, symbol=sym, direction=en.direction,
+                cross_time=int(s.open_time[en.cross_index]), entry_time=t,
+                closed_at=s.close_time(en.index), line=en.line, atr=en.atr, price=en.price,
+                stop=en.stop, target=en.target, equity=equity, qty=qty, risk_usd=risk_usd,
+                logged_at=now,
+            )  # fmt: skip
+            if not self.store.add_entry(entry):
+                continue
+            log.info("paper: opened %s", entry.id)
+            done.append(f"entry {entry.id}")
+            # found late: it may have ended already (later entries must see its result)
+            x = self._exit(s, entry, self.store.trades(self.rule), now)
+            if x is not None:
+                self._close(entry, x, done)
+        return done
 
-    def _exit(self, s: Series | None, e: PaperEntry, now: int) -> PaperExit | None:
+    def _close(self, e: PaperEntry, x: PaperExit, done: list[str]) -> None:
+        if self.store.add_exit(e.id, x):
+            log.info("paper: closed %s %s", e.id, x.reason)
+            done.append(f"exit {e.id}")
+
+    def _exit(self, s: Series | None, e: PaperEntry, ts: list[Trade], now: int) -> PaperExit | None:
         if s is None:
             return None
         k0 = next((i for i in range(len(s)) if int(s.open_time[i]) == e.entry_time), None)
@@ -286,10 +311,10 @@ class PaperJob:
         if x is None:
             return None
         money = pnl(e, x.price, self.params)
+        t = int(s.open_time[x.index])
         return PaperExit(
-            exit_time=int(s.open_time[x.index]), closed_at=s.close_time(x.index), price=x.price,
-            reason=x.reason, pnl=money, r=money / e.risk_usd, equity=e.equity + money,
-            logged_at=now,
+            exit_time=t, closed_at=s.close_time(x.index), price=x.price, reason=x.reason,
+            pnl=money, r=money / e.risk_usd, equity=closed_equity(ts, t) + money, logged_at=now,
         )  # fmt: skip
 
     def alert(self, now: int) -> None:

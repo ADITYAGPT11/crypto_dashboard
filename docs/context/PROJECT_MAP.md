@@ -43,7 +43,8 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   candle close; `GREENMTM_FORWARD`, `GREENMTM_FORWARD_TFS`, `GREENMTM_TELEGRAM_TOKEN`,
   `GREENMTM_TELEGRAM_CHAT`); API `api/forward_service.py`: `/api/v1/forward?symbol=`; CLI
   `greenmtm forward [--check] [--test-alert]`; `paper.py` + `paper_store.py`: the $1,000 paper
-  test of `analysis/trend_rule.py` (20 coins, one trade at a time, 2% risk, stops after 100;
+  test of `analysis/trend_rule.py` (20 coins, every signal with one open trade per coin, 2% risk,
+  stops after 100;
   `paper_entries` / `paper_exits` append-only, `paper_alerts`, `paper_meta`; `GREENMTM_PAPER`);
   API `api/paper_service.py`: `/api/v1/paper`; CLI `greenmtm paper [--check]`
 - `marketdata/`: `binance.py` (REST klines + `data.binance.vision` zips), `history.py`

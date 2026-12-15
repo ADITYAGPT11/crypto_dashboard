@@ -419,6 +419,8 @@ export interface PaperOut {
   equity: number;
   closed: number;
   wins: number;
+  openTrades: number;
+  openRisk: number;
   meanR?: number | null;
   low?: number | null;
   high?: number | null;

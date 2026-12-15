@@ -55,8 +55,9 @@ to Phase 4 yet; next is the owner's call (new rules to test, or forward-log anyw
 - [x] Package the engine for 24/7 (`docker compose up -d`)
 - [ ] Owner: run it on an always-on machine where Binance REST is reachable; set up Telegram
 - [x] $1,000 paper test of the 4h trend rule (`forward/paper.py`, Desk "Paper test",
-      `greenmtm paper`): 2% risk, one trade at a time, 20 coins, stops after 100 closed trades
-      (about 4–5 years at the backtest's pace). Judged: mean R with 95% range above 0 = edge shown
+      `greenmtm paper`): 2% risk, every signal with one open trade per coin, 20 coins, stops
+      after 100 trades (about 1.5 years at the backtest's pace). Judged: mean R with 95% range
+      above 0 = edge shown
 
 **Exit:** ≥ 30 forward cases per promoted setup, inside the backtest's 95% band. No setup is
 promoted (Phase 3 found none), so the log watches every double confirmation. At the backtest's

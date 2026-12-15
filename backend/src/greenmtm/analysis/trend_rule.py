@@ -16,9 +16,9 @@ Long side shown; the short side is the mirror image.
 
 Only candles that have closed are read: an entry is known when its candle closes, an exit
 when its candle closes. Research (scratch, 20 coins, Binance spot 4h, Aug 2017 to Dec 2026,
-fees + slippage + funding): one trade at a time across 20 coins, +0.34R a trade
-[95% +0.08, +0.60], n 164; 2022 to 2026 alone +0.16R [-0.16, +0.48], n 101. A backtest, not a
-promise.
+fees + slippage + funding): every signal, one open trade per coin, +0.41R a trade
+[95% +0.26, +0.57], n 468; 2022 to 2026 alone +0.33R [+0.15, +0.51], n 334. One trade at a
+time across all 20 coins: +0.34R [+0.08, +0.60], n 164. A backtest, not a promise.
 """
 
 from __future__ import annotations

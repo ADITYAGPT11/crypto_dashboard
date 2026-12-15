@@ -834,3 +834,17 @@ funding**: the engine has no funding history; in the backtest funding cost about
 said on the Desk and in STATUS. (7) **Alerts only when on time**, like the forward log; each says
 PAPER and not executed. CLAUDE.md's "No trade plan" line was dropped: the paper rule has a stop
 and a target, but it is still never executed.
+
+### 2026-12-15 · Paper test: every signal, one open trade per coin
+
+Owner: "switch the paper test to every signal, 1 trade per coin", after the detailed backtest
+(every signal: +0.41R a trade, n 468, $1,000 → $25,944, 43% worst fall, up to 14 open at once).
+Chosen: (1) **A new test id** (`trend4h-v1/every-signal`): the account rule changed, so trades
+under the old id (one at a time) stay where they are and are not mixed in. (2) **Kept 2% risk**
+(the owner's last setting) **with the open trades allowed to exceed the account**, as in the
+backtest it is compared with; at 2% that reached 3.9x the account and 27% at risk at once. The
+Desk shows the dollars at risk now. (3) **Size from closed equity at the entry candle** (every
+trade that ended at or before it), so the ledger does not depend on when the engine looked
+(tested: passes every few candles equal one late pass). (4) **Stop = no new trade after the
+100th**, so the test is exactly 100 trades; it ends when they have all closed (about 1.5 years at
+the backtest's pace).

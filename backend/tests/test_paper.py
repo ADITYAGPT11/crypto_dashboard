@@ -1,5 +1,6 @@
-"""The $1,000 paper test (``forward/paper.py``): one trade at a time, append-only ledger, 2% risk
-sizing, the stop after ``MAX_TRADES``, live passes equal one late pass, alerts, the API."""
+"""The $1,000 paper test (``forward/paper.py``): every signal with one open trade per coin,
+append-only ledger, 2% risk sizing, the stop after ``MAX_TRADES``, live passes equal one late
+pass, alerts, the API."""
 
 from __future__ import annotations
 
@@ -10,14 +11,14 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from greenmtm.analysis.trend_rule import PARAMS
+from greenmtm.analysis.trend_rule import PARAMS, trades
 from greenmtm.api.app import create_app
 from greenmtm.common.series import Series
 from greenmtm.common.timeframes import TF_MS, Timeframe
 from greenmtm.config import Settings
 from greenmtm.forward import paper
 from greenmtm.forward.alerts import AlertError
-from greenmtm.forward.paper import CAPITAL, RISK, PaperJob, stats
+from greenmtm.forward.paper import CAPITAL, RISK, PaperJob, closed_equity, stats
 from greenmtm.forward.paper_store import PaperExit, PaperStore
 from greenmtm.store.sqlite import Store
 
@@ -87,35 +88,44 @@ def ran(tmp_path_factory: pytest.TempPathFactory) -> PaperJob:
     return j
 
 
-def test_one_trade_at_a_time_after_the_start(ran: PaperJob) -> None:
+def test_every_signal_one_trade_per_coin(ran: PaperJob) -> None:
     ts = ran.store.trades(ran.rule)
-    assert len(ts) >= 4
     assert [e.seq for e, _ in ts] == list(range(1, len(ts) + 1))
-    prev_exit = None
+    assert [e.entry_time for e, _ in ts] == sorted(e.entry_time for e, _ in ts)
+    # exactly the rule's own trades on each coin whose entry candle closed after the start
+    for sym in COINS:
+        want = [
+            (int(MARKET[sym].open_time[e.index]), e.direction)
+            for e, _ in trades(MARKET[sym])
+            if MARKET[sym].close_time(e.index) >= START
+        ]
+        got = [(e.entry_time, e.direction) for e, _ in ts if e.symbol == sym]
+        assert got == want
+    # never two open on one coin; several coins at once
+    overlap = 0
     for e, x in ts:
         assert e.closed_at >= START
-        if prev_exit is not None:
-            assert e.entry_time >= prev_exit
+        end = x.exit_time if x else 2**62
+        for f, _ in ts:
+            if f is not e and e.entry_time < f.entry_time < end:
+                assert f.symbol != e.symbol
+                overlap += 1
         if x is not None:
-            assert x.exit_time > e.entry_time
-            assert x.exit_time - e.entry_time <= PARAMS.max_bars * H4
-            prev_exit = x.exit_time
-    assert all(x is not None for _, x in ts[:-1])
+            assert 0 < x.exit_time - e.entry_time <= PARAMS.max_bars * H4
+    assert len(ts) >= 8 and overlap > 0
 
 
 def test_sizing_and_money_add_up(ran: PaperJob) -> None:
-    equity = CAPITAL
-    for e, x in ran.store.trades(ran.rule):
-        assert e.equity == pytest.approx(equity)
+    ts = ran.store.trades(ran.rule)
+    for e, x in ts:
+        assert e.equity == pytest.approx(closed_equity(ts, e.entry_time))
         assert e.qty * e.price <= e.equity * (1 + 1e-9)
         assert e.risk_usd == pytest.approx(min(e.equity * RISK, e.qty * abs(e.price - e.stop)))
-        assert e.risk_usd <= e.equity * RISK * (1 + 1e-9)
         if x is not None:
             assert x.pnl == pytest.approx(x.r * e.risk_usd)
-            assert x.equity == pytest.approx(e.equity + x.pnl)
-            equity = x.equity
-    st = stats(ran.store.trades(ran.rule))
-    assert st.equity == pytest.approx(equity)
+    st = stats(ts)
+    assert st.equity == pytest.approx(CAPITAL + sum(x.pnl for _, x in ts if x is not None))
+    assert st.open == sum(x is None for _, x in ts)
     assert 0 <= st.max_drawdown < 1
 
 
@@ -145,11 +155,11 @@ def test_ledger_is_append_only(ran: PaperJob) -> None:
 
 
 def test_stops_after_max_trades(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(paper, "MAX_TRADES", 2)
+    monkeypatch.setattr(paper, "MAX_TRADES", 3)
     j = job(tmp_path)
     live(j)
     ts = j.store.trades(j.rule)
-    assert len(ts) == 2 and all(x is not None for _, x in ts)
+    assert len(ts) == 3 and all(x is not None for _, x in ts)
 
 
 def test_alerts_say_paper_and_not_executed(ran: PaperJob) -> None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, cast
 
-from greenmtm.analysis.trend_rule import PARAMS, RULE_ID
+from greenmtm.analysis.trend_rule import PARAMS
 from greenmtm.api.schemas import PaperBacktestOut, PaperOut, PaperTradeOut
 from greenmtm.common.timeframes import TF_MS
 from greenmtm.forward.paper import (
@@ -13,6 +13,7 @@ from greenmtm.forward.paper import (
     MAX_TRADES,
     PAPER_UNIVERSE,
     RISK,
+    TEST_ID,
     TF,
     PaperJob,
     stats,
@@ -27,7 +28,7 @@ RULE_TEXT = (
 
 
 def paper(store: PaperStore, job: PaperJob | None, now: int) -> PaperOut:
-    rule = job.rule if job else RULE_ID
+    rule = job.rule if job else TEST_ID
     ts = store.trades(rule)
     st = stats(ts)
     last_closed = (now // TF_MS[TF]) * TF_MS[TF]
@@ -69,6 +70,8 @@ def paper(store: PaperStore, job: PaperJob | None, now: int) -> PaperOut:
         equity=st.equity,
         closed=st.closed,
         wins=st.wins,
+        open_trades=st.open,
+        open_risk=st.open_risk,
         mean_r=st.mean_r,
         low=st.low,
         high=st.high,

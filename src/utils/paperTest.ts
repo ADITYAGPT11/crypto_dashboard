@@ -33,27 +33,34 @@ const ago = (ms: number) =>
       ? `${Math.round(ms / 60_000)} min ago`
       : `${Math.round(ms / 3_600_000)} h ago`;
 
-/** The open trade, if any (the engine holds at most one). */
-export function openTrade(p: PaperOut): PaperTradeOut | null {
-  return p.trades.find((t) => t.exitClosedAt == null) ?? null;
+/** The open trades (at most one per coin), newest first. */
+export function openTrades(p: PaperOut): PaperTradeOut[] {
+  return p.trades.filter((t) => t.exitClosedAt == null);
 }
 
 /** Account, progress, record and the backtest it is compared with. */
 export function paperSummary(p: PaperOut): ContextRow[] {
   const change = p.equity / p.capital - 1;
-  const open = openTrade(p);
   const rows: ContextRow[] = [
     {
       label: "Account",
       value: `${usd(p.equity)} (${change >= 0 ? "+" : "−"}${Math.abs(change * 100).toFixed(1)}%)`,
       tone: change > 0 ? "good" : change < 0 ? "bad" : "neutral",
-      hint: `Started with ${usd(p.capital)}; closed trades only, the open one is not marked`,
+      hint: `Started with ${usd(p.capital)}; closed trades only, open ones are not marked`,
     },
     {
       label: "Trades",
-      value: `${p.closed} of ${p.maxTrades} closed${open ? " · 1 open" : ""}`,
+      value: `${p.closed} of ${p.maxTrades} closed${p.openTrades ? ` · ${p.openTrades} open` : ""}`,
       tone: "neutral",
-      hint: `${p.wins} won · the test stops taking trades after ${p.maxTrades} closed`,
+      hint: `${p.wins} won · no new trade after the ${p.maxTrades}th; the test ends when all have closed`,
+    },
+    {
+      label: "At risk now",
+      value: p.openTrades
+        ? `${usd(p.openRisk)} (${Math.round((p.openRisk / p.equity) * 100)}%)`
+        : "nothing open",
+      tone: p.openRisk / p.equity >= 0.2 ? "warn" : "neutral",
+      hint: "Lost together if every open trade hits its stop; at most one trade per coin",
     },
     {
       label: "Mean a trade",
@@ -77,7 +84,7 @@ export function paperSummary(p: PaperOut): ContextRow[] {
       label: `Backtest ${b.label}`,
       value: `${rText(b.mean)} [${rText(b.low)}, ${rText(b.high)}] n ${b.n}`,
       tone: "neutral",
-      hint: `${b.label} · 20 coins, Binance spot 4h, one trade at a time, after fees, slippage and funding`,
+      hint: `${b.label} · 20 coins, Binance spot 4h, every signal with one open trade per coin, after fees, slippage and funding`,
     });
   return rows;
 }

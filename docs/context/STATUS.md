@@ -15,10 +15,11 @@ rule: patterns, zones, order blocks, the "4/6" checklist, the follow-through (2�
 verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
 
 **Paper test (2026-12-15, owner):** a **$1,000 paper account** trades the 4h EMA-cross trend rule
-(`analysis/trend_rule.py`, `trend4h-v1`) live on 20 coins, one trade at a time, 2% risk a trade,
-**stops after 100 closed trades**. Never executed. Backtest (one trade at a time, 20 coins,
-2017–2026): +0.34R a trade [95% +0.08, +0.60], n 164; 2022–26 alone +0.16R [−0.16, +0.48]. At the
-backtest's pace (about 18–26 trades a year) 100 trades take **about 4–5 years**.
+(`analysis/trend_rule.py`, test `trend4h-v1/every-signal`) live on 20 coins: **every signal,
+one open trade per coin**, 2% risk a trade, **stops after 100 trades**. Never executed. Backtest
+(same mode, 20 coins, 2017–2026): +0.41R a trade [95% +0.26, +0.57], n 468; 2022–26 alone +0.33R
+[+0.15, +0.51]; $1,000 → $25,944 with a **43% worst fall**, up to 14 trades open at once. At the
+backtest's pace (about 67 trades a year since 2022) 100 trades take **about 1.5 years**.
 
 ## Next up (details in `ROADMAP.md`)
 
@@ -81,13 +82,15 @@ backtest's pace (about 18–26 trades a year) 100 trades take **about 4–5 year
   (last pass, candles behind, coins failing). Started 2026-12-03; n 0 so far.
 - **Paper test** (`forward/paper.py`, `forward/paper_store.py`, rule `analysis/trend_rule.py`):
   a $1,000 paper account, 4h trend rule (EMA 7/34 cross, 20° within 10 candles, market entry,
-  stop at the line − 0.1 ATR, 3R, out after 120 candles) on 20 coins (Binance perps), one trade at
-  a time, 2% risk, fees + slippage (funding not), stops after 100 closed trades. Append-only ledger
+  stop at the line − 0.1 ATR, 3R, out after 120 candles) on 20 coins (Binance perps), every
+  signal with one open trade per coin, 2% risk of closed equity, fees + slippage (funding not),
+  stops after 100 trades. Append-only ledger
   (`paper_entries`, `paper_exits`), Telegram on entry and exit ("PAPER, not executed"),
   `/api/v1/paper`, `greenmtm paper [--check]`, Desk section **Paper test** + data-check row. The
   rule matches the research kernel on all 468 trades (20 coins, 2017–2026) to 1e-15 R. A pass
   every few candles equals one late pass (tested). Demo on real data from May 2026 (scratch, not
-  the test): 14 trades, $1,122.94, +0.44R [−0.47, +1.36].
+  the test): 51 trades, $2,128.93, +0.90R [+0.42, +1.38]; 2026 is the backtest's best year, so
+  this flatters it.
 - **24/7**: `docker-compose.yml` + `backend/Dockerfile` (engine only, restarts by itself, data
   in a volume); `.env.example` for Telegram.
 - **Dashboard** (`/`), top to bottom: market overview for the 10 research coins (search ⌘K
@@ -187,7 +190,9 @@ backtest's pace (about 18–26 trades a year) 100 trades take **about 4–5 year
 - 2026-12-15 · **Paper test** (owner: "set it up with 2% risk, stop after 100 trades"):
   `analysis/trend_rule.py` (rule `trend4h-v1`), `forward/paper.py` + `paper_store.py` ($1,000,
   one trade at a time over 20 coins, append-only ledger, Telegram), `/api/v1/paper`,
-  `greenmtm paper`, Desk **Paper test** + data-check row, `GREENMTM_PAPER`. Research behind it
+  `greenmtm paper`, Desk **Paper test** + data-check row, `GREENMTM_PAPER`. Same day, owner:
+  switched to every signal with one open trade per coin (new test id
+  `trend4h-v1/every-signal`). Research behind it
   (scratch, not in the repo): 4h was the only timeframe of 3m–1d with an edge after an honest
   walk-forward; a 120-candle time limit fixed trades that stayed open for years.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { PaperOut, PaperTradeOut } from "../../api/schema";
 import {
-  openTrade,
+  openTrades,
   paperCheck,
   paperSince,
   paperState,
@@ -52,13 +52,15 @@ function paper(over: Partial<PaperOut> = {}): PaperOut {
     equity: 1000,
     closed: 0,
     wins: 0,
+    openTrades: 0,
+    openRisk: 0,
     meanR: null,
     low: null,
     high: null,
     maxDrawdown: 0,
     verdict: "tooFew",
     finished: false,
-    backtest: [{ label: "2017-2026", n: 164, mean: 0.34, low: 0.08, high: 0.6 }],
+    backtest: [{ label: "2017-2026", n: 468, mean: 0.41, low: 0.26, high: 0.57 }],
     trades: [],
     checked: NOW - 60_000,
     newest: NOW - 2 * H4,
@@ -88,17 +90,21 @@ describe("paper test", () => {
         high: 0.44,
         verdict: "noEdge",
         maxDrawdown: 0.08,
+        openTrades: 3,
+        openRisk: 63.5,
         trades: [trade()],
       }),
     );
     expect(rows[0]).toMatchObject({ label: "Account", value: "$1,058.20 (+5.8%)", tone: "good" });
-    expect(rows[1].value).toBe("31 of 100 closed · 1 open");
-    expect(rows[2].value).toBe("+0.12R [−0.20R, +0.44R]");
-    expect(rows[3].value).toBe("8%");
-    expect(rows[4]).toMatchObject({
+    expect(rows[1].value).toBe("31 of 100 closed · 3 open");
+    expect(rows[2]).toMatchObject({ label: "At risk now", value: "$63.50 (6%)" });
+    expect(rows[3].value).toBe("+0.12R [−0.20R, +0.44R]");
+    expect(rows[4].value).toBe("8%");
+    expect(rows[5]).toMatchObject({
       label: "Backtest 2017-2026",
-      value: "+0.34R [+0.08R, +0.60R] n 164",
+      value: "+0.41R [+0.26R, +0.57R] n 468",
     });
+    expect(paperSummary(paper())[2].value).toBe("nothing open");
   });
 
   it("never states more than n allows", () => {
@@ -123,7 +129,7 @@ describe("paper test", () => {
     });
     const open = trade({ seq: 2, symbol: "ETH-USDT", direction: "short", price: 3512.44, bars: 2 });
     const p = paper({ trades: [open, closed] });
-    expect(openTrade(p)?.seq).toBe(2);
+    expect(openTrades(p).map((t) => t.seq)).toEqual([2]);
     const rows = paperTrades(p);
     expect(rows[0]).toMatchObject({ text: "#2 ▼ ETH", result: "open · 2/120" });
     expect(rows[1]).toMatchObject({

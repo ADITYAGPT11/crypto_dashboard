@@ -423,8 +423,9 @@ const SetupDesk: React.FC<Props> = (p) => {
             )}
             <p className={styles.foot}>
               {paperSince(papData)}. {papData.ruleText}. Risk {Math.round(papData.risk * 100)}% of
-              the account a trade, one trade at a time, stops after {papData.maxTrades} trades. Fees
-              and slippage in, funding not. Paper only: no order is placed.
+              the account a trade, every signal with one open trade per coin, stops after{" "}
+              {papData.maxTrades} trades. Fees and slippage in, funding not. Paper only: no order is
+              placed.
             </p>
           </>
         )}

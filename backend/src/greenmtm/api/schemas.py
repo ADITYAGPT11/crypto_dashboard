@@ -229,7 +229,8 @@ class PaperBacktestOut(Out):
 
 
 class PaperOut(Out):
-    """The $1,000 paper test of the 4h trend rule: never executed, one trade at a time."""
+    """The $1,000 paper test of the 4h trend rule: never executed, every signal, one open
+    trade per coin."""
 
     #: False when the job is off (``GREENMTM_PAPER=0``).
     running: bool
@@ -244,6 +245,9 @@ class PaperOut(Out):
     equity: float
     closed: int
     wins: int
+    #: Trades open now (at most one per coin) and dollars lost together if every stop is hit.
+    open_trades: int
+    open_risk: float
     #: Mean R a trade after fees and slippage (funding not included), with its 95% range.
     mean_r: float | None = None
     low: float | None = None
