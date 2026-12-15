@@ -274,3 +274,19 @@ years): **consistent** = the backtest's rate lies inside the forward Wilson 95% 
 only when found within one candle of its close (else logged as `late`), with the backtest and
 forward records and "observation, not a trade signal". Tested: detection candle by candle equals
 detection on the whole series afterwards (no look-ahead).
+
+## Paper test: 4h trend rule (`analysis/trend_rule.py`, `forward/paper.py`)
+
+Fixed before the first paper trade (2026-12-15, rule `trend4h-v1`; any change = a new id and a
+new test). Long side; the short side is the mirror (tested). **Cross:** EMA 7 closes above EMA 34
+after closing below it; the **line** is that close, ATR(14) is noted. **Angle:** within 10
+closes, EMA 7 − line ≥ tan 20° × ATR × candles since the cross; cancelled if the EMAs cross back
+first. **Entry:** market at that close (+0.02% slippage). **Stop:** line − 0.1 ATR; skipped if
+under 0.5 ATR away. **Target:** 3R; a candle reaching both = the stop; gaps fill at the open.
+**Time limit:** out at the close of the 120th candle. **Account:** $1,000, one trade at a time
+across 20 coins (earliest entry after the last exit; ties go to the coin listed first), risk 2%
+of equity, notional ≤ equity, 0.05% fee a side, funding not counted; **stops after 100 closed
+trades**. **Judged:** mean R a trade with a 95% range; above 0 = edge shown, else no edge shown;
+under 30 = too few. Backtest it is compared with: +0.34R [+0.08, +0.60] (n 164, 2017–2026) and
++0.16R [−0.16, +0.48] (n 101, 2022–2026), one trade at a time, 20 coins, Binance spot 4h. Tested:
+same 468 trades as the research kernel; no look-ahead; live passes equal one late pass.

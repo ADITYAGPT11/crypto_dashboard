@@ -254,3 +254,31 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+.paperTrades {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  li {
+    display: grid;
+    grid-template-columns: 70px 1fr auto;
+    gap: 6px;
+    align-items: baseline;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  time {
+    color: var(--muted);
+  }
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  b {
+    font-weight: 500;
+    text-align: right;
+  }
+}

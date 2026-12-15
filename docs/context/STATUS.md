@@ -1,6 +1,6 @@
 # Project status
 
-_Last verified: 2026-12-03 · Phase 4: forward log + alerts + Docker · rule set r18_
+_Last verified: 2026-12-15 · Phase 4: forward log + alerts + Docker + $1,000 paper test · rule set r18_
 
 ## Phase
 
@@ -14,7 +14,16 @@ tool: one pattern drawn, the **🧭 Setup Desk** beside it. Also **Dashboard** a
 rule: patterns, zones, order blocks, the "4/6" checklist, the follow-through (2×) and the
 verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
 
+**Paper test (2026-12-15, owner):** a **$1,000 paper account** trades the 4h EMA-cross trend rule
+(`analysis/trend_rule.py`, `trend4h-v1`) live on 20 coins, one trade at a time, 2% risk a trade,
+**stops after 100 closed trades**. Never executed. Backtest (one trade at a time, 20 coins,
+2017–2026): +0.34R a trade [95% +0.08, +0.60], n 164; 2022–26 alone +0.16R [−0.16, +0.48]. At the
+backtest's pace (about 18–26 trades a year) 100 trades take **about 4–5 years**.
+
 ## Next up (details in `ROADMAP.md`)
+
+- Owner: run the engine 24/7 (`docker compose up -d`) so the paper test starts recording; its
+  start line is the first pass (`greenmtm paper` prints the ledger).
 
 0. Owner: run the engine 24/7 where Binance REST is reachable (`docker compose up -d`, README),
    and set up Telegram in `.env` (`greenmtm forward --test-alert`). Here (sandbox) Binance REST
@@ -33,9 +42,9 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
 | Check               | State                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                          |
-| `npm test`          | ✅ 340 tests, 40 files                                                                      |
+| `npm test`          | ✅ 346 tests, 41 files                                                                      |
 | `npm run build`     | ✅                                                                                          |
-| `npm run api:check` | ✅ 312 tests                                                                                |
+| `npm run api:check` | ✅ 337 tests                                                                                |
 | App in Chromium     | ✅ 🧭 Desk + Pooled table live (BTC 4h, 1440 px); 400 px no sideways scroll (Desk hidden)   |
 | Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX       |
 | Double-confirm      | ✅ rule in the engine (r17); `confirm.py` reads `/analysis` (BTC 4h)                        |
@@ -70,6 +79,15 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
   each with the backtest and forward record; `late` cases not sent). `/api/v1/forward`,
   `greenmtm forward [--check] [--test-alert]`, Desk section **Forward log** + a data-check row
   (last pass, candles behind, coins failing). Started 2026-12-03; n 0 so far.
+- **Paper test** (`forward/paper.py`, `forward/paper_store.py`, rule `analysis/trend_rule.py`):
+  a $1,000 paper account, 4h trend rule (EMA 7/34 cross, 20° within 10 candles, market entry,
+  stop at the line − 0.1 ATR, 3R, out after 120 candles) on 20 coins (Binance perps), one trade at
+  a time, 2% risk, fees + slippage (funding not), stops after 100 closed trades. Append-only ledger
+  (`paper_entries`, `paper_exits`), Telegram on entry and exit ("PAPER, not executed"),
+  `/api/v1/paper`, `greenmtm paper [--check]`, Desk section **Paper test** + data-check row. The
+  rule matches the research kernel on all 468 trades (20 coins, 2017–2026) to 1e-15 R. A pass
+  every few candles equals one late pass (tested). Demo on real data from May 2026 (scratch, not
+  the test): 14 trades, $1,122.94, +0.44R [−0.47, +1.36].
 - **24/7**: `docker-compose.yml` + `backend/Dockerfile` (engine only, restarts by itself, data
   in a volume); `.env.example` for Telegram.
 - **Dashboard** (`/`), top to bottom: market overview for the 10 research coins (search ⌘K
@@ -160,7 +178,18 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
    sandbox) and no case could be logged here (candles end a day behind: Binance REST 451). The
    loop, store, alerts and API are tested with synthetic candles and a fake Telegram.
 
+8. **Paper test is empty here**: the sandbox's candles end about a day behind (Binance REST
+   451), so the first pass started the line and found nothing new. All 20 coins load (1000SHIB,
+   SUI, TAO included). Funding is not in its money (backtest: about −0.02R a trade).
+
 ## History
+
+- 2026-12-15 · **Paper test** (owner: "set it up with 2% risk, stop after 100 trades"):
+  `analysis/trend_rule.py` (rule `trend4h-v1`), `forward/paper.py` + `paper_store.py` ($1,000,
+  one trade at a time over 20 coins, append-only ledger, Telegram), `/api/v1/paper`,
+  `greenmtm paper`, Desk **Paper test** + data-check row, `GREENMTM_PAPER`. Research behind it
+  (scratch, not in the repo): 4h was the only timeframe of 3m–1d with an edge after an honest
+  walk-forward; a 120-candle time limit fixed trades that stayed open for years.
 
 - 2026-12-03 · **Phase 4: forward record + alerts** (owner): `forward/` (append-only log,
   outcomes, comparison with the backtest, job), Telegram alerts (`alerts.py`, token env-only and

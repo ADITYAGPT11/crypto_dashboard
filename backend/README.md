@@ -16,7 +16,7 @@ Settings (environment): `GREENMTM_DB` (SQLite path, default `data/greenmtm.sqlit
 `GREENMTM_HISTORY_DAYS` (what `greenmtm backfill` downloads, default 730), `GREENMTM_UNIVERSE` (comma list,
 default the 10 research coins), `GREENMTM_HOST`, `GREENMTM_PORT`, `GREENMTM_RESEARCH` /
 `GREENMTM_RESEARCH_DAYS` (pooled study job), `GREENMTM_FORWARD` / `GREENMTM_FORWARD_TFS` (forward
-log). The one secret: `GREENMTM_TELEGRAM_TOKEN` + `GREENMTM_TELEGRAM_CHAT` (alerts; environment
+log), `GREENMTM_PAPER` (the $1,000 paper test of the 4h trend rule; `0` = off). The one secret: `GREENMTM_TELEGRAM_TOKEN` + `GREENMTM_TELEGRAM_CHAT` (alerts; environment
 only, never logged). 24/7: `Dockerfile` + `docker-compose.yml` at the repo root.
 
 Data: Binance USDⓈ-M public REST for the recent tail and Binance's public archive

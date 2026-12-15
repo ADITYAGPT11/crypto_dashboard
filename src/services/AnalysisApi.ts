@@ -13,6 +13,7 @@ import type {
   AnalysisOut,
   CatalogOut,
   ForwardOut,
+  PaperOut,
   OptionsOut,
   OrderflowOut,
   ResearchOut,
@@ -90,6 +91,11 @@ function createResources() {
     // Forward log: key = symbol ("" = every coin); the job looks after each candle close.
     forward: new ApiResource<ForwardOut>({
       fetch: (symbol) => apiGet<ForwardOut>("/forward", symbol ? { symbol } : {}),
+      refreshIn: () => 60_000,
+    }),
+    // The $1,000 paper test of the 4h trend rule (one ledger for every chart; key "all").
+    paper: new ApiResource<PaperOut>({
+      fetch: () => apiGet<PaperOut>("/paper"),
       refreshIn: () => 60_000,
     }),
     scanner: new ApiResource<ScannerOut>({

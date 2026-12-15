@@ -2,10 +2,17 @@ import { useMemo } from "react";
 import type { AnalysisOut, OccurrenceOut } from "../../api/schema";
 import type { CandleInterval } from "../../types/marketData";
 import { useFlow } from "../../custom-hooks/useFlow";
-import { useForward, useOptions, useResearch } from "../../custom-hooks/useAnalysisApi";
+import { useForward, useOptions, usePaper, useResearch } from "../../custom-hooks/useAnalysisApi";
 import { useNow } from "../../custom-hooks/useNow";
 import { patternLabel } from "../../utils/patternLabels";
 import { monthDay } from "../../utils/format";
+import {
+  paperSince,
+  paperState,
+  paperSummary,
+  paperTrades,
+  paperVerdict,
+} from "../../utils/paperTest";
 import {
   confirmationSteps,
   dataChecks,
@@ -123,6 +130,9 @@ const SetupDesk: React.FC<Props> = (p) => {
   const fwdRows = useMemo(() => (fwdData ? forwardRows(fwdData, fwdTf) : []), [fwdData, fwdTf]);
   const fwdCases = useMemo(() => (fwdData ? forwardCases(fwdData, patternLabel) : []), [fwdData]);
   const fwdMsg = forwardState(fwdData, fwd.error);
+  const pap = usePaper();
+  const papData = pap.data ?? null;
+  const papMsg = paperState(papData, pap.error);
   const levels = useMemo(
     () => (p.analysis && p.price ? levelRows(p.analysis, p.price, p.fmt) : []),
     [p.analysis, p.price, p.fmt],
@@ -144,6 +154,8 @@ const SetupDesk: React.FC<Props> = (p) => {
     optionsError: options.error,
     forward: fwdData,
     forwardError: fwd.error,
+    paper: papData,
+    paperError: pap.error,
   });
   const bad = checks.filter((c) => c.state !== "ok").length;
 
@@ -379,6 +391,40 @@ const SetupDesk: React.FC<Props> = (p) => {
               Logged as the follow-through candle closes; the database refuses edits. Consistent =
               the backtest&apos;s rate sits inside the forward 95% range; judged from n{" "}
               {fwdData.minN}.
+            </p>
+          </>
+        )}
+      </Section>
+
+      <Section
+        title={`Paper test · 4h trend · ${papData?.alerts === "telegram" ? "alerts on" : "alerts off"}`}
+        hint="A $1,000 paper account trading the 4h trend rule live, never executed (forward/paper.py)"
+      >
+        {papMsg || !papData ? (
+          <p className={styles.muted}>{papMsg}</p>
+        ) : (
+          <>
+            <Rows rows={paperSummary(papData)} />
+            <p className={`${styles.verdict} ${TONE[paperVerdict(papData).tone]}`}>
+              {paperVerdict(papData).text}
+            </p>
+            {papData.trades.length ? (
+              <ul className={styles.paperTrades} aria-label="Paper trades">
+                {paperTrades(papData).map((t) => (
+                  <li key={t.key} title={t.title}>
+                    <time>{t.when}</time>
+                    <span>{t.text}</span>
+                    <b className={TONE[t.tone]}>{t.result}</b>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={styles.foot}>No paper trade yet: waiting for the rule on any coin.</p>
+            )}
+            <p className={styles.foot}>
+              {paperSince(papData)}. {papData.ruleText}. Risk {Math.round(papData.risk * 100)}% of
+              the account a trade, one trade at a time, stops after {papData.maxTrades} trades. Fees
+              and slippage in, funding not. Paper only: no order is placed.
             </p>
           </>
         )}

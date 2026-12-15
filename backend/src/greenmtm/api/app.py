@@ -13,7 +13,13 @@ from fastapi.middleware.gzip import GZipMiddleware
 from greenmtm.analysis.catalog import RULESET_VERSION
 from greenmtm.analysis.options import Expiry
 from greenmtm.analysis.orderflow import Params as FlowParams
-from greenmtm.api import flow_service, forward_service, options_service, research_service
+from greenmtm.api import (
+    flow_service,
+    forward_service,
+    options_service,
+    paper_service,
+    research_service,
+)
 from greenmtm.api.orderflow_service import OrderflowService
 from greenmtm.api.schemas import (
     AnalysisOut,
@@ -27,6 +33,7 @@ from greenmtm.api.schemas import (
     HealthOut,
     OptionsOut,
     OrderflowOut,
+    PaperOut,
     ResearchOut,
     ScannerOut,
     WallRecordOut,
@@ -41,6 +48,8 @@ from greenmtm.feeds.collector import FlowCollector
 from greenmtm.feeds.store import FlowStore
 from greenmtm.forward.alerts import Telegram
 from greenmtm.forward.job import ForwardJob
+from greenmtm.forward.paper import PaperJob
+from greenmtm.forward.paper_store import PaperStore
 from greenmtm.forward.store import ForwardStore
 from greenmtm.options.collector import OptionsCollector
 from greenmtm.options.record import WallRecords
@@ -80,6 +89,7 @@ def create_app(
     wall_records: WallRecords | None = None,
     research: ResearchJob | None = None,
     forward_job: ForwardJob | None = None,
+    paper_job: PaperJob | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     svc = service or Service(settings)
@@ -123,22 +133,26 @@ def create_app(
     if job is None and settings.research:
         job = ResearchJob(studies, settings.db_path, settings.universe, settings.research_days)
 
+    def load(sym: str, t: Timeframe, since: int, now: int) -> Series:
+        svc.history.ensure(sym, t, since, now)
+        return svc.history.load(sym, t, since, now)
+
+    telegram = (
+        Telegram(settings.telegram_token, settings.telegram_chat)
+        if settings.telegram_token and settings.telegram_chat
+        else None
+    )
     fwd_store = forward_job.store if forward_job is not None else ForwardStore(svc.store)
     fwd = forward_job
     if fwd is None and settings.forward:
-
-        def load(sym: str, t: Timeframe, since: int, now: int) -> Series:
-            svc.history.ensure(sym, t, since, now)
-            return svc.history.load(sym, t, since, now)
-
-        telegram = (
-            Telegram(settings.telegram_token, settings.telegram_chat)
-            if settings.telegram_token and settings.telegram_chat
-            else None
-        )
         fwd = ForwardJob(
             fwd_store, studies, load, settings.universe, settings.forward_tfs, telegram
         )
+
+    paper_store = paper_job.store if paper_job is not None else PaperStore(svc.store)
+    pap = paper_job
+    if pap is None and settings.paper:
+        pap = PaperJob(paper_store, load, notifier=telegram)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -146,6 +160,8 @@ def create_app(
             job.start()
         if fwd and forward_job is None:
             fwd.start()
+        if pap and paper_job is None:
+            pap.start()
         if depth:
             await depth.start()
         if flow.recorder:
@@ -169,6 +185,8 @@ def create_app(
                 job.stop()
             if fwd:
                 fwd.stop()
+            if pap:
+                pap.stop()
 
     app = FastAPI(
         title="GreenMTM analysis API",
@@ -299,6 +317,12 @@ def create_app(
     def research_route(tf: str = "4h") -> ResearchOut:
         """The pooled study: every research coin, two years, year 1 vs year 2, after costs."""
         return research_service.research(studies, job, _tf(tf))
+
+    @r.get("/paper")
+    def paper_route() -> PaperOut:
+        """The $1,000 paper test of the 4h trend rule: every paper trade as it happened (never
+        edited, never executed), the account and its record vs the backtest."""
+        return paper_service.paper(paper_store, pap, now_ms())
 
     @r.get("/forward")
     def forward_route(symbol: str | None = None) -> ForwardOut:

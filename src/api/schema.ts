@@ -399,6 +399,63 @@ export interface OutcomeOut {
   bars: number;
 }
 
+export interface PaperBacktestOut {
+  label: string;
+  n: number;
+  mean: number;
+  low: number;
+  high: number;
+}
+
+export interface PaperOut {
+  running: boolean;
+  rule: string;
+  ruleText: string;
+  startedAt?: number | null;
+  symbols: string[];
+  capital: number;
+  risk: number;
+  maxTrades: number;
+  equity: number;
+  closed: number;
+  wins: number;
+  meanR?: number | null;
+  low?: number | null;
+  high?: number | null;
+  maxDrawdown: number;
+  verdict: "tooFew" | "edge" | "noEdge";
+  finished: boolean;
+  backtest: PaperBacktestOut[];
+  trades: PaperTradeOut[];
+  checked?: number | null;
+  newest?: number | null;
+  oldest?: number | null;
+  failed: string[];
+  error?: string | null;
+  alerts: "telegram" | "off";
+}
+
+export interface PaperTradeOut {
+  seq: number;
+  symbol: string;
+  direction: "long" | "short";
+  entryTime: number;
+  closedAt: number;
+  loggedAt: number;
+  price: number;
+  stop: number;
+  target: number;
+  equity: number;
+  qty: number;
+  riskUsd: number;
+  exitClosedAt?: number | null;
+  exitPrice?: number | null;
+  exitReason?: "stop" | "target" | "time" | null;
+  pnl?: number | null;
+  r?: number | null;
+  bars?: number | null;
+}
+
 export interface PatternOut {
   id: string;
   label: string;

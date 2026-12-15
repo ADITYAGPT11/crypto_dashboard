@@ -1,4 +1,4 @@
-"""``greenmtm serve | backfill | research | forward | openapi | ts-types``."""
+"""``greenmtm serve | backfill | research | forward | paper | openapi | ts-types``."""
 
 from __future__ import annotations
 
@@ -80,6 +80,64 @@ def _forward(settings: Settings, check: bool, test_alert: bool) -> None:
         )
 
 
+def _paper(settings: Settings, check: bool) -> None:
+    from greenmtm.api.paper_service import RULE_TEXT
+    from greenmtm.common.series import Series
+    from greenmtm.common.timeframes import Timeframe
+    from greenmtm.forward.alerts import Telegram
+    from greenmtm.forward.paper import BACKTEST, CAPITAL, MAX_TRADES, PaperJob, stats
+    from greenmtm.forward.paper_store import PaperStore
+    from greenmtm.marketdata.history import History
+    from greenmtm.store.sqlite import Store
+
+    db = Store(settings.db_path)
+    history = History(db)
+    tg = (
+        Telegram(settings.telegram_token, settings.telegram_chat)
+        if settings.telegram_token and settings.telegram_chat
+        else None
+    )
+
+    def load(sym: str, tf: Timeframe, since: int, now: int) -> Series:
+        history.ensure(sym, tf, since, now)
+        return history.load(sym, tf, since, now)
+
+    job = PaperJob(PaperStore(db), load, notifier=tg)
+    if check:
+        done = job.check(int(time.time() * 1000))
+        print(
+            f"{len(done)} new: {', '.join(done) or 'none'}; failed: {', '.join(job.state.failed) or 'none'}"
+        )
+    ts = job.store.trades(job.rule)
+    st = stats(ts)
+    started = job.store.started_at(job.rule)
+    since = time.strftime("%Y-%m-%d %H:%M", time.gmtime(started / 1000)) if started else "never"
+    print(
+        f"\npaper test {job.rule} ({RULE_TEXT}), started {since} UTC, alerts {tg.name if tg else 'off'}"
+    )
+    rec = (
+        f"mean {st.mean_r:+.2f}R"
+        + (
+            f" [{st.low:+.2f}, {st.high:+.2f}]"
+            if st.low is not None and st.high is not None
+            else ""
+        )
+        if st.mean_r is not None
+        else "no closed trade"
+    )
+    print(
+        f"account ${st.equity:,.2f} (from ${CAPITAL:,.0f}), {st.closed} of {MAX_TRADES} closed, "
+        f"{st.wins} won, {rec}, worst fall {100 * st.max_drawdown:.0f}%, verdict {st.verdict}"
+    )
+    for b in BACKTEST:
+        print(f"backtest {b.label}: {b.mean:+.2f}R [{b.low:+.2f}, {b.high:+.2f}], n {b.n}")
+    for e, x in reversed(ts[-20:]):
+        when = time.strftime("%m-%d %H:%M", time.gmtime(e.closed_at / 1000))
+        side = "long " if e.direction > 0 else "short"
+        res = f"{x.reason:6} {x.r:+.2f}R ${x.pnl:+,.2f}" if x else "open"
+        print(f"#{e.seq:<3} {when} {e.symbol:14} {side} {e.price:<12.6g} {res}")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="greenmtm", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -96,6 +154,8 @@ def main(argv: list[str] | None = None) -> None:
     fw.add_argument(
         "--test-alert", action="store_true", help="send a test message to the Telegram chat"
     )
+    pp = sub.add_parser("paper", help="print the $1,000 paper test of the 4h trend rule")
+    pp.add_argument("--check", action="store_true", help="run one pass now")
     sub.add_parser("openapi", help="print the OpenAPI document")
     sub.add_parser("ts-types", help="print TypeScript interfaces for the API (src/api/schema.ts)")
     args = p.parse_args(argv)
@@ -147,6 +207,8 @@ def main(argv: list[str] | None = None) -> None:
                 )
     elif args.cmd == "forward":
         _forward(settings, check=args.check, test_alert=args.test_alert)
+    elif args.cmd == "paper":
+        _paper(settings, check=args.check)
     elif args.cmd == "openapi":
         from greenmtm.api.app import create_app
 

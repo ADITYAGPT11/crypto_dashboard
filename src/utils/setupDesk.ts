@@ -13,6 +13,7 @@ import type {
   ForwardRecordOut,
   OccurrenceOut,
   OptionsOut,
+  PaperOut,
   RecordOut,
   ResearchGroupOut,
   ResearchOut,
@@ -22,6 +23,7 @@ import type { CandleInterval } from "../types/marketData";
 import { INTERVAL_TO_MS } from "./candleUtils";
 import { liqTotals, oiChangePct, type Liq } from "./derivatives";
 import { totalOi, venueRows, type FlowState } from "./flowFeed";
+import { paperCheck } from "./paperTest";
 
 export type Tone = "good" | "bad" | "neutral" | "warn";
 
@@ -395,6 +397,9 @@ export interface DataInput {
   /** The forward log (Phase 4); omitted = no row. */
   forward?: ForwardOut | null;
   forwardError?: string | null;
+  /** The $1,000 paper test; omitted = no row. */
+  paper?: PaperOut | null;
+  paperError?: string | null;
 }
 
 const ago = (ms: number) =>
@@ -456,6 +461,8 @@ export function dataChecks(x: DataInput): DataCheck[] {
   }
   const fw = forwardCheck(x.forward ?? null, x.forwardError ?? null, x.now);
   if (fw) out.push(fw);
+  const pc = paperCheck(x.paper ?? null, x.paperError ?? null, x.now);
+  if (pc) out.push(pc);
   return out;
 }
 

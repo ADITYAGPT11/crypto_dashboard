@@ -73,7 +73,7 @@ def _pct(r: Record) -> str:
     return f"{100 * r.wins / r.n:.0f}% ({100 * r.low:.0f}-{100 * r.high:.0f}%, n {r.n})"
 
 
-def _price(x: float) -> str:
+def price_text(x: float) -> str:
     """Five significant digits, never scientific (61480, 3512.4, 0.000012300)."""
     if x == 0 or not math.isfinite(x):
         return f"{x:g}"
@@ -91,7 +91,7 @@ def message(
         "GreenMTM · double confirmation (an observation, not a trade signal)",
         f"{c.symbol} {c.tf} · {arrow} {_LABELS.get(c.pattern, c.pattern)} ({c.direction})"
         f" · {c.score}/6 checks",
-        f"Closed {_price(c.close)} {side} {_price(c.level)}{vol} · {when}",
+        f"Closed {price_text(c.close)} {side} {price_text(c.level)}{vol} · {when}",
     ]
     if backtest is not None and backtest.n:
         lines.append(

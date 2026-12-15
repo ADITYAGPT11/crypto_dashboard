@@ -192,6 +192,78 @@ class ForwardOut(Out):
     cases: list[ForwardCaseOut]
 
 
+class PaperTradeOut(Out):
+    """One paper trade (``forward/paper.py``): written when its candle closed, never edited."""
+
+    seq: int
+    symbol: str
+    direction: Literal["long", "short"]
+    #: Open time of the entry candle; ``closed_at`` = when it closed (the entry); ``logged_at``
+    #: = when the engine wrote it down.
+    entry_time: int
+    closed_at: int
+    logged_at: int
+    price: float
+    stop: float
+    target: float
+    #: Equity before the trade, size in coins, dollars lost at the stop.
+    equity: float
+    qty: float
+    risk_usd: float
+    #: Null while open.
+    exit_closed_at: int | None = None
+    exit_price: float | None = None
+    exit_reason: Literal["stop", "target", "time"] | None = None
+    pnl: float | None = None
+    r: float | None = None
+    #: Candles held (so far, while open).
+    bars: int | None = None
+
+
+class PaperBacktestOut(Out):
+    label: str
+    n: int
+    mean: float
+    low: float
+    high: float
+
+
+class PaperOut(Out):
+    """The $1,000 paper test of the 4h trend rule: never executed, one trade at a time."""
+
+    #: False when the job is off (``GREENMTM_PAPER=0``).
+    running: bool
+    rule: str
+    #: The rule in one line, and the fixed test settings.
+    rule_text: str
+    started_at: int | None = None
+    symbols: list[str]
+    capital: float
+    risk: float
+    max_trades: int
+    equity: float
+    closed: int
+    wins: int
+    #: Mean R a trade after fees and slippage (funding not included), with its 95% range.
+    mean_r: float | None = None
+    low: float | None = None
+    high: float | None = None
+    max_drawdown: float
+    #: tooFew = under 30 closed; edge = the 95% range is above 0; noEdge = it is not.
+    verdict: Literal["tooFew", "edge", "noEdge"]
+    finished: bool
+    backtest: list[PaperBacktestOut]
+    #: Newest first.
+    trades: list[PaperTradeOut]
+    #: Last pass (ms), newest and oldest "newest candle" over the coins, coins that failed.
+    checked: int | None = None
+    newest: int | None = None
+    oldest: int | None = None
+    failed: list[str]
+    error: str | None = None
+    alerts: Literal["telegram", "off"]
+
+
 class OccurrenceOut(Out):
     pattern: str
     direction: Literal["long", "short"]

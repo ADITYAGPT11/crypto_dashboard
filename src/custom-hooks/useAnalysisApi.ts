@@ -5,6 +5,7 @@ import type {
   AnalysisOut,
   CatalogOut,
   ForwardOut,
+  PaperOut,
   OptionsOut,
   OrderflowOut,
   ResearchOut,
@@ -93,6 +94,11 @@ export function useWallRecord(
 /** The forward log (engine `forward/`): this coin's cases and every timeframe's record. */
 export function useForward(symbol: string | null): ResourceState<ForwardOut> {
   return useResource(analysisApi().forward, symbol);
+}
+
+/** The $1,000 paper test of the 4h trend rule (engine `forward/paper.py`), every coin. */
+export function usePaper(): ResourceState<PaperOut> {
+  return useResource(analysisApi().paper, "all");
 }
 
 export function useResearch(tf: CandleInterval | null): ResourceState<ResearchOut> {

@@ -83,6 +83,8 @@ class Settings:
     )
     #: Log every double confirmation as it happens (forward/), inside the API process.
     forward: bool = field(default_factory=lambda: os.environ.get("GREENMTM_FORWARD", "1") != "0")
+    #: Run the $1,000 paper test of the 4h trend rule (forward/paper.py), inside the API process.
+    paper: bool = field(default_factory=lambda: os.environ.get("GREENMTM_PAPER", "1") != "0")
     #: Timeframes the forward log watches (every coin of ``universe``).
     forward_tfs: tuple[Timeframe, ...] = field(default_factory=_forward_tfs)
     #: Telegram bot token and chat id for alerts; both unset = alerts off. Secret: env only.

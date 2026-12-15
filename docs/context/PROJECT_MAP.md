@@ -42,7 +42,10 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   `alerts.py` (Telegram via httpx, token redacted from logs), `job.py` (daemon thread, each
   candle close; `GREENMTM_FORWARD`, `GREENMTM_FORWARD_TFS`, `GREENMTM_TELEGRAM_TOKEN`,
   `GREENMTM_TELEGRAM_CHAT`); API `api/forward_service.py`: `/api/v1/forward?symbol=`; CLI
-  `greenmtm forward [--check] [--test-alert]`
+  `greenmtm forward [--check] [--test-alert]`; `paper.py` + `paper_store.py`: the $1,000 paper
+  test of `analysis/trend_rule.py` (20 coins, one trade at a time, 2% risk, stops after 100;
+  `paper_entries` / `paper_exits` append-only, `paper_alerts`, `paper_meta`; `GREENMTM_PAPER`);
+  API `api/paper_service.py`: `/api/v1/paper`; CLI `greenmtm paper [--check]`
 - `marketdata/`: `binance.py` (REST klines + `data.binance.vision` zips), `history.py`
 - `depth/`: `books.py` (sequence-checked sync: Binance, OKX, Bybit, Coinbase; Delta snapshots),
   `sampler.py`, `recorder.py` (order-book recorder for the heatmap; `live()` = all books added
@@ -114,7 +117,7 @@ source fails on its own).
 `useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useFlow`, `useFootprint`,
 `useBigTrades`, `useNow`.
 
-**Pure utils** (tests in `utils/__tests__/`): `setupDesk` (Desk wording: verdicts, evidence rows, pooled rows / sample / state, forward rows / cases / check, levels, flow, walls, data check), `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
+**Pure utils** (tests in `utils/__tests__/`): `setupDesk` (Desk wording: verdicts, evidence rows, pooled rows / sample / state, forward rows / cases / check, levels, flow, walls, data check), `paperTest` (Desk "Paper test": account, verdict, trade rows, data-check row), `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
 `indicators`, `symbolSearch` (query parsing, ranking, filters),
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,

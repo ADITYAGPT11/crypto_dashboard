@@ -815,3 +815,22 @@ Hub + PyPI. Verified in the sandbox: image builds, runs healthy, forward passes 
 timeframes, the log's start survives a container replacement. Not verified: a real Telegram
 delivery (no token here) and logging a real case (Binance REST is refused here, so candles end a
 day behind and nothing new closes after the start).
+
+### 2026-12-15 · $1,000 paper test of the 4h trend rule
+
+Owner: "set it up with 2% risk, stop after 100 trades", after scratch research (not in the repo)
+found the 4h EMA-cross rule the only candidate of 3m–1d with an edge after an honest
+walk-forward, and a 120-candle limit fixed trades that stayed open for years. Chosen: (1) **A
+separate ledger** (`paper_*` tables) beside the forward log, not a new `RULESET_VERSION`: the
+patterns and the forward log are unchanged, and the paper rule has its own id (`trend4h-v1`).
+(2) **The rule lives in `analysis/`** like every rule, and is checked against the research
+kernel trade for trade (468 trades, 20 coins, 2017–2026, same entries, exits and R). (3) **One
+trade at a time, the earliest entry, ties by coin order**, exactly as the backtest that produced
+the numbers it is compared with; an entry waits until every coin that loaded has that candle.
+(4) **Binance perpetual candles** (what the engine already downloads and what a short needs);
+the backtest used spot. SHIB is `1000SHIB-USDT`. (5) **Money from fees and slippage, not
+funding**: the engine has no funding history; in the backtest funding cost about 0.02R a trade.
+(6) **Stop after 100 closed trades**, as asked; at the backtest's pace that is about 4–5 years,
+said on the Desk and in STATUS. (7) **Alerts only when on time**, like the forward log; each says
+PAPER and not executed. CLAUDE.md's "No trade plan" line was dropped: the paper rule has a stop
+and a target, but it is still never executed.
