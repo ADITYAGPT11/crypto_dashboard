@@ -59,6 +59,13 @@ to Phase 4 yet; next is the owner's call (new rules to test, or forward-log anyw
 promoted (Phase 3 found none), so the log watches every double confirmation. At the backtest's
 rate (10 coins) n 30 takes about 1 day on 15m, 4 days on 1h, 3 weeks on 4h, 5 months on 1d.
 
+## M11 · Strategy optimizer ✅ (2026-12-16, alongside Phase 4)
+
+- [x] EMA-cross rule, exhaustive grid, multi-coin portfolio with limits and costs, robustness,
+      3D explorer, heatmaps, experiment history (`docs/product/modules/M11-optimizer.md`)
+- [ ] Owner: run on 2+ years; pick a robust region (or none) for a forward log
+- [ ] Walk-forward (rolling IS / OOS windows) and liquidation in the sim
+
 ## Phase 5 · Risk + confirmations
 
 - [ ] Position sizing, exposure and loss limits (veto any setup)

@@ -7,6 +7,7 @@ const LINKS = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/chart", label: "Chart", end: false },
   { to: "/orderflow", label: "Order Flow", end: false },
+  { to: "/optimize", label: "Optimizer", end: false },
 ];
 
 const TopNav: React.FC = () => {

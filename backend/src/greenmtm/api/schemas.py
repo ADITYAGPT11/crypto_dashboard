@@ -683,3 +683,233 @@ class WallRecordOut(Out):
     #: The newest wall touches, newest first (at most 50).
     touches: list[WallTouchOut]
     ruleset: str
+
+
+# -- Strategy optimizer (``optimize/``) ---------------------------------------------------------
+
+
+class In(BaseModel):
+    """Request bodies: camelCase JSON, unknown fields refused."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+
+class AccountIn(In):
+    capital: float = 1000.0
+    sizing: Literal["risk", "fraction", "notional"] = "risk"
+    risk_pct: float = 1.0
+    fraction_pct: float = 20.0
+    notional: float = 200.0
+    max_positions: int = 5
+    max_exposure_pct: float = 300.0
+    max_open_risk_pct: float = 5.0
+    leverage: float = 5.0
+    compounding: bool = True
+    fee_pct: float = 0.05
+    slippage_pct: float = 0.02
+    funding: bool = True
+    min_notional: float = 5.0
+
+
+class SpecIn(In):
+    """An experiment to run: the parameter ranges, the account, the coins and the window."""
+
+    name: str = ""
+    ema: list[tuple[int, int]]
+    tf: list[Literal["5m", "15m", "30m", "1h", "2h", "4h", "1d"]]
+    angle: list[float]
+    angle_lb: list[int]
+    rr: list[float | None]
+    atr: list[int]
+    mult: list[float]
+    stop: list[Literal["ref", "atr", "trail"]]
+    window: int = 10
+    account: AccountIn
+    symbols: list[str]
+    #: Whole UTC days ending at today's midnight (ignored when since and until are given).
+    days: int = 365
+    since: int | None = None
+    until: int | None = None
+    is_fraction: float = 0.7
+
+
+class AccountOut(Out):
+    capital: float
+    sizing: Literal["risk", "fraction", "notional"]
+    risk_pct: float
+    fraction_pct: float
+    notional: float
+    max_positions: int
+    max_exposure_pct: float
+    max_open_risk_pct: float
+    leverage: float
+    compounding: bool
+    fee_pct: float
+    slippage_pct: float
+    funding: bool
+    min_notional: float
+
+
+class SpecOut(Out):
+    ema: list[tuple[int, int]]
+    tf: list[str]
+    angle: list[float]
+    angle_lb: list[int]
+    rr: list[float | None]
+    atr: list[int]
+    mult: list[float]
+    stop: list[str]
+    window: int
+    account: AccountOut
+    symbols: list[str]
+    since: int
+    until: int
+    is_fraction: float
+    version: str
+
+
+class AxisOut(Out):
+    """One axis of the grid: its id, the dimension it belongs to and its value labels."""
+
+    id: Literal["ema", "tf", "angle", "angle_lb", "rr", "atr", "mult", "stop"]
+    dimension: str
+    label: str
+    values: list[str]
+
+
+class CountOut(Out):
+    total: int
+    #: Distinct tests (identical configurations run once).
+    distinct: int
+    axes: list[AxisOut]
+
+
+class ExperimentOut(Out):
+    id: str
+    name: str
+    created_at: int
+    status: Literal["queued", "running", "paused", "cancelled", "done", "failed"]
+    total: int
+    done: int
+    fingerprint: str | None = None
+    started_at: int | None = None
+    finished_at: int | None = None
+    seconds: float
+    error: str | None = None
+    #: Live progress while running: data = downloading / checking data, running = testing.
+    phase: str | None = None
+    message: str | None = None
+    rate: float | None = None
+    eta_s: float | None = None
+    spec: SpecOut
+
+
+class OptimizerOut(Out):
+    """Defaults for the setup form, the limits and every experiment (newest first)."""
+
+    defaults: SpecOut
+    universe: list[str]
+    timeframes: list[str]
+    max_combinations: int
+    workers: int
+    experiments: list[ExperimentOut]
+
+
+class MetricOut(Out):
+    key: str
+    label: str
+    #: Which way is better (colour scales and rankings follow it).
+    better: Literal["high", "low"]
+    unit: str
+
+
+class ResultsOut(Out):
+    """Every configuration's figures as columns in grid order (null = not run yet)."""
+
+    id: str
+    total: int
+    done: int
+    distinct: int
+    axes: list[AxisOut]
+    metrics: list[MetricOut]
+    columns: dict[str, list[float | None]]
+    #: Indices ranked by net profit (30+ trades) and by robustness score (top 25 each).
+    best: list[int]
+    robust: list[int]
+    min_trades: int
+    #: Sharpe a lucky best of this many trials would show (annualised), for the deflated Sharpe.
+    luck_sharpe: float
+
+
+class GroupOut(Out):
+    name: str
+    trades: int
+    net: float
+    win_rate: float
+    wr_low: float
+    wr_high: float
+    pf: float
+    expectancy_r: float
+
+
+class MonthOut(Out):
+    month: str
+    ret_pct: float
+    pnl: float
+    trades: int
+
+
+class TradeOut(Out):
+    coin: str
+    side: Literal["long", "short"]
+    signal_time: int
+    entry_time: int
+    exit_time: int
+    entry: float
+    exit: float
+    qty: float
+    notional: float
+    pnl: float
+    fees: float
+    funding: float
+    r: float
+    mfe_r: float
+    mae_r: float
+    reason: Literal["ref", "stop", "trail", "target", "end"]
+    regime: str
+
+
+class NeighbourOut(Out):
+    index: int
+    axis: str
+    value: str
+    net_pct: float | None = None
+    max_dd_pct: float | None = None
+    pf: float | None = None
+    trades: float | None = None
+    robust: float | None = None
+
+
+class ConfigOut(Out):
+    """One configuration in full: its figures, robustness, neighbours and the simulated account."""
+
+    index: int
+    label: str
+    values: dict[str, str]
+    figures: dict[str, float | None]
+    neighbours: list[NeighbourOut]
+    times: list[int]
+    equity: list[float]
+    drawdown: list[float]
+    positions: list[float]
+    margin_pct: list[float]
+    exposure_pct: list[float]
+    months: list[MonthOut]
+    coins: list[GroupOut]
+    sides: list[GroupOut]
+    regimes: list[GroupOut]
+    reasons: dict[str, int]
+    skipped: dict[str, int]
+    trades: list[TradeOut]
+    trades_total: int
+    split: int

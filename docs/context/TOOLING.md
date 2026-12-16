@@ -95,3 +95,4 @@ Add a row here **before** adding any new dependency.
 
 Reading: _Advances in Financial Machine Learning_ (López de Prado) for labelling, purged CV and the
 deflated Sharpe ratio. These are the core anti-overfitting ideas behind the M3 gate.
+| Optimizer 3D view: three.js / deck.gl / plotly vs a 2D canvas (2026-12-16) | MIT | **Reject the libraries** (M11): ~200 coloured cubes with hover and rotation fit in ~300 lines of canvas projection; no new dependency. Deflated Sharpe uses Python's `statistics.NormalDist`, no scipy |

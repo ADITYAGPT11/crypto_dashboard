@@ -1,0 +1,147 @@
+"""Experiments and their results, kept in the engine's SQLite file (survive restarts)."""
+
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import numpy as np
+
+from greenmtm.common.series import FloatArray
+from greenmtm.store.sqlite import Store
+
+Status = Literal["queued", "running", "paused", "cancelled", "done", "failed"]
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS opt_experiments (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, status TEXT NOT NULL,
+  spec TEXT NOT NULL, total INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0,
+  fingerprint TEXT, started_at INTEGER, finished_at INTEGER, seconds REAL NOT NULL DEFAULT 0,
+  error TEXT
+);
+CREATE TABLE IF NOT EXISTS opt_results (
+  exp_id TEXT NOT NULL, idx INTEGER NOT NULL, body TEXT NOT NULL,
+  PRIMARY KEY (exp_id, idx)
+) WITHOUT ROWID;
+"""
+
+
+@dataclass(slots=True)
+class ExperimentRow:
+    id: str
+    name: str
+    created_at: int
+    status: Status
+    spec: dict[str, Any]
+    total: int
+    done: int
+    fingerprint: str | None
+    started_at: int | None
+    finished_at: int | None
+    seconds: float
+    error: str | None
+
+
+def _row(r: tuple[Any, ...]) -> ExperimentRow:
+    return ExperimentRow(
+        id=str(r[0]),
+        name=str(r[1]),
+        created_at=int(r[2]),
+        status=r[3],
+        spec=json.loads(r[4]),
+        total=int(r[5]),
+        done=int(r[6]),
+        fingerprint=r[7],
+        started_at=r[8],
+        finished_at=r[9],
+        seconds=float(r[10]),
+        error=r[11],
+    )
+
+
+COLS = "id, name, created_at, status, spec, total, done, fingerprint, started_at, finished_at, seconds, error"
+
+
+class OptStore:
+    def __init__(self, store: Store) -> None:
+        self.store = store
+        with store.tx() as db:
+            db.executescript(SCHEMA)
+
+    def create(self, name: str, spec: dict[str, Any], total: int) -> ExperimentRow:
+        eid = uuid.uuid4().hex[:12]
+        now = int(time.time() * 1000)
+        with self.store.tx() as db:
+            db.execute(
+                "INSERT INTO opt_experiments (id, name, created_at, status, spec, total) "
+                "VALUES (?,?,?,?,?,?)",
+                (eid, name, now, "queued", json.dumps(spec), total),
+            )
+        got = self.get(eid)
+        assert got is not None
+        return got
+
+    def get(self, eid: str) -> ExperimentRow | None:
+        with self.store.tx() as db:
+            r = db.execute(f"SELECT {COLS} FROM opt_experiments WHERE id = ?", (eid,)).fetchone()
+        return _row(r) if r else None
+
+    def all(self) -> list[ExperimentRow]:
+        with self.store.tx() as db:
+            rows = db.execute(
+                f"SELECT {COLS} FROM opt_experiments ORDER BY created_at DESC"
+            ).fetchall()
+        return [_row(r) for r in rows]
+
+    def update(self, eid: str, **fields: Any) -> None:
+        if not fields:
+            return
+        sets = ", ".join(f"{k} = ?" for k in fields)
+        with self.store.tx() as db:
+            db.execute(f"UPDATE opt_experiments SET {sets} WHERE id = ?", (*fields.values(), eid))
+
+    def delete(self, eid: str) -> None:
+        with self.store.tx() as db:
+            db.execute("DELETE FROM opt_results WHERE exp_id = ?", (eid,))
+            db.execute("DELETE FROM opt_experiments WHERE id = ?", (eid,))
+
+    def put_results(self, eid: str, rows: list[tuple[int, dict[str, float]]]) -> int:
+        """Store results; returns the number of configurations done now."""
+        with self.store.tx() as db:
+            db.executemany(
+                "INSERT OR REPLACE INTO opt_results VALUES (?,?,?)",
+                [(eid, i, json.dumps(m, separators=(",", ":"))) for i, m in rows],
+            )
+            n = int(
+                db.execute("SELECT COUNT(*) FROM opt_results WHERE exp_id = ?", (eid,)).fetchone()[
+                    0
+                ]
+            )
+            db.execute("UPDATE opt_experiments SET done = ? WHERE id = ?", (n, eid))
+        return n
+
+    def done_indices(self, eid: str) -> set[int]:
+        with self.store.tx() as db:
+            return {
+                int(r[0])
+                for r in db.execute("SELECT idx FROM opt_results WHERE exp_id = ?", (eid,))
+            }
+
+    def results(self, eid: str, total: int) -> dict[str, FloatArray]:
+        """Every metric as a column over the whole grid (NaN where not run yet)."""
+        with self.store.tx() as db:
+            rows = db.execute(
+                "SELECT idx, body FROM opt_results WHERE exp_id = ?", (eid,)
+            ).fetchall()
+        cols: dict[str, FloatArray] = {}
+        for idx, body in rows:
+            m: dict[str, float] = json.loads(body)
+            for k, v in m.items():
+                col = cols.get(k)
+                if col is None:
+                    col = cols[k] = np.full(total, np.nan)
+                col[int(idx)] = v
+        return cols

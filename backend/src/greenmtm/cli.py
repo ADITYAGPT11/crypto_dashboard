@@ -1,4 +1,4 @@
-"""``greenmtm serve | backfill | research | forward | openapi | ts-types``."""
+"""``greenmtm serve | backfill | research | forward | optimize | openapi | ts-types``."""
 
 from __future__ import annotations
 
@@ -80,6 +80,53 @@ def _forward(settings: Settings, check: bool, test_alert: bool) -> None:
         )
 
 
+def _optimize(settings: Settings, args: argparse.Namespace) -> None:
+    """Run (or list) optimizer experiments in the foreground, sharing the API's store."""
+    from greenmtm.api.optimize_service import results
+    from greenmtm.optimize.data import OptData
+    from greenmtm.optimize.experiment import Spec, default_window
+    from greenmtm.optimize.portfolio import Account
+    from greenmtm.optimize.runner import OptimizerRunner
+    from greenmtm.optimize.space import Space
+    from greenmtm.optimize.store import OptStore
+    from greenmtm.store.sqlite import Store
+
+    db = Store(settings.db_path)
+    runner = OptimizerRunner(
+        OptStore(db),
+        OptData(db),
+        settings.db_path,
+        args.workers or settings.optimize_workers or None,
+    )
+    if args.list:
+        for r in runner.store.all():
+            print(f"{r.id}  {r.status:9} {r.done:>7,}/{r.total:<7,} {r.name}")
+        return
+    row = runner.store.get(args.resume) if args.resume else None
+    if row is None:
+        since, until = default_window(args.days, int(time.time() * 1000))
+        space = Space(tf=tuple(args.tf.split(","))) if args.tf else Space()  # type: ignore[arg-type]
+        spec = Spec(space, Account(), settings.universe, since, until)
+        row = runner.submit(spec, f"CLI · {', '.join(space.tf)} · {space.total:,} configs")
+        print(f"experiment {row.id}: {row.total:,} configurations")
+    runner.run(row)
+    got = runner.store.get(row.id)
+    assert got is not None
+    print(f"{got.status}: {got.done:,}/{got.total:,} in {got.seconds:.0f}s, data {got.fingerprint}")
+    res = results(runner, got.id)
+    cols = res.columns
+    spec2 = Spec.from_json(got.spec)
+    for title, idx in (("best net", res.best[:10]), ("most robust", res.robust[:10])):
+        print(f"\n{title}:")
+        for i in idx:
+            c = spec2.space.config(i)
+            print(
+                f"  {i:>6} net {cols['net_pct'][i]:>8.1f}%  dd {cols['max_dd_pct'][i]:5.1f}%  "
+                f"pf {cols['pf'][i]:5.2f}  n {cols['trades'][i]:>5.0f}  oos {cols['oos_net_pct'][i]:>7.1f}%  "
+                f"robust {cols['robust'][i]:5.1f}  {c.describe()}"
+            )
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="greenmtm", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -96,6 +143,12 @@ def main(argv: list[str] | None = None) -> None:
     fw.add_argument(
         "--test-alert", action="store_true", help="send a test message to the Telegram chat"
     )
+    op = sub.add_parser("optimize", help="run a strategy optimizer experiment in the foreground")
+    op.add_argument("--days", type=int, default=365)
+    op.add_argument("--tf", default="", help="timeframes, e.g. 1h,4h (default: the form's)")
+    op.add_argument("--workers", type=int, default=0)
+    op.add_argument("--resume", default="", help="experiment id to resume")
+    op.add_argument("--list", action="store_true", help="list stored experiments")
     sub.add_parser("openapi", help="print the OpenAPI document")
     sub.add_parser("ts-types", help="print TypeScript interfaces for the API (src/api/schema.ts)")
     args = p.parse_args(argv)
@@ -147,6 +200,8 @@ def main(argv: list[str] | None = None) -> None:
                 )
     elif args.cmd == "forward":
         _forward(settings, check=args.check, test_alert=args.test_alert)
+    elif args.cmd == "optimize":
+        _optimize(settings, args)
     elif args.cmd == "openapi":
         from greenmtm.api.app import create_app
 

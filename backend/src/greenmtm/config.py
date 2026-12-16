@@ -92,3 +92,9 @@ class Settings:
     telegram_chat: str = field(
         default_factory=lambda: os.environ.get("GREENMTM_TELEGRAM_CHAT", ""), repr=False
     )
+    #: Run optimizer experiments (optimize/) in the background of the API.
+    optimize: bool = field(default_factory=lambda: os.environ.get("GREENMTM_OPTIMIZE", "1") != "0")
+    #: Worker processes for optimizer backtests (0 = CPU count - 1).
+    optimize_workers: int = field(
+        default_factory=lambda: int(os.environ.get("GREENMTM_OPTIMIZE_WORKERS", "0"))
+    )
