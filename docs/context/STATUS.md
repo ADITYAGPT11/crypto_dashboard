@@ -43,7 +43,7 @@ full config report. Spec: `docs/product/modules/M11-optimizer.md`.
 | `npm run check`     | ✅                                                                                          |
 | `npm test`          | ✅ 352 tests, 41 files                                                                      |
 | `npm run build`     | ✅                                                                                          |
-| `npm run api:check` | ✅ 351 tests                                                                                |
+| `npm run api:check` | ✅ 352 tests                                                                                |
 | App in Chromium     | ✅ 🧭 Desk + Pooled table live (BTC 4h, 1440 px); 400 px no sideways scroll (Desk hidden)   |
 | Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX       |
 | Double-confirm      | ✅ rule in the engine (r17); `confirm.py` reads `/analysis` (BTC 4h)                        |
@@ -179,13 +179,20 @@ full config report. Spec: `docs/product/modules/M11-optimizer.md`.
    sandbox) and no case could be logged here (candles end a day behind: Binance REST 451). The
    loop, store, alerts and API are tested with synthetic candles and a fake Telegram.
 
-8. **Optimizer: no measured edge.** Default grid, 10 coins, 365 days: 15m / 30m lose after
+8. **Optimizer: no measured edge.** Longest run (2020-01 → 2026-12, 1h / 4h / 1d, the
+   archive's whole history; 10 years isn't available): best Sharpe 1.35 vs a luck bar of 1.77,
+   deflated Sharpe ≤ 17%; steadiest region EMA 12/26 · 4h · 15° · 2R · ATR stop (+208–281%, DD
+   21–26%, OOS +33–47%). Default grid, 10 coins, 365 days: 15m / 30m lose after
    costs; the best robust region (EMA 12/26 · 4h · 15° · 2–3R · ATR stop: +73.5%, DD 22.5%,
    n 121, OOS +42.5%) has a deflated Sharpe ≈ 0% (3,584 tries; conservative, tests correlate).
    Liquidation is not modelled; 30m / 2h are resampled; the current month's funding is not yet
    in the archive (treated as 0).
 
 ## History
+
+- 2026-12-17 · **Optimizer on the longest history** (owner asked for 10 years): window limit
+  3,700 days; a window starting before the archive is cut to the first candle (Binance perps:
+  2020-01). Ran 1h / 4h / 1d over 2020-01 → 2026-12: no config clears the luck check.
 
 - 2026-12-16 · **M11 strategy optimizer** (owner): `analysis/ema_cross.py`, `optimize/` (space,
   data, portfolio, metrics, backtest, robustness, store, experiment, runner),

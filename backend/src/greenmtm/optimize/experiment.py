@@ -18,7 +18,8 @@ from greenmtm.optimize.space import OptTimeframe, Space, SpaceError
 
 #: Bump when the strategy rule, the simulation or a metric changes meaning.
 STRATEGY_VERSION = "ema-cross-1"
-MAX_DAYS = 1100
+#: About 10 years; the window is cut to where the archive starts (Binance perps: 2020-01).
+MAX_DAYS = 3700
 MAX_SYMBOLS = 20
 
 

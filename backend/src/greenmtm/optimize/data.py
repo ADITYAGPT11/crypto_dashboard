@@ -38,6 +38,7 @@ RESAMPLED: dict[OptTimeframe, tuple[Timeframe, int]] = {"30m": ("15m", 2), "2h":
 FUNDING_ARCHIVE = "https://data.binance.vision/data/futures/um/monthly/fundingRate"
 #: Candles loaded before the window so the slowest EMA has settled when trading starts.
 WARMUP_SLOW_X = 3
+DAY_MS = 86_400_000
 
 FUNDING_SCHEMA = """
 CREATE TABLE IF NOT EXISTS opt_funding (
@@ -108,6 +109,18 @@ class OptData:
             # A bar is complete only if its last part closed by ``until``.
             s = s.slice(0, int(np.searchsorted(s.open_time, until - ms, side="right")))
         return s
+
+    def first_day(self, symbols: tuple[str, ...], tfs: tuple[OptTimeframe, ...]) -> int | None:
+        """The first UTC midnight on which some coin has stored candles on every timeframe
+        (None if nothing is stored): the archive starts later than a long requested window."""
+        starts: list[int] = []
+        for sym in symbols:
+            firsts = [self.store.candle_range(sym, base_tf(tf)) for tf in tfs]
+            if all(r is not None for r in firsts):
+                starts.append(max(r[0] for r in firsts if r is not None))
+        if not starts:
+            return None
+        return -(-min(starts) // DAY_MS) * DAY_MS
 
     # -- funding ---------------------------------------------------------------------------
     def ensure_funding(

@@ -832,3 +832,12 @@ Deflated Sharpe counts every distinct test as a trial: conservative (tests corre
 (guardrail 3). (7) Runner = thread + spawned process pool in the API process, results in SQLite
 per chunk, so pause / cancel / restart lose at most one chunk; a data fingerprint stops a resume
 on changed candles. (8) 3D is a hand-written canvas projection, no three.js (no new dependency).
+
+### 2026-12-17 · Optimizer windows start at the first candle; limit ~10 years
+
+**Context:** owner asked for 10 years; Binance's USDⓈ-M archive starts 2020-01 (REST is refused
+in the sandbox, and the perps listed in 2019-09 at the earliest). **Decision:** `MAX_DAYS` 3,700;
+on an experiment's first run the runner moves `since` to the first UTC midnight with candles
+(`OptData.first_day`) and stores that spec, so CAGR, Sharpe and the IS / OOS split are not
+diluted by empty years. Coins listed later join when their candles start. Spot history (2017+)
+was not substituted: a different market, no funding, shorts not realistic.

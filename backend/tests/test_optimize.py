@@ -7,6 +7,7 @@ import math
 import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -437,6 +438,17 @@ def test_runner_runs_every_configuration_and_copies_identical_tests(tmp_path: Pa
     g2 = runner.store.get(again.id)
     assert g2 is not None and g2.fingerprint == got.fingerprint
     assert np.array_equal(runner.store.results(again.id, SMALL.total)["net_pct"], cols["net_pct"])
+
+
+def test_window_starts_where_the_data_starts(tmp_path: Path) -> None:
+    runner, spec = _runner(tmp_path)
+    t0 = 1_700_000_000_000 // H * H
+    early = replace(spec, since=t0 - 400 * 86_400_000)  # asks for years the store doesn't have
+    row = runner.submit(early, "long")
+    runner.run(row)
+    got = runner.store.get(row.id)
+    assert got is not None and got.status == "done"
+    assert Spec.from_json(got.spec).since == -(-t0 // 86_400_000) * 86_400_000
 
 
 def test_pause_resume_and_cancel(tmp_path: Path) -> None:

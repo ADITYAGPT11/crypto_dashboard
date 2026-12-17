@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import multiprocessing as mp
 import os
@@ -20,7 +21,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -225,6 +226,13 @@ class OptimizerRunner:
             eid, status="running", started_at=row.started_at or int(time.time() * 1000)
         )
         fp = self.prepare(spec, eid)
+        start = self.data.first_day(spec.symbols, spec.space.tf)
+        if not row.fingerprint and start is not None and start > spec.since:
+            # Nothing computed yet: start the window where the data starts, so CAGR, Sharpe
+            # and the in-sample / out-of-sample split are not diluted by years without candles.
+            spec = replace(spec, since=start)
+            self.store.update(eid, spec=json.dumps(spec.to_json()))
+            fp = self.prepare(spec, eid)
         if row.fingerprint and row.fingerprint != fp:
             raise RuntimeError(
                 "the stored data changed since this experiment started (fingerprint "

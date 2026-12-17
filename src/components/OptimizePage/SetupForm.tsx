@@ -366,11 +366,11 @@ const SetupForm: React.FC<Props> = ({
             </div>
             <div className={styles.row2}>
               <label className={styles.field}>
-                Days (to today 00:00 UTC)
+                Days (to today 00:00 UTC; cut to the first candle)
                 <input
                   type="number"
                   min={30}
-                  max={1100}
+                  max={3700}
                   value={f.days}
                   onChange={(e) => set("days", e.target.value)}
                 />

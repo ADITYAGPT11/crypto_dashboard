@@ -70,6 +70,17 @@ tests: the chance the Sharpe beats the best of that many lucky tries.
       regimes, long / short, coins, months, exits, skipped signals, trades.
 - [x] CSV / JSON export of results and the spec.
 
+## Longest run (2020-01-01 → 2026-12-17, 1h / 4h / 1d, default grid)
+
+Asked for 10 years; Binance's perp archive starts **2020-01** (SOL / AVAX 2020-09, DOGE 2020-07),
+so the engine cuts a longer window to the first candle (`OptData.first_day`). 3,456 configs
+(2,688 distinct) in 19 s after a ~12 min download. 26–31% of configs are profitable, 19–27% out of
+sample; many 4h / 1d cells barely trade (steep angles are rare). Top net: EMA 20/50 · 1h · 15° ·
+lb 5 · 3R · 3× ATR stop: +924% (CAGR 40%), DD 35%, PF 1.28, n 898, OOS +59%. Steadiest region:
+EMA 12/26 · 4h · 15° · lb 5 · 2R · ATR stop: +208–281%, DD 21–26%, every neighbour profitable,
+OOS +33–47%. **Luck bar: Sharpe 1.77; best 1.35, deflated Sharpe ≤ 17%** (needs ≥ 95%): still no
+measured edge. Same period, equal-weight buy-and-hold of the 10 coins: about ×7 (deeper drawdowns).
+
 ## First run (10 coins, 2025-12-16 → 2026-12-16, default grid, 24 s)
 
 15m and 30m lose heavily after costs. Best robust region: EMA 12/26 · 4h · 15° · lb 5 · 2–3R ·
