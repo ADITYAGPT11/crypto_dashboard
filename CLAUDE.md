@@ -11,8 +11,9 @@
 > every rule: patterns, zones, order blocks, the "4/6" checklist, the follow-through and the
 > verification record (1 ATR its way first vs every candle), pooled over 10 coins × 2 years with
 > a year split, FDR and costs (`research/`), and the **forward log** of every double confirmation
-> as it happens, with Telegram alerts (`forward/`; 24/7 via `docker compose`). No trade plan. Read
-> `docs/context/STATUS.md` first.
+> as it happens, with Telegram alerts (`forward/`; 24/7 via `docker compose`), and the **Strategy
+> Optimizer** (`/optimize`, M11: EMA-cross grid, portfolio sim, robustness, 3D/heatmap;
+> `optimize/`). No trade plan. Read `docs/context/STATUS.md` first.
 
 ## How to reply (owner's rule)
 

@@ -4,31 +4,43 @@ from __future__ import annotations
 
 import contextlib
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from typing import Annotated
 
-from fastapi import APIRouter, FastAPI, HTTPException, Query, WebSocket
+from fastapi import APIRouter, FastAPI, HTTPException, Query, Response, WebSocket
 from fastapi.middleware.gzip import GZipMiddleware
 
 from greenmtm.analysis.catalog import RULESET_VERSION
 from greenmtm.analysis.options import Expiry
 from greenmtm.analysis.orderflow import Params as FlowParams
-from greenmtm.api import flow_service, forward_service, options_service, research_service
+from greenmtm.api import (
+    flow_service,
+    forward_service,
+    optimize_service,
+    options_service,
+    research_service,
+)
 from greenmtm.api.orderflow_service import OrderflowService
 from greenmtm.api.schemas import (
     AnalysisOut,
     CandlesOut,
     CatalogOut,
+    ConfigOut,
+    CountOut,
     DepthColumnOut,
     DepthFeedOut,
     DepthOut,
+    ExperimentOut,
     FlowOut,
     ForwardOut,
     HealthOut,
+    OptimizerOut,
     OptionsOut,
     OrderflowOut,
     ResearchOut,
+    ResultsOut,
     ScannerOut,
+    SpecIn,
     WallRecordOut,
 )
 from greenmtm.api.service import BadRequest, Service, now_ms
@@ -42,6 +54,11 @@ from greenmtm.feeds.store import FlowStore
 from greenmtm.forward.alerts import Telegram
 from greenmtm.forward.job import ForwardJob
 from greenmtm.forward.store import ForwardStore
+from greenmtm.optimize.data import OptData
+from greenmtm.optimize.portfolio import AccountError
+from greenmtm.optimize.runner import OptimizerRunner
+from greenmtm.optimize.space import SpaceError
+from greenmtm.optimize.store import OptStore
 from greenmtm.options.collector import OptionsCollector
 from greenmtm.options.record import WallRecords
 from greenmtm.options.store import OptionsStore
@@ -80,6 +97,7 @@ def create_app(
     wall_records: WallRecords | None = None,
     research: ResearchJob | None = None,
     forward_job: ForwardJob | None = None,
+    optimizer: OptimizerRunner | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     svc = service or Service(settings)
@@ -140,8 +158,17 @@ def create_app(
             fwd_store, studies, load, settings.universe, settings.forward_tfs, telegram
         )
 
+    opt = optimizer or OptimizerRunner(
+        OptStore(svc.store),
+        OptData(svc.store, svc.history),
+        settings.db_path,
+        settings.optimize_workers or None,
+    )
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        if settings.optimize and optimizer is None:
+            opt.start()
         if job and research is None:
             job.start()
         if fwd and forward_job is None:
@@ -169,6 +196,7 @@ def create_app(
                 job.stop()
             if fwd:
                 fwd.stop()
+            opt.stop()
 
     app = FastAPI(
         title="GreenMTM analysis API",
@@ -321,6 +349,77 @@ def create_app(
             return svc.scanner(t, _tf(zone_tf) if zone_tf else t, universe, bars)
         except BadRequest as err:
             raise HTTPException(422, str(err)) from err
+
+    # -- strategy optimizer --------------------------------------------------------------
+
+    def _opt_call[T](fn: Callable[[], T]) -> T:
+        try:
+            return fn()
+        except optimize_service.NotFound as err:
+            raise HTTPException(404, str(err)) from err
+        except (SpaceError, AccountError) as err:
+            raise HTTPException(422, str(err)) from err
+
+    @r.get("/optimize")
+    def optimize_overview() -> OptimizerOut:
+        """Form defaults, limits and every experiment with its progress."""
+        return optimize_service.overview(opt, now_ms())
+
+    @r.post("/optimize/count")
+    def optimize_count(body: SpecIn) -> CountOut:
+        """How many configurations a spec makes (and how many distinct tests), before running."""
+        return _opt_call(lambda: optimize_service.count(body))
+
+    @r.post("/optimize/experiments")
+    def optimize_create(body: SpecIn) -> ExperimentOut:
+        """Queue an experiment: every combination of the ranges, on a fixed data window."""
+        return _opt_call(lambda: optimize_service.create(opt, body))
+
+    @r.get("/optimize/experiments/{eid}")
+    def optimize_get(eid: str) -> ExperimentOut:
+        return _opt_call(
+            lambda: optimize_service.experiment_out(opt, optimize_service.get_row(opt, eid))
+        )
+
+    @r.post("/optimize/experiments/{eid}/{action}")
+    def optimize_action(eid: str, action: str) -> ExperimentOut:
+        """pause | resume | cancel | rerun (a new experiment with the identical spec)."""
+        if action == "rerun":
+            return _opt_call(lambda: optimize_service.rerun(opt, eid))
+        if action not in ("pause", "resume", "cancel"):
+            raise HTTPException(422, "action must be pause, resume, cancel or rerun")
+        if opt.store.get(eid) is None:
+            raise HTTPException(404, f"no experiment {eid}")
+        getattr(opt, action)(eid)
+        return optimize_service.experiment_out(opt, optimize_service.get_row(opt, eid))
+
+    @r.delete("/optimize/experiments/{eid}")
+    def optimize_delete(eid: str) -> dict[str, bool]:
+        if opt.store.get(eid) is None:
+            raise HTTPException(404, f"no experiment {eid}")
+        opt.delete(eid)
+        return {"ok": True}
+
+    @r.get("/optimize/experiments/{eid}/results")
+    def optimize_results(eid: str) -> ResultsOut:
+        """Every configuration's figures and robustness as columns in grid order."""
+        return _opt_call(lambda: optimize_service.results(opt, eid))
+
+    @r.get("/optimize/experiments/{eid}/config/{index}")
+    def optimize_config(eid: str, index: int) -> ConfigOut:
+        """One configuration re-run in full: equity, drawdown, months, coins, trades."""
+        return _opt_call(lambda: optimize_service.config(opt, eid, index))
+
+    @r.get("/optimize/experiments/{eid}/export")
+    def optimize_export(eid: str, format: str = "csv") -> Response:
+        if format not in ("csv", "json"):
+            raise HTTPException(422, "format must be csv or json")
+        body, media, name = _opt_call(lambda: optimize_service.export(opt, eid, format))
+        return Response(
+            body,
+            media_type=media,
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
 
     app.include_router(r)
 

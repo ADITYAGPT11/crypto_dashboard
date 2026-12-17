@@ -61,3 +61,36 @@ export async function apiGet<T>(
   }
   return (await res.json()) as T;
 }
+
+/** POST / DELETE with an optional JSON body (the optimizer's actions); errors as `apiGet`. */
+export async function apiSend<T>(
+  method: "POST" | "DELETE",
+  path: string,
+  body?: unknown,
+  fetcher: Fetcher = (u, i) => fetch(u, i),
+): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetcher(apiUrl(path), {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new ApiError(OFFLINE_HINT, null);
+  }
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const b = (await res.json()) as { detail?: unknown };
+      if (typeof b.detail === "string") detail = b.detail;
+      else if (Array.isArray(b.detail)) detail = "Some values are not valid; check the ranges.";
+    } catch {
+      // not JSON
+    }
+    const err = new ApiError(detail, res.status);
+    throw err.offline || res.status === 500 ? new ApiError(OFFLINE_HINT, null) : err;
+  }
+  return (await res.json()) as T;
+}

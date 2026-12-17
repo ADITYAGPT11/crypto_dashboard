@@ -1,6 +1,6 @@
 # Project status
 
-_Last verified: 2026-12-03 · Phase 4: forward log + alerts + Docker · rule set r18_
+_Last verified: 2026-12-16 · Phase 4 + M11 optimizer · rule set r18 · strategy ema-cross-1_
 
 ## Phase
 
@@ -13,6 +13,12 @@ tool: one pattern drawn, the **🧭 Setup Desk** beside it. Also **Dashboard** a
 (deep dive). Crypto only. The **GreenMTM engine** (`backend/src/greenmtm/`, Python) owns every
 rule: patterns, zones, order blocks, the "4/6" checklist, the follow-through (2×) and the
 verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
+
+**M11 · Strategy optimizer (2026-12-16, owner).** `/optimize`: exhaustive grid over an EMA-cross
+strategy (EMA pair, timeframe, angle + lookback, R:R, ATR period / multiplier / stop type), a
+$1,000 multi-coin portfolio with limits, fees, slippage and funding, robustness per config
+(neighbours, sensitivity, IS / OOS, regimes, deflated Sharpe), 3D explorer, 2D heatmaps and a
+full config report. Spec: `docs/product/modules/M11-optimizer.md`.
 
 ## Next up (details in `ROADMAP.md`)
 
@@ -27,19 +33,22 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
 4. The wall record fills only while the engine runs (weeks for n 30), or pick a source of
    historical OI by strike.
 5. Verify Delta funding-rate units.
+6. Owner: review the optimizer (`/optimize`); run it on 2+ years and decide which robust region,
+   if any, earns a forward log (Phase 4) before anything is called an edge.
 
-## Health (2026-12-03)
+## Health (2026-12-16)
 
 | Check               | State                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                          |
-| `npm test`          | ✅ 340 tests, 40 files                                                                      |
+| `npm test`          | ✅ 352 tests, 41 files                                                                      |
 | `npm run build`     | ✅                                                                                          |
-| `npm run api:check` | ✅ 312 tests                                                                                |
+| `npm run api:check` | ✅ 352 tests                                                                                |
 | App in Chromium     | ✅ 🧭 Desk + Pooled table live (BTC 4h, 1440 px); 400 px no sideways scroll (Desk hidden)   |
 | Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX       |
 | Double-confirm      | ✅ rule in the engine (r17); `confirm.py` reads `/analysis` (BTC 4h)                        |
 | Docker              | ✅ image builds, runs healthy as non-root, forward passes on 4 tf; state survives a restart |
+| Optimizer           | ✅ 3 experiments in Chromium (4,608 configs in 24 s); pause / resume; 3D, heatmap, detail   |
 | Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`            |
 
 ## What exists
@@ -70,6 +79,16 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
   each with the backtest and forward record; `late` cases not sent). `/api/v1/forward`,
   `greenmtm forward [--check] [--test-alert]`, Desk section **Forward log** + a data-check row
   (last pass, candles behind, coins failing). Started 2026-12-03; n 0 so far.
+- **Strategy optimizer** (M11, `/optimize`, engine `optimize/`): EMA-cross rule
+  (`analysis/ema_cross.py`: cross → angle ≥ threshold within 10 candles → next open; exits
+  close beyond the cross price, R:R target, ATR stop or ATR trail), 8-axis grid (count shown
+  before running, identical tests de-duplicated), portfolio sim ($1,000, risk % / fraction /
+  notional sizing, max positions, exposure, open risk, leverage, compounding, fees 0.05% +
+  slippage 0.02% per side, Binance archive funding), metrics with IS / OOS (70/30) and
+  bull / bear / range, robustness score + deflated Sharpe, background runner (process pool,
+  pause / resume / cancel / re-run, resumes after restart, data fingerprint), CSV / JSON export.
+  UI: setup form, experiment list, **3D explorer** (canvas, no new dependency), **heatmap** of
+  any two axes, rankings, config report. `/api/v1/optimize/…`, `greenmtm optimize`.
 - **24/7**: `docker-compose.yml` + `backend/Dockerfile` (engine only, restarts by itself, data
   in a volume); `.env.example` for Telegram.
 - **Dashboard** (`/`), top to bottom: market overview for the 10 research coins (search ⌘K
@@ -160,7 +179,26 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
    sandbox) and no case could be logged here (candles end a day behind: Binance REST 451). The
    loop, store, alerts and API are tested with synthetic candles and a fake Telegram.
 
+8. **Optimizer: no measured edge.** Longest run (2020-01 → 2026-12, 1h / 4h / 1d, the
+   archive's whole history; 10 years isn't available): best Sharpe 1.35 vs a luck bar of 1.77,
+   deflated Sharpe ≤ 17%; steadiest region EMA 12/26 · 4h · 15° · 2R · ATR stop (+208–281%, DD
+   21–26%, OOS +33–47%). Default grid, 10 coins, 365 days: 15m / 30m lose after
+   costs; the best robust region (EMA 12/26 · 4h · 15° · 2–3R · ATR stop: +73.5%, DD 22.5%,
+   n 121, OOS +42.5%) has a deflated Sharpe ≈ 0% (3,584 tries; conservative, tests correlate).
+   Liquidation is not modelled; 30m / 2h are resampled; the current month's funding is not yet
+   in the archive (treated as 0).
+
 ## History
+
+- 2026-12-17 · **Optimizer on the longest history** (owner asked for 10 years): window limit
+  3,700 days; a window starting before the archive is cut to the first candle (Binance perps:
+  2020-01). Ran 1h / 4h / 1d over 2020-01 → 2026-12: no config clears the luck check.
+
+- 2026-12-16 · **M11 strategy optimizer** (owner): `analysis/ema_cross.py`, `optimize/` (space,
+  data, portfolio, metrics, backtest, robustness, store, experiment, runner),
+  `api/optimize_service.py` + 10 routes, `greenmtm optimize`; page `OptimizePage/` (form, list,
+  3D, heatmap, rankings, report), `OptimizerApi`, `useOptimizer`, `utils/optimizer.ts`. 39 engine
+  tests, 12 UI tests. First runs: no edge after the luck check.
 
 - 2026-12-03 · **Phase 4: forward record + alerts** (owner): `forward/` (append-only log,
   outcomes, comparison with the backtest, job), Telegram alerts (`alerts.py`, token env-only and

@@ -40,6 +40,7 @@ flowchart LR
 | 4   | Order flow & volume (M10) | ✅                                                 | [modules/M10-order-flow.md](modules/M10-order-flow.md) |
 | 5   | Forward record + alerts   | ⬜                                                 | `ROADMAP.md` Phase 4                                   |
 | 6   | Risk + confirmations      | ⬜                                                 | `ROADMAP.md` Phase 5                                   |
+| 7   | Strategy optimizer (M11)  | ✅ ema-cross-1                                     | [modules/M11-optimizer.md](modules/M11-optimizer.md)   |
 
 Delivery order: [`../context/ROADMAP.md`](../context/ROADMAP.md).
 

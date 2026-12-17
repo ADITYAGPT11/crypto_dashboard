@@ -815,3 +815,29 @@ Hub + PyPI. Verified in the sandbox: image builds, runs healthy, forward passes 
 timeframes, the log's start survives a container replacement. Not verified: a real Telegram
 delivery (no token here) and logging a real case (Binance REST is refused here, so candles end a
 day behind and nothing new closes after the start).
+
+### 2026-12-16 · M11 optimizer: its own strategy version, robustness over the best cell
+
+**Context:** owner asked for a strategy optimizer (EMA cross, 5 dimensions, 3D heatmap) that
+prefers stable regions. **Decision:** (1) the rule lives in `analysis/ema_cross.py` (engine owns
+every rule) but is versioned by `optimize/experiment.py::STRATEGY_VERSION` (`ema-cross-1`), not
+`RULESET_VERSION`: it shows no pattern on the chart. (2) The 5 dimensions become 8 axes (angle
+threshold + lookback; ATR period, multiplier, stop type) so every one is gridded; identical tests
+(stop = ref ignores the multiplier) are run once. (3) Angle in ATR units (1 ATR per candle =
+45°) so a threshold means the same on every coin and timeframe. (4) Conservative fills: next open
+entry, stop before target in one candle, gaps fill at the open. (5) Ranking favours the robust
+score (neighbours 30, OOS 20, stability 15, regimes 15, itself 10, sample 10) scaled by
+trades / 30, and "best" needs 30+ trades: without that, 6-trade flukes topped every list. (6)
+Deflated Sharpe counts every distinct test as a trial: conservative (tests correlate) but honest
+(guardrail 3). (7) Runner = thread + spawned process pool in the API process, results in SQLite
+per chunk, so pause / cancel / restart lose at most one chunk; a data fingerprint stops a resume
+on changed candles. (8) 3D is a hand-written canvas projection, no three.js (no new dependency).
+
+### 2026-12-17 · Optimizer windows start at the first candle; limit ~10 years
+
+**Context:** owner asked for 10 years; Binance's USDⓈ-M archive starts 2020-01 (REST is refused
+in the sandbox, and the perps listed in 2019-09 at the earliest). **Decision:** `MAX_DAYS` 3,700;
+on an experiment's first run the runner moves `since` to the first UTC midnight with candles
+(`OptData.first_day`) and stores that spec, so CAGR, Sharpe and the IS / OOS split are not
+diluted by empty years. Coins listed later join when their candles start. Spot history (2017+)
+was not substituted: a different market, no funding, shorts not realistic.

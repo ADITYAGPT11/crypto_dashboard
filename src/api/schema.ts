@@ -3,6 +3,40 @@
  * Source: backend/src/greenmtm/api/schemas.py
  */
 
+export interface AccountIn {
+  capital?: number;
+  sizing?: "risk" | "fraction" | "notional";
+  riskPct?: number;
+  fractionPct?: number;
+  notional?: number;
+  maxPositions?: number;
+  maxExposurePct?: number;
+  maxOpenRiskPct?: number;
+  leverage?: number;
+  compounding?: boolean;
+  feePct?: number;
+  slippagePct?: number;
+  funding?: boolean;
+  minNotional?: number;
+}
+
+export interface AccountOut {
+  capital: number;
+  sizing: "risk" | "fraction" | "notional";
+  riskPct: number;
+  fractionPct: number;
+  notional: number;
+  maxPositions: number;
+  maxExposurePct: number;
+  maxOpenRiskPct: number;
+  leverage: number;
+  compounding: boolean;
+  feePct: number;
+  slippagePct: number;
+  funding: boolean;
+  minNotional: number;
+}
+
 export interface AnalysisOut {
   symbol: string;
   tf: string;
@@ -16,6 +50,13 @@ export interface AnalysisOut {
   fvgs: FvgOut[];
   structure: StructureOut[];
   verification: VerificationOut;
+}
+
+export interface AxisOut {
+  id: "ema" | "tf" | "angle" | "angle_lb" | "rr" | "atr" | "mult" | "stop";
+  dimension: string;
+  label: string;
+  values: string[];
 }
 
 export interface BackfillOut {
@@ -58,6 +99,29 @@ export interface CheckOut {
   detail: string;
 }
 
+export interface ConfigOut {
+  index: number;
+  label: string;
+  values: Record<string, string>;
+  figures: Record<string, number | null>;
+  neighbours: NeighbourOut[];
+  times: number[];
+  equity: number[];
+  drawdown: number[];
+  positions: number[];
+  marginPct: number[];
+  exposurePct: number[];
+  months: MonthOut[];
+  coins: GroupOut[];
+  sides: GroupOut[];
+  regimes: GroupOut[];
+  reasons: Record<string, number>;
+  skipped: Record<string, number>;
+  trades: TradeOut[];
+  tradesTotal: number;
+  split: number;
+}
+
 export interface ConfirmationOut {
   t: number;
   known: number;
@@ -70,6 +134,12 @@ export interface ConfirmationOut {
   entry: number | null;
   stop: number | null;
   outcome: "win" | "loss" | "open" | null;
+}
+
+export interface CountOut {
+  total: number;
+  distinct: number;
+  axes: AxisOut[];
 }
 
 export interface CoverageOut {
@@ -105,6 +175,25 @@ export interface DepthOut {
   retentionDays: number;
   feeds: Record<string, DepthFeedOut>;
   columns: DepthColumnOut[];
+}
+
+export interface ExperimentOut {
+  id: string;
+  name: string;
+  createdAt: number;
+  status: "queued" | "running" | "paused" | "cancelled" | "done" | "failed";
+  total: number;
+  done: number;
+  fingerprint?: string | null;
+  startedAt?: number | null;
+  finishedAt?: number | null;
+  seconds: number;
+  error?: string | null;
+  phase?: string | null;
+  message?: string | null;
+  rate?: number | null;
+  etaS?: number | null;
+  spec: SpecOut;
 }
 
 export interface FlowFeedOut {
@@ -275,6 +364,17 @@ export interface GapCandleOut {
   delta: number | null;
 }
 
+export interface GroupOut {
+  name: string;
+  trades: number;
+  net: number;
+  winRate: number;
+  wrLow: number;
+  wrHigh: number;
+  pf: number;
+  expectancyR: number;
+}
+
 export interface HealthOut {
   ok: boolean;
   ruleset: string;
@@ -286,10 +386,35 @@ export interface LineOut {
   label: string;
 }
 
+export interface MetricOut {
+  key: string;
+  label: string;
+  better: "high" | "low";
+  unit: string;
+}
+
 export interface ModelCheckOut {
   id: "context" | "arrival" | "reaction" | "invalidation";
   passed: boolean;
   detail: string;
+}
+
+export interface MonthOut {
+  month: string;
+  retPct: number;
+  pnl: number;
+  trades: number;
+}
+
+export interface NeighbourOut {
+  index: number;
+  axis: string;
+  value: string;
+  netPct?: number | null;
+  maxDdPct?: number | null;
+  pf?: number | null;
+  trades?: number | null;
+  robust?: number | null;
 }
 
 export interface OccurrenceOut {
@@ -307,6 +432,15 @@ export interface OccurrenceOut {
   follow: FollowOut;
   result: OutcomeOut;
   formationVolume?: "falling" | "rising" | null;
+}
+
+export interface OptimizerOut {
+  defaults: SpecOut;
+  universe: string[];
+  timeframes: string[];
+  maxCombinations: number;
+  workers: number;
+  experiments: ExperimentOut[];
 }
 
 export interface OptionStrikeOut {
@@ -456,6 +590,20 @@ export interface ResearchOut {
   groups: ResearchGroupOut[];
 }
 
+export interface ResultsOut {
+  id: string;
+  total: number;
+  done: number;
+  distinct: number;
+  axes: AxisOut[];
+  metrics: MetricOut[];
+  columns: Record<string, (number | null)[]>;
+  best: number[];
+  robust: number[];
+  minTrades: number;
+  luckSharpe: number;
+}
+
 export interface ScannerItemOut {
   symbol: string;
   occurrence: OccurrenceOut;
@@ -489,6 +637,43 @@ export interface SessionOut {
   rows: [number, number][];
 }
 
+export interface SpecIn {
+  name?: string;
+  ema: [number, number][];
+  tf: ("5m" | "15m" | "30m" | "1h" | "2h" | "4h" | "1d")[];
+  angle: number[];
+  angleLb: number[];
+  rr: (number | null)[];
+  atr: number[];
+  mult: number[];
+  stop: ("ref" | "atr" | "trail")[];
+  window?: number;
+  account: AccountIn;
+  symbols: string[];
+  days?: number;
+  since?: number | null;
+  until?: number | null;
+  isFraction?: number;
+}
+
+export interface SpecOut {
+  ema: [number, number][];
+  tf: string[];
+  angle: number[];
+  angleLb: number[];
+  rr: (number | null)[];
+  atr: number[];
+  mult: number[];
+  stop: string[];
+  window: number;
+  account: AccountOut;
+  symbols: string[];
+  since: number;
+  until: number;
+  isFraction: number;
+  version: string;
+}
+
 export interface StackOut {
   t: number;
   direction: "long" | "short";
@@ -503,6 +688,26 @@ export interface StructureOut {
   level: number;
   swingTime: number;
   time: number;
+}
+
+export interface TradeOut {
+  coin: string;
+  side: "long" | "short";
+  signalTime: number;
+  entryTime: number;
+  exitTime: number;
+  entry: number;
+  exit: number;
+  qty: number;
+  notional: number;
+  pnl: number;
+  fees: number;
+  funding: number;
+  r: number;
+  mfeR: number;
+  maeR: number;
+  reason: "ref" | "stop" | "trail" | "target" | "end";
+  regime: string;
 }
 
 export interface VerificationOut {
