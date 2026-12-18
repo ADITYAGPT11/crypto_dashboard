@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import type { AxisOut, MetricOut, ResultsOut } from "../../api/schema";
 import { colorOf, coordsOf, fmtMetric, scaleFor, slice, type Fix } from "../../utils/optimizer";
+import CubeStack from "./CubeStack";
 import Explorer3D from "./Explorer3D";
 import Heatmap from "./Heatmap";
 import styles from "./OptimizePage.module.scss";
 
-type Tab = "3d" | "heat" | "rank";
+type Tab = "cube" | "3d" | "heat" | "rank";
 const PREFER = ["angle", "rr", "mult", "ema", "tf", "angle_lb", "atr", "stop"];
 
 function defaultAxes(axes: AxisOut[], n: number): number[] {
@@ -48,7 +49,7 @@ interface Props {
 const Explorer: React.FC<Props> = ({ results, metric, onMetric, selected, onSelect }) => {
   const r = results;
   const shape = useMemo(() => r.axes.map((a) => a.values.length), [r.axes]);
-  const [tab, setTab] = useState<Tab>("3d");
+  const [tab, setTab] = useState<Tab>("cube");
   const [xyz, setXyz] = useState<number[]>(() => defaultAxes(r.axes, 3));
   const [xy, setXy] = useState<number[]>(() => defaultAxes(r.axes, 2));
   // Until the layers are touched, they fix every hidden axis at the selected configuration.
@@ -110,6 +111,7 @@ const Explorer: React.FC<Props> = ({ results, metric, onMetric, selected, onSele
         <div className={styles.tabs} role="tablist" style={{ marginLeft: "auto" }}>
           {(
             [
+              ["cube", "Cube · every config"],
               ["3d", "3D explorer"],
               ["heat", "Heatmap"],
               ["rank", "Rankings"],
@@ -147,7 +149,7 @@ const Explorer: React.FC<Props> = ({ results, metric, onMetric, selected, onSele
         </label>
         {tab === "3d" && ["X", "Y", "Z"].map((l, k) => axisSelect(k, xyz, setXyz, `${l} axis`))}
         {tab === "heat" && ["X", "Y"].map((l, k) => axisSelect(k, xy, setXy, `${l} axis`))}
-        {tab !== "rank" && selected !== null && (
+        {(tab === "3d" || tab === "heat") && selected !== null && (
           <button
             type="button"
             className={styles.btn}
@@ -158,7 +160,7 @@ const Explorer: React.FC<Props> = ({ results, metric, onMetric, selected, onSele
         )}
       </div>
 
-      {tab !== "rank" && (
+      {(tab === "3d" || tab === "heat") && (
         <div className={styles.layers} aria-label="Layers: the axes not drawn">
           {r.axes.map((a, k) =>
             drawn.includes(k) ? null : (
@@ -187,6 +189,17 @@ const Explorer: React.FC<Props> = ({ results, metric, onMetric, selected, onSele
         </div>
       )}
 
+      {tab === "cube" && (
+        <CubeStack
+          results={r}
+          metric={metric}
+          scale={scale}
+          values={values}
+          selected={selected}
+          onSelect={onSelect}
+          describe={describe}
+        />
+      )}
       {tab === "3d" && (
         <Explorer3D
           cells={cells}
@@ -223,8 +236,10 @@ const Explorer: React.FC<Props> = ({ results, metric, onMetric, selected, onSele
           <span className={styles.hint}>
             {metric.label}
             {metric.better === "low" ? " (lower is better: shown bright)" : ""} · colour range
-            clipped at the 2nd–98th percentile · hidden axes:{" "}
-            {fix.some((f) => f === "best") ? "“best of all” is the most optimistic view" : "fixed"}
+            clipped at the 2nd–98th percentile
+            {tab === "cube"
+              ? " · every configuration shown, none fixed"
+              : ` · hidden axes: ${fix.some((f) => f === "best") ? "“best of all” is the most optimistic view" : "fixed"}`}
           </span>
         </div>
       )}

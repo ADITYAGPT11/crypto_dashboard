@@ -41,7 +41,7 @@ full config report. Spec: `docs/product/modules/M11-optimizer.md`.
 | Check               | State                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                          |
-| `npm test`          | ✅ 352 tests, 41 files                                                                      |
+| `npm test`          | ✅ 356 tests, 42 files                                                                      |
 | `npm run build`     | ✅                                                                                          |
 | `npm run api:check` | ✅ 352 tests                                                                                |
 | App in Chromium     | ✅ 🧭 Desk + Pooled table live (BTC 4h, 1440 px); 400 px no sideways scroll (Desk hidden)   |
@@ -87,8 +87,10 @@ full config report. Spec: `docs/product/modules/M11-optimizer.md`.
   slippage 0.02% per side, Binance archive funding), metrics with IS / OOS (70/30) and
   bull / bear / range, robustness score + deflated Sharpe, background runner (process pool,
   pause / resume / cancel / re-run, resumes after restart, data fingerprint), CSV / JSON export.
-  UI: setup form, experiment list, **3D explorer** (canvas, no new dependency), **heatmap** of
-  any two axes, rankings, config report. `/api/v1/optimize/…`, `greenmtm optimize`.
+  UI: setup form, experiment list, **Cube · every config** (every configuration as one small
+  cube inside a big one: each side carries nested parameters, peel / hide-below / neighbour
+  focus), **3D explorer** (3 axes, rest fixed; canvas, no new dependency), **heatmap** of any two
+  axes, rankings, config report. `/api/v1/optimize/…`, `greenmtm optimize`.
 - **24/7**: `docker-compose.yml` + `backend/Dockerfile` (engine only, restarts by itself, data
   in a volume); `.env.example` for Telegram.
 - **Dashboard** (`/`), top to bottom: market overview for the 10 research coins (search ⌘K
@@ -189,6 +191,10 @@ full config report. Spec: `docs/product/modules/M11-optimizer.md`.
    in the archive (treated as 0).
 
 ## History
+
+- 2026-12-18 · **Optimizer cube of every configuration** (owner): new first tab; dimensional
+  stacking (`utils/cubeStack.ts`) puts all 3,456 configs in a 16 × 18 × 12 cube; sides
+  reassignable; peel, hide below, gaps, only selected + neighbours.
 
 - 2026-12-17 · **Optimizer on the longest history** (owner asked for 10 years): window limit
   3,700 days; a window starting before the archive is cut to the first candle (Binance perps:

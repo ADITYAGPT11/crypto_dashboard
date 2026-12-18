@@ -841,3 +841,13 @@ on an experiment's first run the runner moves `since` to the first UTC midnight 
 (`OptData.first_day`) and stores that spec, so CAGR, Sharpe and the IS / OOS split are not
 diluted by empty years. Coins listed later join when their candles start. Spot history (2017+)
 was not substituted: a different market, no funding, shorts not realistic.
+
+### 2026-12-18 · All-configurations cube = dimensional stacking, not more fixed layers
+
+**Context:** owner wants one big cube whose small cubes carry every configuration. 8 axes don't
+fit 3 directions, so each side of the big cube carries several axes nested outer → inner (a
+known technique: dimensional stacking), with wider gaps between outer groups. Sides are
+auto-balanced (fewest cells first, default 16 × 18 × 12) and reassignable. Only faces a viewer can
+see are drawn (toward the camera, not flush with a shown neighbour), so ~3,500 cubes stay a
+2D-canvas job (no WebGL dependency). Neighbours in the cube are not always adjacent cells: a step
+on an outer axis jumps a group, so "only selected + neighbours" shows the true 8-D neighbours.

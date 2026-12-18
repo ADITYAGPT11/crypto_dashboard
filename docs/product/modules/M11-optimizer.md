@@ -65,6 +65,9 @@ tests: the chance the Sharpe beats the best of that many lucky tries.
 - [x] Survives an engine restart (resumes "running" experiments; data fingerprint must match).
 - [x] Reproducible: same spec + same data → identical results (test).
 - [x] 3D explorer (drag, wheel, hover, click, neighbours, axis switch, layers, colour = metric).
+- [x] Cube of every configuration (owner 2026-12-18): one small cube per config, each side of the
+      big cube carries nested parameters (outer → inner, gaps between groups); peel any side,
+      hide below, only selected + neighbours, reassign sides.
 - [x] 2D heatmap of any two axes, others fixed / best / median; 8 metrics + robust score.
 - [x] Config detail: equity + drawdown, margin, positions, neighbours, sensitivity, IS / OOS,
       regimes, long / short, coins, months, exits, skipped signals, trades.

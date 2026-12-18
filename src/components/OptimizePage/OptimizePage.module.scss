@@ -359,6 +359,22 @@
 .vizWrap {
   position: relative;
 }
+.cubeWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cubeCanvas {
+  height: 640px;
+}
+.cubeControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 12px;
+  color: var(--t-muted);
+}
 .canvas {
   width: 100%;
   height: 560px;
@@ -387,6 +403,9 @@
   }
   div {
     white-space: nowrap;
+  }
+  div.mute {
+    white-space: normal;
   }
 }
 .legend {

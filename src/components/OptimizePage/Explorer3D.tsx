@@ -9,6 +9,7 @@ import {
   type Scale,
   type View3D,
 } from "../../utils/optimizer";
+import { CORNERS, FACES, facesCamera, shade, type V3 } from "../../utils/cubeStack";
 import styles from "./OptimizePage.module.scss";
 
 interface Props {
@@ -22,34 +23,6 @@ interface Props {
 }
 
 const START: View3D = { yaw: -0.65, pitch: 0.45, zoom: 1 };
-type V3 = [number, number, number];
-
-// Cube corners and faces (outward normals) for a unit cube centred on 0.
-const CORNERS: V3[] = [
-  [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
-  [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
-]; // prettier-ignore
-const FACES: { v: number[]; n: V3; shade: number }[] = [
-  { v: [0, 1, 2, 3], n: [0, 0, -1], shade: 0.92 },
-  { v: [5, 4, 7, 6], n: [0, 0, 1], shade: 0.92 },
-  { v: [4, 0, 3, 7], n: [-1, 0, 0], shade: 0.78 },
-  { v: [1, 5, 6, 2], n: [1, 0, 0], shade: 0.78 },
-  { v: [3, 2, 6, 7], n: [0, 1, 0], shade: 1.08 },
-  { v: [4, 5, 1, 0], n: [0, -1, 0], shade: 0.6 },
-];
-
-function rotZ(n: V3, v: View3D): number {
-  const z1 = n[0] * Math.sin(v.yaw) + n[2] * Math.cos(v.yaw);
-  return n[1] * Math.sin(v.pitch) + z1 * Math.cos(v.pitch);
-}
-
-function shadeColor(rgb: string, f: number): string {
-  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(rgb);
-  if (!m) return rgb;
-  const c = [m[1], m[2], m[3]].map((x) => Math.min(255, Math.round(Number(x) * f)));
-  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
-}
-
 /** Rotatable 3D grid of tested configurations: one cube per cell, colour = the metric. */
 const Explorer3D: React.FC<Props> = ({
   cells,
@@ -163,13 +136,13 @@ const Explorer3D: React.FC<Props> = ({
         );
         const base = colorOf(c.value, scale);
         for (const f of FACES) {
-          if (rotZ(f.n, view) >= 0) continue; // faces away from the camera
+          if (!facesCamera(f.n, view)) continue; // faces away from the camera
           ctx.beginPath();
           f.v.forEach((vi, j) =>
             j ? ctx.lineTo(verts[vi].x, verts[vi].y) : ctx.moveTo(verts[vi].x, verts[vi].y),
           );
           ctx.closePath();
-          ctx.fillStyle = shadeColor(base, f.shade);
+          ctx.fillStyle = shade(base, f.shade);
           ctx.globalAlpha = 0.55 + 0.45 * g;
           ctx.fill();
           ctx.globalAlpha = 1;
