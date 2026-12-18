@@ -5,6 +5,7 @@ import { monthDay } from "../../utils/format";
 import { colorOf, fmtMetric, inkOn, scaleFor } from "../../utils/optimizer";
 import { Tile } from "./Experiments";
 import LineChart from "./LineChart";
+import MonteCarlo from "./MonteCarlo";
 import styles from "./OptimizePage.module.scss";
 
 const money = (v: number) => fmtMetric(v, "$");
@@ -64,11 +65,12 @@ const Groups: React.FC<{ rows: GroupOut[]; first: string }> = ({ rows, first }) 
 );
 
 const Body: React.FC<{
+  id: string;
   c: ConfigOut;
   results: ResultsOut;
   capital: number;
   onSelect: (i: number) => void;
-}> = ({ c, results, capital, onSelect }) => {
+}> = ({ id, c, results, capital, onSelect }) => {
   const [allTrades, setAllTrades] = useState(false);
   const f = c.figures;
   const g = (k: string) => f[k] ?? null;
@@ -177,6 +179,8 @@ const Body: React.FC<{
           </p>
         </div>
       </div>
+
+      <MonteCarlo id={id} index={c.index} capital={capital} />
 
       <div className={styles.grid2} style={{ marginTop: 16 }}>
         <div>
@@ -411,7 +415,7 @@ const ConfigDetail: React.FC<{
       </div>
       {st.error && <p className={styles.err}>{st.error}</p>}
       {c && c.index === index && (
-        <Body c={c} results={results} capital={capital} onSelect={onSelect} />
+        <Body id={id} c={c} results={results} capital={capital} onSelect={onSelect} />
       )}
     </section>
   );

@@ -851,3 +851,17 @@ auto-balanced (fewest cells first, default 16 × 18 × 12) and reassignable. Onl
 see are drawn (toward the camera, not flush with a shown neighbour), so ~3,500 cubes stay a
 2D-canvas job (no WebGL dependency). Neighbours in the cube are not always adjacent cells: a step
 on an outer axis jumps a group, so "only selected + neighbours" shows the true 8-D neighbours.
+
+### 2026-12-18 · Walk-forward on daily curves; Monte Carlo on trades in sequence
+
+**Context:** owner asked for a walk-forward matrix and Monte Carlo tests. **Decision:** (1) the
+walk-forward uses each distinct config's daily equity over the whole window (computed once, kept
+in `opt_curves`), not a fresh backtest per segment: thousands of configs × 16 cells × up to 20
+runs would be ~10⁶ backtests. Cost: an OOS part includes positions opened just before it; the
+choice only ever uses earlier data, and the UI labels the approximation. (2) Pass rule: stitched
+OOS net > 0, WFE ≥ 50%, ≥ 50% of runs profitable (common practice; not tuned to our results).
+(3) Default fitness in the UI is plateau (it matches the page's "regions, not peaks" idea), Sharpe
+and net stay available. (4) Monte Carlo compounds trade returns on entry equity one after another
+(overlap ignored), seeded (7) so the same config gives the same figures. (5) Default experiment
+window now ends at yesterday 00:00 UTC: today's archive file appears a day late, and a window
+that includes it changes the data fingerprint after the run (walk-forward then refuses).

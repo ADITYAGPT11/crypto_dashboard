@@ -51,7 +51,20 @@ def _wrap(t: str) -> str:
     # A single tuple's brackets already group its members ("[a, b | null][]").
     if _one_tuple(t):
         return t
-    return f"({t})" if " | " in t else t
+    return f"({t})" if _top_union(t) else t
+
+
+def _top_union(t: str) -> bool:
+    """``t`` has a ``|`` outside any brackets ("(a | null)[]" has none)."""
+    depth = 0
+    for k, ch in enumerate(t):
+        if ch in "([{<":
+            depth += 1
+        elif ch in ")]}>":
+            depth -= 1
+        elif depth == 0 and t.startswith(" | ", k - 1):
+            return True
+    return False
 
 
 def _one_tuple(t: str) -> bool:

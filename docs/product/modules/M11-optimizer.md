@@ -59,6 +59,24 @@ profitable regimes (bull / bear / range by 30-day change ±10%), IS vs OOS (last
 sample, × min(1, trades / 30). **Deflated Sharpe** (Bailey & López de Prado) over all distinct
 tests: the chance the Sharpe beats the best of that many lucky tries.
 
+## Walk-forward matrix (`optimize/walkforward.py`, owner 2026-12-18)
+
+Rolling windows: OOS = N / (runs + (1 − p) / p) days, IS = N − runs × OOS; each run picks the top
+config on IS (fitness Sharpe, net or **plateau** = median Sharpe of itself + neighbours; ≥ 20 IS
+trades) and trades it on the next OOS window; OOS parts are stitched. Matrix: runs 5 / 10 / 15 / 20
+× OOS 10 / 20 / 30 / 40%. A cell **passes** when stitched OOS net > 0, walk-forward efficiency
+(OOS annual pace ÷ mean IS pace) ≥ 50% and ≥ 50% of runs profitable. Works on each distinct
+config's daily equity over the whole window (`opt_curves`, computed once, ~1 min for 2,688
+configs × 7 years), so an OOS part includes positions opened just before it (approximation; the
+choice only uses earlier data). Baseline per cell: median qualifying config on the same OOS.
+
+## Monte Carlo (`optimize/montecarlo.py`, owner 2026-12-18)
+
+Per config, 1,000 seeded simulations of its trades (return on equity at entry, compounded in
+sequence: overlap ignored, labelled approximation): shuffle order, bootstrap resample, skip 10%,
+double fees + slippage, all combined. Shows p5 / p25 / p50 / p75 / p95 of net and max drawdown,
+P(loss), P(DD ≥ 50%) and the bootstrap equity fan by trade number.
+
 ## Acceptance (met 2026-12-16)
 
 - [x] Combination count before running; pause / resume / cancel / re-run / delete; progress.
@@ -72,6 +90,9 @@ tests: the chance the Sharpe beats the best of that many lucky tries.
 - [x] Config detail: equity + drawdown, margin, positions, neighbours, sensitivity, IS / OOS,
       regimes, long / short, coins, months, exits, skipped signals, trades.
 - [x] CSV / JSON export of results and the spec.
+- [x] Walk-forward matrix (owner 2026-12-18): fitness choice, pass rule, stitched OOS equity,
+      chosen config per run (click to open), typical-config baseline.
+- [x] Monte Carlo per config (owner 2026-12-18): 5 tests, percentiles, loss / ruin odds, fan.
 
 ## Longest run (2020-01-01 → 2026-12-17, 1h / 4h / 1d, default grid)
 
@@ -83,6 +104,13 @@ lb 5 · 3R · 3× ATR stop: +924% (CAGR 40%), DD 35%, PF 1.28, n 898, OOS +59%. 
 EMA 12/26 · 4h · 15° · lb 5 · 2R · ATR stop: +208–281%, DD 21–26%, every neighbour profitable,
 OOS +33–47%. **Luck bar: Sharpe 1.77; best 1.35, deflated Sharpe ≤ 17%** (needs ≥ 95%): still no
 measured edge. Same period, equal-weight buy-and-hold of the 10 coins: about ×7 (deeper drawdowns).
+
+**Walk-forward on it** (re-run `b90c5460c336`): choosing by Sharpe 0 / 16 cells pass, by net
+return 0 / 16 (huge OOS drawdowns), by plateau 2 / 16 (5 runs · 20%: +94%; 10 runs · 10%: +98%,
+DD 25%, while the typical config made +3.8% on the same OOS). Picking on the past does not hold
+up consistently: no robust edge. **Monte Carlo** of EMA 12/26 · 4h · 15° · lb 5 · 2R · 3× ATR stop
+(670 trades): bootstrap net p5 / p50 / p95 +83 / +225 / +547%, DD p95 28%; combined worst case
+p5 +40%, P(loss) 0.5%, P(DD ≥ 50%) 0%. Ranges of past trades, not a forecast.
 
 ## First run (10 coins, 2025-12-16 → 2026-12-16, default grid, 24 s)
 

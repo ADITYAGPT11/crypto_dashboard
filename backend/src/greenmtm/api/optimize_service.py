@@ -21,7 +21,10 @@ from greenmtm.api.schemas import (
     CountOut,
     ExperimentOut,
     GroupOut,
+    McStatOut,
+    McTestOut,
     MetricOut,
+    MonteCarloOut,
     MonthOut,
     NeighbourOut,
     OptimizerOut,
@@ -29,10 +32,14 @@ from greenmtm.api.schemas import (
     SpecIn,
     SpecOut,
     TradeOut,
+    WalkForwardIn,
+    WalkForwardOut,
+    WfCellOut,
+    WfSegmentOut,
 )
 from greenmtm.common.series import FloatArray
 from greenmtm.common.universe import RESEARCH_UNIVERSE
-from greenmtm.optimize import robustness
+from greenmtm.optimize import montecarlo, robustness, walkforward
 from greenmtm.optimize.backtest import Lab
 from greenmtm.optimize.experiment import Spec, default_window
 from greenmtm.optimize.metrics import detail
@@ -394,3 +401,107 @@ def rerun(runner: OptimizerRunner, eid: str) -> ExperimentOut:
 
 
 __all__ = ["AccountError", "NotFound", "SpaceError"]
+
+
+# -- walk-forward matrix + Monte Carlo ------------------------------------------------------------
+
+
+def walkforward_out(runner: OptimizerRunner, eid: str) -> WalkForwardOut:
+    row = get_row(runner, eid)
+    job = runner.store.analysis(eid, "walkforward")
+    if job is None:
+        return WalkForwardOut(status="none")
+    prog = runner.progress.get(f"{eid}:walkforward")
+    out = WalkForwardOut(
+        status=job.status,  # type: ignore[arg-type]
+        message=prog.message if prog and job.status == "running" else "",
+        error=job.error,
+        fitness=job.params.get("fitness"),
+        finished_at=job.finished_at,
+    )
+    res = job.result
+    if job.status != "done" or res is None:
+        return out
+    space = Spec.from_json(row.spec).space
+
+    def seg(sg: dict[str, Any]) -> WfSegmentOut:
+        i = sg["index"]
+        return WfSegmentOut(**sg, label=space.config(i).describe() if i is not None else None)
+
+    def cell(c: dict[str, Any] | None) -> WfCellOut | None:
+        if c is None:
+            return None
+        fields: dict[str, Any] = {**c, "segments": [seg(sg) for sg in c["segments"]]}
+        return WfCellOut.model_validate(fields)
+
+    return out.model_copy(
+        update={
+            "runs": res["runs"],
+            "oos_pcts": res["oos_pcts"],
+            "min_trades": res["min_trades"],
+            "pass_wfe_pct": res["pass_wfe_pct"],
+            "pass_runs_pct": res["pass_runs_pct"],
+            "cells": [[cell(c) for c in r] for r in res["cells"]],
+            "passed": res["passed"],
+            "tested": res["tested"],
+        }
+    )
+
+
+def start_walkforward(runner: OptimizerRunner, eid: str, body: WalkForwardIn) -> WalkForwardOut:
+    row = get_row(runner, eid)
+    if row.status != "done":
+        raise SpaceError("run the experiment to the end first")
+    runs = body.runs or list(walkforward.RUNS)
+    oos = body.oos_pcts or list(walkforward.OOS_PCTS)
+    if not (1 <= len(runs) <= 8 and all(2 <= n <= 40 for n in runs)):
+        raise SpaceError("runs: 1 to 8 values, each 2 to 40")
+    if not (1 <= len(oos) <= 8 and all(5 <= p <= 60 for p in oos)):
+        raise SpaceError("out-of-sample shares: 1 to 8 values, each 5% to 60%")
+    if not 1 <= body.min_trades <= 500:
+        raise SpaceError("minimum in-sample trades: 1 to 500")
+    runner.submit_walkforward(
+        eid,
+        {
+            "fitness": body.fitness,
+            "runs": sorted(set(runs)),
+            "oos_pcts": sorted(set(oos)),
+            "min_trades": body.min_trades,
+        },
+    )
+    return walkforward_out(runner, eid)
+
+
+def montecarlo_out(runner: OptimizerRunner, eid: str, index: int, sims: int) -> MonteCarloOut:
+    row = get_row(runner, eid)
+    spec = Spec.from_json(row.spec)
+    if not 0 <= index < spec.space.total:
+        raise NotFound(f"no configuration {index}")
+    if not 100 <= sims <= 5000:
+        raise SpaceError("simulations: 100 to 5,000")
+    cfg = spec.space.config(index)
+    book = _lab(runner, row, spec, cfg.tf).book(cfg)
+    res = montecarlo.run(montecarlo.trade_returns(book, spec.account), spec.account.capital, sims)
+    return MonteCarloOut(
+        index=index,
+        trades=res["trades"],
+        sims=res["sims"],
+        seed=res["seed"],
+        skip_pct=montecarlo.SKIP_P * 100,
+        ruin_dd_pct=montecarlo.RUIN_DD_PCT,
+        base_net_pct=res["base"]["net_pct"],
+        base_max_dd_pct=res["base"]["max_dd_pct"],
+        tests=[
+            McTestOut(
+                key=t["key"],
+                label=t["label"],
+                net_pct=McStatOut(**t["net_pct"]),
+                max_dd_pct=McStatOut(**t["max_dd_pct"]),
+                p_loss=t["p_loss"],
+                p_ruin=t["p_ruin"],
+            )
+            for t in res["tests"]
+        ],
+        fan_x=res["fan"]["x"],
+        fan=res["fan"]["bands"],
+    )

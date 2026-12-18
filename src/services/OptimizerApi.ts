@@ -3,16 +3,21 @@
  *
  * - overview (form defaults + every experiment): every 2 s while one runs, else every 20 s;
  * - results of one experiment (columns over the grid): every 5 s while it runs, else once;
- * - one configuration in full (re-run by the engine): once per key.
+ * - one configuration in full (re-run by the engine): once per key;
+ * - walk-forward matrix of one experiment: every 2 s while queued or running, else once;
+ * - Monte Carlo tests of one configuration: once per key.
  */
 import { apiGet, apiSend, apiUrl } from "../api/client";
 import type {
   ConfigOut,
   CountOut,
   ExperimentOut,
+  MonteCarloOut,
   OptimizerOut,
   ResultsOut,
   SpecIn,
+  WalkForwardIn,
+  WalkForwardOut,
 } from "../api/schema";
 import { ApiResource } from "./ApiResource";
 
@@ -32,6 +37,16 @@ function createResources() {
       fetch: (key) => {
         const [id, index] = key.split("|");
         return apiGet<ConfigOut>(`/optimize/experiments/${id}/config/${index}`);
+      },
+    }),
+    walkForward: new ApiResource<WalkForwardOut>({
+      fetch: (id) => apiGet<WalkForwardOut>(`/optimize/experiments/${id}/walkforward`),
+      refreshIn: (d) => (ACTIVE.has(d.status) ? 2_000 : null),
+    }),
+    monteCarlo: new ApiResource<MonteCarloOut>({
+      fetch: (key) => {
+        const [id, index] = key.split("|");
+        return apiGet<MonteCarloOut>(`/optimize/experiments/${id}/montecarlo/${index}`);
       },
     }),
   };
@@ -76,4 +91,10 @@ export async function deleteExperiment(id: string): Promise<void> {
 
 export function exportUrl(id: string, format: "csv" | "json"): string {
   return apiUrl(`/optimize/experiments/${id}/export`, { format });
+}
+
+export async function startWalkForward(id: string, body: WalkForwardIn): Promise<WalkForwardOut> {
+  const w = await apiSend<WalkForwardOut>("POST", `/optimize/experiments/${id}/walkforward`, body);
+  await optimizerApi().walkForward.refresh(id);
+  return w;
 }

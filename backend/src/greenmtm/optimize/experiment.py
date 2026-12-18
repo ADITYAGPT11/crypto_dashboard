@@ -82,10 +82,11 @@ class Spec:
 
 
 def default_window(days: int, now_ms: int) -> tuple[int, int]:
-    """``days`` whole UTC days ending at today's midnight (yesterday is the last full day:
-    Binance's archive publishes a day after it closes, so the window is complete everywhere)."""
+    """``days`` whole UTC days ending at yesterday's midnight. Binance publishes a day's archive
+    file some hours into the next day, so yesterday may still be missing when an experiment
+    starts and arrive before its walk-forward: the day before yesterday is complete everywhere."""
     today = dt.datetime.fromtimestamp(now_ms / 1000, dt.UTC).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
-    until = int(today.timestamp() * 1000)
+    until = int(today.timestamp() * 1000) - DAY_MS
     return until - days * DAY_MS, until

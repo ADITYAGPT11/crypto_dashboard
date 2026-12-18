@@ -25,6 +25,9 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
+from greenmtm.optimize import walkforward
 from greenmtm.optimize.backtest import Dataset, Lab
 from greenmtm.optimize.data import OptData, fingerprint
 from greenmtm.optimize.experiment import Spec
@@ -89,6 +92,27 @@ def run_chunk(
     return out
 
 
+def run_curves_chunk(
+    db_path: str, key: str, spec_json: dict[str, Any], indices: list[int]
+) -> list[tuple[int, bytes, bytes]]:
+    """Top level (runs in a worker): daily equity and closed trades of ``indices``."""
+    spec = Spec.from_json(spec_json)
+    days = walkforward.n_days(spec.window.since, spec.window.until)
+    out: list[tuple[int, bytes, bytes]] = []
+    lab: Lab | None = None
+    group: tuple[Any, ...] | None = None
+    for i in indices:
+        cfg: Config = spec.space.config(i)
+        if lab is None or cfg.group != group:
+            lab = _lab(db_path, key, spec, cfg.tf)
+            if group is not None and cfg.group != group:
+                lab.reset_exits()
+            group = cfg.group
+        eq, closed = walkforward.day_curve(lab.book(cfg), spec.window.since, days)
+        out.append((i, eq.astype(np.float32).tobytes(), closed.astype(np.int32).tobytes()))
+    return out
+
+
 # -- API side -----------------------------------------------------------------------------------
 
 
@@ -131,6 +155,11 @@ class OptimizerRunner:
         self._wake.set()
         return row
 
+    def submit_walkforward(self, eid: str, params: dict[str, Any]) -> None:
+        """Queue (or re-queue) the walk-forward matrix of a finished experiment."""
+        self.store.put_analysis(eid, "walkforward", "queued", params)
+        self._wake.set()
+
     def pause(self, eid: str) -> None:
         row = self.store.get(eid)
         if row and row.status in ("queued", "running"):
@@ -167,6 +196,9 @@ class OptimizerRunner:
         for row in self.store.all():
             if row.status == "running":  # the engine stopped mid-run: carry on
                 self.store.update(row.id, status="queued")
+        for job in self.store.queued_analyses():
+            if job.status == "running":
+                self.store.update_analysis(job.exp_id, job.kind, status="queued")
         if self._thread is None:
             self._thread = threading.Thread(target=self._loop, name="optimizer", daemon=True)
             self._thread.start()
@@ -185,6 +217,10 @@ class OptimizerRunner:
         while not self._stop.is_set():
             row = self._next()
             if row is None:
+                jobs = self.store.queued_analyses()
+                if jobs:
+                    self._analyse(jobs[0].exp_id, jobs[0].kind)
+                    continue
                 self._wake.wait(IDLE_S)
                 self._wake.clear()
                 continue
@@ -197,16 +233,17 @@ class OptimizerRunner:
                 self.current = None
                 self.flags.pop(row.id, None)
 
-    def prepare(self, spec: Spec, eid: str | None = None) -> str:
-        """Download what is missing and return the data's fingerprint."""
+    def prepare(self, spec: Spec, eid: str | None = None, download: bool = True) -> str:
+        """Download what is missing (unless ``download`` is off) and return the data's
+        fingerprint."""
         w = spec.window
         parts = []
-        for tf in spec.space.tf:
+        for tf in spec.space.tf if download else ():
             for k, sym in enumerate(spec.symbols):
                 if eid:
                     self.progress[eid].message = f"candles {tf} {sym} ({k + 1}/{len(spec.symbols)})"
                 self.data.ensure(sym, tf, w.since, w.until, spec.warmup(tf))
-        for k, sym in enumerate(spec.symbols):
+        for k, sym in enumerate(spec.symbols if download else ()):
             if eid:
                 self.progress[eid].message = f"funding {sym} ({k + 1}/{len(spec.symbols)})"
             if spec.account.funding:
@@ -293,6 +330,96 @@ class OptimizerRunner:
             self.store.update(eid, seconds=(got.seconds if got else 0.0) + secs)
         log.info("experiment %s: %d distinct tests in %.0fs", eid, ran, time.monotonic() - t_run)
         self._finish(eid)
+
+    def _analyse(self, eid: str, kind: str) -> None:
+        key = f"{eid}:{kind}"
+        try:
+            if kind != "walkforward":
+                raise RuntimeError(f"unknown analysis {kind}")
+            self.run_walkforward(eid)
+        except Exception as err:  # keep the loop alive
+            log.exception("analysis %s failed", key)
+            self.store.update_analysis(eid, kind, status="failed", error=str(err)[:500])
+        finally:
+            if key in self.progress:
+                self.progress[key].phase = "idle"
+
+    def run_walkforward(self, eid: str) -> None:
+        """Daily curves of every distinct configuration (run once, kept), then the matrix."""
+        key = f"{eid}:walkforward"
+        job = self.store.analysis(eid, "walkforward")
+        row = self.store.get(eid)
+        if job is None or row is None:
+            return
+        if row.status != "done":
+            raise RuntimeError("the experiment has not finished")
+        prog = self.progress[key] = Progress(phase="data", message="checking data")
+        self.store.update_analysis(eid, "walkforward", status="running", error=None)
+        spec = Spec.from_json(row.spec)
+        fp = self.prepare(spec, download=False)  # the experiment's data, as stored
+        if row.fingerprint and fp != row.fingerprint:
+            raise RuntimeError("the stored data changed since the experiment ran; re-run it first")
+        space = spec.space
+        members: dict[tuple[Any, ...], list[int]] = {}
+        for i in range(space.total):
+            members.setdefault(space.config(i).effective, []).append(i)
+        reps = {m[0]: m for m in members.values()}
+        have = self.store.curve_indices(eid)
+        todo = [i for i in reps if i not in have]
+        by_group: dict[tuple[Any, ...], list[int]] = {}
+        for i in todo:
+            by_group.setdefault(space.config(i).group, []).append(i)
+        tasks = [c for g in by_group.values() for c in chunks(g, CHUNK)]
+        prog.phase = "running"
+        prog.started = time.monotonic()
+        done = len(reps) - len(todo)
+        if tasks:
+            pool = self._pool()
+            try:
+                futs = [
+                    pool.submit(run_curves_chunk, self.db_path, f"{eid}:{fp}", spec.to_json(), t)
+                    for t in tasks
+                ]
+                for fut in futs:
+                    if self._stop.is_set():
+                        self.store.update_analysis(eid, "walkforward", status="queued")
+                        return
+                    got = fut.result()
+                    self.store.put_curves(eid, got)
+                    done += len(got)
+                    prog.message = f"daily equity {done:,} / {len(reps):,}"
+            finally:
+                pool.shutdown(wait=True, cancel_futures=True)
+        prog.message = "matrix"
+        days_n = walkforward.n_days(spec.window.since, spec.window.until)
+        stored = self.store.curves(eid)
+        eq = np.empty((space.total, days_n))
+        closed = np.zeros((space.total, days_n), dtype=np.int64)
+        for rep, m in reps.items():
+            e, c = stored[rep]
+            eq[m] = np.frombuffer(e, dtype=np.float32)
+            closed[m] = np.frombuffer(c, dtype=np.int32)
+        days = spec.window.since + (np.arange(days_n, dtype=np.int64) + 1) * walkforward.DAY_MS
+        params = job.params
+        result = walkforward.matrix(
+            eq,
+            closed,
+            days,
+            spec.account.capital,
+            space,
+            fitness=params.get("fitness", "sharpe"),
+            runs=tuple(params.get("runs") or walkforward.RUNS),
+            oos_pcts=tuple(params.get("oos_pcts") or walkforward.OOS_PCTS),
+            min_trades=int(params.get("min_trades") or walkforward.MIN_IS_TRADES),
+        )
+        self.store.update_analysis(
+            eid,
+            "walkforward",
+            status="done",
+            result=result,
+            finished_at=int(time.time() * 1000),
+        )
+        log.info("walk-forward %s: %d / %d cells pass", eid, result["passed"], result["tested"])
 
     def _finish(self, eid: str) -> None:
         flag = self.flags.get(eid)

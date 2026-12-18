@@ -726,7 +726,7 @@ class SpecIn(In):
     window: int = 10
     account: AccountIn
     symbols: list[str]
-    #: Whole UTC days ending at today's midnight (ignored when since and until are given).
+    #: Whole UTC days ending at yesterday's midnight (ignored when since and until are given).
     days: int = 365
     since: int | None = None
     until: int | None = None
@@ -913,3 +913,103 @@ class ConfigOut(Out):
     trades: list[TradeOut]
     trades_total: int
     split: int
+
+
+# -- walk-forward matrix + Monte Carlo (optimize/walkforward.py, optimize/montecarlo.py) ----------
+
+
+class WalkForwardIn(In):
+    """``fitness`` picks the configuration on each in-sample part: best Sharpe, best return, or
+    best median Sharpe of itself and its neighbours (plateau)."""
+
+    fitness: Literal["sharpe", "net", "plateau"] = "sharpe"
+    runs: list[int] | None = None
+    oos_pcts: list[int] | None = None
+    min_trades: int = 20
+
+
+class WfSegmentOut(Out):
+    is_from: int
+    is_to: int
+    oos_from: int
+    oos_to: int
+    #: The configuration chosen on the in-sample part (null: none traded enough).
+    index: int | None = None
+    label: str | None = None
+    is_sharpe: float
+    is_net_pct: float
+    oos_net_pct: float
+    oos_trades: int
+
+
+class WfCellOut(Out):
+    runs: int
+    oos_pct: int
+    is_days: int
+    oos_days: int
+    net_pct: float
+    cagr_pct: float
+    max_dd_pct: float
+    sharpe: float
+    #: Out-of-sample pace as % of the in-sample pace (annualised); null when IS lost.
+    wfe_pct: float | None = None
+    profitable_runs_pct: float
+    trades: float
+    #: A typical qualifying configuration over the same out-of-sample parts.
+    base_net_pct: float
+    passed: bool
+    segments: list[WfSegmentOut]
+    curve_times: list[int]
+    curve_equity: list[float]
+
+
+class WalkForwardOut(Out):
+    status: Literal["none", "queued", "running", "done", "failed"]
+    message: str = ""
+    error: str | None = None
+    fitness: str | None = None
+    runs: list[int] = []
+    oos_pcts: list[int] = []
+    min_trades: int = 20
+    pass_wfe_pct: float = 50.0
+    pass_runs_pct: float = 50.0
+    #: Rows = runs, columns = OOS shares; null = segments too short to test.
+    cells: list[list[WfCellOut | None]] = []
+    passed: int = 0
+    tested: int = 0
+    finished_at: int | None = None
+
+
+class McStatOut(Out):
+    p5: float
+    p25: float
+    p50: float
+    p75: float
+    p95: float
+
+
+class McTestOut(Out):
+    key: str
+    label: str
+    net_pct: McStatOut
+    max_dd_pct: McStatOut
+    #: Share of simulations that lost money / hit the ruin drawdown.
+    p_loss: float
+    p_ruin: float
+
+
+class MonteCarloOut(Out):
+    """Trades compounded one after another (concurrent positions ignored): an approximation."""
+
+    index: int
+    trades: int
+    sims: int
+    seed: int
+    skip_pct: float
+    ruin_dd_pct: float
+    base_net_pct: float
+    base_max_dd_pct: float
+    tests: list[McTestOut]
+    #: Equity percentiles by trade number for the bootstrap (keys p5 … p95 and base).
+    fan_x: list[int]
+    fan: dict[str, list[float]]

@@ -64,7 +64,8 @@ rate (10 coins) n 30 takes about 1 day on 15m, 4 days on 1h, 3 weeks on 4h, 5 mo
 - [x] EMA-cross rule, exhaustive grid, multi-coin portfolio with limits and costs, robustness,
       3D explorer, heatmaps, experiment history (`docs/product/modules/M11-optimizer.md`)
 - [ ] Owner: run on 2+ years; pick a robust region (or none) for a forward log
-- [ ] Walk-forward (rolling IS / OOS windows) and liquidation in the sim
+- [x] Walk-forward matrix and Monte Carlo tests (2026-12-18)
+- [ ] Liquidation in the sim
 
 ## Phase 5 · Risk + confirmations
 

@@ -6,6 +6,7 @@ import Explorer from "./Explorer";
 import { ExperimentHeader, ExperimentList } from "./Experiments";
 import styles from "./OptimizePage.module.scss";
 import SetupForm from "./SetupForm";
+import WalkForward from "./WalkForward";
 
 /**
  * Strategy Optimizer (M11): exhaustive parameter grids for the EMA-cross rule, run by the
@@ -97,6 +98,9 @@ const OptimizePage: React.FC = () => {
               capital={exp.spec.account.capital}
               onSelect={setSelected}
             />
+          )}
+          {exp && exp.status === "done" && (
+            <WalkForward id={exp.id} capital={exp.spec.account.capital} onSelect={setSelected} />
           )}
           <p className={styles.note}>
             How to read this: a configuration matters only if its neighbours (one step on any axis)

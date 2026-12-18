@@ -528,3 +528,173 @@ def test_lab_matches_a_direct_simulation() -> None:
     assert a == b
     assert all(math.isfinite(v) for v in a.values())
     assert time.time() > 0
+
+
+# -- walk-forward matrix ------------------------------------------------------------------------
+
+D = 86_400_000
+
+
+def test_walkforward_windows_roll_and_tile_the_window() -> None:
+    from greenmtm.optimize import walkforward as wf
+
+    w = wf.windows(1000, 5, 20)
+    oos = 1000 // (5 + 4)  # O = N / (runs + (1-p)/p)
+    assert [b - a for _, _, a, b in w] == [oos] * 5
+    assert w[0][0] == 0 and w[-1][3] <= 1000
+    assert all(ib == oa for _, ib, oa, _ in w)  # OOS starts where IS ends
+    assert all(w[k + 1][2] == w[k][3] for k in range(4))  # OOS parts are back to back
+    assert (w[0][1] - w[0][0]) / (w[0][1] - w[0][0] + oos) == pytest.approx(0.8, abs=0.01)
+    assert wf.windows(100, 20, 10) == []  # too short to judge
+
+
+def test_walkforward_stats_match_direct_figures() -> None:
+    from greenmtm.optimize import walkforward as wf
+
+    rng = np.random.default_rng(1)
+    eq = 1000 * np.exp(np.cumsum(rng.normal(0.001, 0.01, size=(3, 50)), axis=1))
+    st = wf.Stats(eq, np.ones((3, 50), dtype=np.int64), 1000.0)
+    r = np.diff(np.log(np.concatenate([np.full((3, 1), 1000.0), eq], axis=1)), axis=1)
+    assert st.log_ret(10, 30) == pytest.approx(r[:, 10:30].sum(axis=1))
+    sh = r[:, 10:30].mean(axis=1) / r[:, 10:30].std(axis=1, ddof=1) * math.sqrt(365)
+    assert st.sharpe(10, 30) == pytest.approx(sh)
+    assert st.trades(10, 30).tolist() == [20.0, 20.0, 20.0]
+
+
+def _wf_space() -> Space:
+    return Space(ema=((9, 21),), tf=("1h",), angle=(15.0,), angle_lb=(3,), rr=(2.0,), atr=(14,),
+                 mult=(1.5, 2.0, 2.5), stop=("atr",))  # fmt: skip
+
+
+def test_walkforward_picks_on_the_past_and_passes_a_steady_winner() -> None:
+    from greenmtm.optimize import walkforward as wf
+
+    days = 400
+    t = np.arange(days)
+    steady = 1000 * np.exp(0.002 * (t + 1))  # wins every day
+    # Great in the first half, loses after: picked early, punished out of sample.
+    flash = 1000 * np.exp(np.where(t < 200, 0.004 * (t + 1), 0.8 - 0.004 * (t - 199)))
+    flat = np.full(days, 1000.0)
+    eq = np.stack([steady, flash, flat])
+    closed = np.ones((3, days), dtype=np.int64)
+    stamps = (np.arange(days, dtype=np.int64) + 1) * D
+    res = wf.matrix(eq, closed, stamps, 1000.0, _wf_space(), runs=(2, 4), oos_pcts=(20, 30))
+    assert res["tested"] == 4
+    for row in res["cells"]:
+        for c in row:
+            assert c is not None
+            for sg in c["segments"]:
+                assert sg["is_to"] == sg["oos_from"] and sg["index"] in (0, 1)
+            # Every segment picks the best in-sample config: never one judged on its own OOS.
+            assert c["net_pct"] > 0 or not c["passed"]
+    # The flat config never wins in-sample; the steady one is chosen once flash turned.
+    late = res["cells"][1][0]["segments"][-1]
+    assert late["index"] == 0 and late["oos_net_pct"] > 0
+    # Too few trades in-sample: nothing qualifies, the account stays flat.
+    none = wf.matrix(eq, closed * 0, stamps, 1000.0, _wf_space(), runs=(2,), oos_pcts=(20,))
+    c0 = none["cells"][0][0]
+    assert c0["net_pct"] == 0 and not c0["passed"] and c0["segments"][0]["index"] is None
+
+
+def test_walkforward_plateau_prefers_a_config_with_good_neighbours() -> None:
+    from greenmtm.optimize import walkforward as wf
+
+    rng = np.random.default_rng(3)
+    days = 300
+    drift = np.array([0.0015, 0.0012, 0.003])  # #2 is the lone spike
+    noise = np.array([0.01, 0.01, 0.03])
+    r = drift[:, None] + noise[:, None] * rng.standard_normal((3, days))
+    eq = 1000 * np.exp(np.cumsum(r, axis=1))
+    st = wf.Stats(eq, np.ones((3, days), dtype=np.int64), 1000.0)
+    nb = np.array([[1, -1], [0, 2], [1, -1]])
+    plain = wf.scores(st, 0, days, "sharpe", None, 1)
+    plat = wf.scores(st, 0, days, "plateau", nb, 1)
+    assert plat[1] == pytest.approx(np.median(plain[[1, 0, 2]]))
+    assert plat[0] == pytest.approx(np.median(plain[[0, 1]]))
+
+
+def test_walkforward_day_curve_samples_the_close_of_each_day() -> None:
+    from greenmtm.optimize import walkforward as wf
+    from greenmtm.optimize.portfolio import Book
+
+    eq = np.arange(1, 73, dtype=np.float64)  # 72 hourly closes = 3 days
+    book = Book([], {}, 0, H, eq, eq, eq * 0, eq * 0, eq * 0, capital=1000.0)
+    e, c = wf.day_curve(book, 0, 3)
+    assert e.tolist() == [24.0, 48.0, 72.0] and c.tolist() == [0, 0, 0]
+
+
+# -- Monte Carlo --------------------------------------------------------------------------------
+
+
+def _tr(ret: list[float]) -> Any:
+    from greenmtm.optimize import montecarlo as mc
+
+    r = np.array(ret)
+    return mc.TradeReturns(r, np.full(r.shape, 0.001))
+
+
+def test_montecarlo_shuffle_keeps_the_final_return_and_is_seeded() -> None:
+    from greenmtm.optimize import montecarlo as mc
+
+    rng = np.random.default_rng(5)
+    tr = _tr(list(rng.normal(0.004, 0.02, 200)))
+    a = mc.run(tr, 1000.0, sims=300)
+    b = mc.run(tr, 1000.0, sims=300)
+    assert a == b  # seeded
+    tests = {t["key"]: t for t in a["tests"]}
+    assert set(tests) == {k for k, _ in mc.TESTS}
+    sh = tests["shuffle"]["net_pct"]
+    assert sh["p5"] == pytest.approx(sh["p95"]) == pytest.approx(a["base"]["net_pct"])
+    assert tests["shuffle"]["max_dd_pct"]["p5"] < tests["shuffle"]["max_dd_pct"]["p95"]
+    # Doubling costs can only lower the return; percentiles are ordered.
+    assert tests["costs"]["net_pct"]["p50"] < a["base"]["net_pct"]
+    for t in a["tests"]:
+        v = [t["net_pct"][f"p{p}"] for p in mc.PCTS]
+        assert v == sorted(v) and 0 <= t["p_loss"] <= 100 and 0 <= t["p_ruin"] <= 100
+    fan = a["fan"]
+    assert fan["x"][-1] == 200 and len(fan["bands"]["p50"]) == len(fan["x"])
+    assert fan["bands"]["base"][-1] == pytest.approx(
+        1000 * (1 + a["base"]["net_pct"] / 100), abs=0.01
+    )
+
+
+def test_montecarlo_handles_too_few_trades() -> None:
+    from greenmtm.optimize import montecarlo as mc
+
+    out = mc.run(_tr([0.01]), 1000.0)
+    assert out["trades"] == 1 and out["tests"] == [] and out["base"]["net_pct"] == pytest.approx(1)
+    assert mc.run(_tr([]), 1000.0)["base"]["net_pct"] == 0.0
+
+
+def test_walkforward_and_montecarlo_api(tmp_path: Path) -> None:
+    runner, spec = _runner(tmp_path)
+    app = create_app(Settings(record_depth=False, record_trades=False, record_flow=False,
+                              record_options=False), optimizer=runner)  # fmt: skip
+    row = runner.submit(spec, "t")
+    base = f"/api/v1/optimize/experiments/{row.id}"
+    with TestClient(app) as client:
+        assert client.get(f"{base}/walkforward").json()["status"] == "none"
+        assert client.post(f"{base}/walkforward", json={}).status_code == 422  # not run yet
+        runner.run(row)
+        bad = client.post(f"{base}/walkforward", json={"runs": [1]})
+        assert bad.status_code == 422
+        q = client.post(f"{base}/walkforward",
+                        json={"fitness": "plateau", "runs": [2, 3], "oosPcts": [20], "minTrades": 1})  # fmt: skip
+        assert q.status_code == 200 and q.json()["status"] == "queued"
+        runner.run_walkforward(row.id)
+        wf = client.get(f"{base}/walkforward").json()
+        assert wf["status"] == "done" and wf["fitness"] == "plateau"
+        assert wf["runs"] == [2, 3] and wf["oosPcts"] == [20] and wf["tested"] == 2
+        c = wf["cells"][0][0]
+        assert len(c["segments"]) == 2 and len(c["curveTimes"]) == len(c["curveEquity"])
+        assert c["segments"][0]["label"]
+        assert len(runner.store.curve_indices(row.id)) < SMALL.total  # identical tests once
+        mc = client.get(f"{base}/montecarlo/0?sims=200").json()
+        assert mc["index"] == 0 and mc["sims"] == 200 and mc["seed"] == 7
+        if mc["trades"] >= 2:
+            assert len(mc["tests"]) == 5 and mc["fan"]["p50"]
+        assert client.get(f"{base}/montecarlo/0?sims=10").status_code == 422
+        assert client.get(f"{base}/montecarlo/99999").status_code == 404
+        assert client.delete(base).json() == {"ok": True}
+        assert runner.store.analysis(row.id, "walkforward") is None
+        assert runner.store.curve_indices(row.id) == set()

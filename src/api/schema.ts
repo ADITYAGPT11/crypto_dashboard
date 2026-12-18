@@ -386,6 +386,23 @@ export interface LineOut {
   label: string;
 }
 
+export interface McStatOut {
+  p5: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p95: number;
+}
+
+export interface McTestOut {
+  key: string;
+  label: string;
+  netPct: McStatOut;
+  maxDdPct: McStatOut;
+  pLoss: number;
+  pRuin: number;
+}
+
 export interface MetricOut {
   key: string;
   label: string;
@@ -397,6 +414,20 @@ export interface ModelCheckOut {
   id: "context" | "arrival" | "reaction" | "invalidation";
   passed: boolean;
   detail: string;
+}
+
+export interface MonteCarloOut {
+  index: number;
+  trades: number;
+  sims: number;
+  seed: number;
+  skipPct: number;
+  ruinDdPct: number;
+  baseNetPct: number;
+  baseMaxDdPct: number;
+  tests: McTestOut[];
+  fanX: number[];
+  fan: Record<string, number[]>;
 }
 
 export interface MonthOut {
@@ -725,6 +756,29 @@ export interface VerificationOut {
   costPct: number;
 }
 
+export interface WalkForwardIn {
+  fitness?: "sharpe" | "net" | "plateau";
+  runs?: number[] | null;
+  oosPcts?: number[] | null;
+  minTrades?: number;
+}
+
+export interface WalkForwardOut {
+  status: "none" | "queued" | "running" | "done" | "failed";
+  message?: string;
+  error?: string | null;
+  fitness?: string | null;
+  runs?: number[];
+  oosPcts?: number[];
+  minTrades?: number;
+  passWfePct?: number;
+  passRunsPct?: number;
+  cells?: (WfCellOut | null)[][];
+  passed?: number;
+  tested?: number;
+  finishedAt?: number | null;
+}
+
 export interface WallRecordOut {
   symbol: string;
   expiry: "all" | "next" | "7d" | "30d";
@@ -746,6 +800,38 @@ export interface WallTouchOut {
   level: number;
   wall: boolean;
   outcome?: "held" | "broke" | null;
+}
+
+export interface WfCellOut {
+  runs: number;
+  oosPct: number;
+  isDays: number;
+  oosDays: number;
+  netPct: number;
+  cagrPct: number;
+  maxDdPct: number;
+  sharpe: number;
+  wfePct?: number | null;
+  profitableRunsPct: number;
+  trades: number;
+  baseNetPct: number;
+  passed: boolean;
+  segments: WfSegmentOut[];
+  curveTimes: number[];
+  curveEquity: number[];
+}
+
+export interface WfSegmentOut {
+  isFrom: number;
+  isTo: number;
+  oosFrom: number;
+  oosTo: number;
+  index?: number | null;
+  label?: string | null;
+  isSharpe: number;
+  isNetPct: number;
+  oosNetPct: number;
+  oosTrades: number;
 }
 
 export interface ZoneOut {
