@@ -366,7 +366,7 @@ const SetupForm: React.FC<Props> = ({
             </div>
             <div className={styles.row2}>
               <label className={styles.field}>
-                Days (to today 00:00 UTC; cut to the first candle)
+                Days (to yesterday 00:00 UTC; cut to the first candle)
                 <input
                   type="number"
                   min={30}

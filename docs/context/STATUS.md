@@ -1,6 +1,6 @@
 # Project status
 
-_Last verified: 2026-12-16 · Phase 4 + M11 optimizer · rule set r18 · strategy ema-cross-1_
+_Last verified: 2026-12-18 · Phase 4 + M11 optimizer · rule set r18 · strategy ema-cross-1_
 
 ## Phase
 
@@ -17,8 +17,8 @@ verification record. No trade plan, no execution. Plan: `ROADMAP.md`.
 **M11 · Strategy optimizer (2026-12-16, owner).** `/optimize`: exhaustive grid over an EMA-cross
 strategy (EMA pair, timeframe, angle + lookback, R:R, ATR period / multiplier / stop type), a
 $1,000 multi-coin portfolio with limits, fees, slippage and funding, robustness per config
-(neighbours, sensitivity, IS / OOS, regimes, deflated Sharpe), 3D explorer, 2D heatmaps and a
-full config report. Spec: `docs/product/modules/M11-optimizer.md`.
+(neighbours, sensitivity, IS / OOS, regimes, deflated Sharpe), walk-forward matrix, Monte Carlo
+tests, 3D explorer, 2D heatmaps and a full config report. Spec: `docs/product/modules/M11-optimizer.md`.
 
 ## Next up (details in `ROADMAP.md`)
 
@@ -36,14 +36,14 @@ full config report. Spec: `docs/product/modules/M11-optimizer.md`.
 6. Owner: review the optimizer (`/optimize`); run it on 2+ years and decide which robust region,
    if any, earns a forward log (Phase 4) before anything is called an edge.
 
-## Health (2026-12-16)
+## Health (2026-12-18)
 
 | Check               | State                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------- |
 | `npm run check`     | ✅                                                                                          |
-| `npm test`          | ✅ 352 tests, 41 files                                                                      |
+| `npm test`          | ✅ 361 tests, 43 files                                                                      |
 | `npm run build`     | ✅                                                                                          |
-| `npm run api:check` | ✅ 352 tests                                                                                |
+| `npm run api:check` | ✅ 360 tests                                                                                |
 | App in Chromium     | ✅ 🧭 Desk + Pooled table live (BTC 4h, 1440 px); 400 px no sideways scroll (Desk hidden)   |
 | Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX       |
 | Double-confirm      | ✅ rule in the engine (r17); `confirm.py` reads `/analysis` (BTC 4h)                        |
@@ -87,8 +87,13 @@ full config report. Spec: `docs/product/modules/M11-optimizer.md`.
   slippage 0.02% per side, Binance archive funding), metrics with IS / OOS (70/30) and
   bull / bear / range, robustness score + deflated Sharpe, background runner (process pool,
   pause / resume / cancel / re-run, resumes after restart, data fingerprint), CSV / JSON export.
-  UI: setup form, experiment list, **3D explorer** (canvas, no new dependency), **heatmap** of
-  any two axes, rankings, config report. `/api/v1/optimize/…`, `greenmtm optimize`.
+  UI: setup form, experiment list, **Cube · every config** (every configuration as one small
+  cube inside a big one: each side carries nested parameters, peel / hide-below / neighbour
+  focus), **3D explorer** (3 axes, rest fixed; canvas, no new dependency), **heatmap** of any two
+  axes, rankings, config report with **Monte Carlo** (shuffle / bootstrap / skip / 2× costs /
+  combined: percentiles, loss and ruin odds, equity fan), **walk-forward matrix** card (runs ×
+  OOS share; choose by Sharpe, net or plateau; pass rule; stitched OOS equity; chosen config
+  per run). `/api/v1/optimize/…`, `greenmtm optimize`.
 - **24/7**: `docker-compose.yml` + `backend/Dockerfile` (engine only, restarts by itself, data
   in a volume); `.env.example` for Telegram.
 - **Dashboard** (`/`), top to bottom: market overview for the 10 research coins (search ⌘K
@@ -186,9 +191,22 @@ full config report. Spec: `docs/product/modules/M11-optimizer.md`.
    costs; the best robust region (EMA 12/26 · 4h · 15° · 2–3R · ATR stop: +73.5%, DD 22.5%,
    n 121, OOS +42.5%) has a deflated Sharpe ≈ 0% (3,584 tries; conservative, tests correlate).
    Liquidation is not modelled; 30m / 2h are resampled; the current month's funding is not yet
-   in the archive (treated as 0).
+   in the archive (treated as 0). **Walk-forward** on the 7-year run: 0 / 16 cells pass choosing
+   by Sharpe, 0 / 16 by net, 2 / 16 by plateau. Walk-forward and Monte Carlo are approximations
+   (daily curves; trades compounded in sequence), labelled in the UI.
 
 ## History
+
+- 2026-12-18 · **Walk-forward matrix + Monte Carlo** (owner): `optimize/walkforward.py` (runs ×
+  OOS share, fitness Sharpe / net / plateau, pass rule, stitched OOS equity, chosen config per
+  run), `optimize/montecarlo.py` (shuffle, bootstrap, skip 10%, 2× costs, combined; fan);
+  tables `opt_curves`, `opt_analyses`; 3 routes; `WalkForward` card + `MonteCarlo` in the config
+  report; `utils/robustTests.ts`. 7-year run: 2 / 16 cells pass at best (plateau). Default
+  window ends yesterday 00:00 UTC.
+
+- 2026-12-18 · **Optimizer cube of every configuration** (owner): new first tab; dimensional
+  stacking (`utils/cubeStack.ts`) puts all 3,456 configs in a 16 × 18 × 12 cube; sides
+  reassignable; peel, hide below, gaps, only selected + neighbours.
 
 - 2026-12-17 · **Optimizer on the longest history** (owner asked for 10 years): window limit
   3,700 days; a window starting before the archive is cut to the first candle (Binance perps:

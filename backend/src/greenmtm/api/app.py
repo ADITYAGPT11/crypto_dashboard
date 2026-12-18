@@ -34,6 +34,7 @@ from greenmtm.api.schemas import (
     FlowOut,
     ForwardOut,
     HealthOut,
+    MonteCarloOut,
     OptimizerOut,
     OptionsOut,
     OrderflowOut,
@@ -41,6 +42,8 @@ from greenmtm.api.schemas import (
     ResultsOut,
     ScannerOut,
     SpecIn,
+    WalkForwardIn,
+    WalkForwardOut,
     WallRecordOut,
 )
 from greenmtm.api.service import BadRequest, Service, now_ms
@@ -380,6 +383,21 @@ def create_app(
         return _opt_call(
             lambda: optimize_service.experiment_out(opt, optimize_service.get_row(opt, eid))
         )
+
+    @r.get("/optimize/experiments/{eid}/walkforward")
+    def optimize_walkforward(eid: str) -> WalkForwardOut:
+        """The walk-forward matrix of an experiment (status none until it is started)."""
+        return _opt_call(lambda: optimize_service.walkforward_out(opt, eid))
+
+    @r.post("/optimize/experiments/{eid}/walkforward")
+    def optimize_walkforward_start(eid: str, body: WalkForwardIn) -> WalkForwardOut:
+        """Queue the walk-forward matrix: choose on each in-sample part, trade the next part."""
+        return _opt_call(lambda: optimize_service.start_walkforward(opt, eid, body))
+
+    @r.get("/optimize/experiments/{eid}/montecarlo/{index}")
+    def optimize_montecarlo(eid: str, index: int, sims: int = 1000) -> MonteCarloOut:
+        """Monte Carlo tests of one configuration's trades (seeded: reproducible)."""
+        return _opt_call(lambda: optimize_service.montecarlo_out(opt, eid, index, sims))
 
     @r.post("/optimize/experiments/{eid}/{action}")
     def optimize_action(eid: str, action: str) -> ExperimentOut:

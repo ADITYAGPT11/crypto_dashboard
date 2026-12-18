@@ -26,6 +26,15 @@ CREATE TABLE IF NOT EXISTS opt_results (
   exp_id TEXT NOT NULL, idx INTEGER NOT NULL, body TEXT NOT NULL,
   PRIMARY KEY (exp_id, idx)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS opt_curves (
+  exp_id TEXT NOT NULL, idx INTEGER NOT NULL, eq BLOB NOT NULL, closed BLOB NOT NULL,
+  PRIMARY KEY (exp_id, idx)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS opt_analyses (
+  exp_id TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL, params TEXT NOT NULL,
+  result TEXT, error TEXT, created_at INTEGER NOT NULL, finished_at INTEGER,
+  PRIMARY KEY (exp_id, kind)
+) WITHOUT ROWID;
 """
 
 
@@ -106,6 +115,8 @@ class OptStore:
     def delete(self, eid: str) -> None:
         with self.store.tx() as db:
             db.execute("DELETE FROM opt_results WHERE exp_id = ?", (eid,))
+            db.execute("DELETE FROM opt_curves WHERE exp_id = ?", (eid,))
+            db.execute("DELETE FROM opt_analyses WHERE exp_id = ?", (eid,))
             db.execute("DELETE FROM opt_experiments WHERE id = ?", (eid,))
 
     def put_results(self, eid: str, rows: list[tuple[int, dict[str, float]]]) -> int:
@@ -145,3 +156,87 @@ class OptStore:
                     col = cols[k] = np.full(total, np.nan)
                 col[int(idx)] = v
         return cols
+
+    # -- daily curves (walk-forward) ------------------------------------------------------
+    def put_curves(self, eid: str, rows: list[tuple[int, bytes, bytes]]) -> None:
+        with self.store.tx() as db:
+            db.executemany(
+                "INSERT OR REPLACE INTO opt_curves VALUES (?,?,?,?)",
+                [(eid, i, eq, closed) for i, eq, closed in rows],
+            )
+
+    def curve_indices(self, eid: str) -> set[int]:
+        with self.store.tx() as db:
+            return {
+                int(r[0]) for r in db.execute("SELECT idx FROM opt_curves WHERE exp_id = ?", (eid,))
+            }
+
+    def curves(self, eid: str) -> dict[int, tuple[bytes, bytes]]:
+        with self.store.tx() as db:
+            return {
+                int(r[0]): (bytes(r[1]), bytes(r[2]))
+                for r in db.execute(
+                    "SELECT idx, eq, closed FROM opt_curves WHERE exp_id = ?", (eid,)
+                )
+            }
+
+    # -- analyses (one per kind per experiment) -------------------------------------------
+    def put_analysis(self, eid: str, kind: str, status: str, params: dict[str, Any]) -> None:
+        with self.store.tx() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO opt_analyses (exp_id, kind, status, params, created_at) "
+                "VALUES (?,?,?,?,?)",
+                (eid, kind, status, json.dumps(params), int(time.time() * 1000)),
+            )
+
+    def update_analysis(self, eid: str, kind: str, **fields: Any) -> None:
+        if "result" in fields and fields["result"] is not None:
+            fields["result"] = json.dumps(fields["result"], separators=(",", ":"))
+        sets = ", ".join(f"{k} = ?" for k in fields)
+        with self.store.tx() as db:
+            db.execute(
+                f"UPDATE opt_analyses SET {sets} WHERE exp_id = ? AND kind = ?",
+                (*fields.values(), eid, kind),
+            )
+
+    def analysis(self, eid: str, kind: str) -> AnalysisRow | None:
+        with self.store.tx() as db:
+            r = db.execute(
+                "SELECT exp_id, kind, status, params, result, error, created_at, finished_at "
+                "FROM opt_analyses WHERE exp_id = ? AND kind = ?",
+                (eid, kind),
+            ).fetchone()
+        return None if r is None else _analysis(r)
+
+    def queued_analyses(self) -> list[AnalysisRow]:
+        with self.store.tx() as db:
+            rows = db.execute(
+                "SELECT exp_id, kind, status, params, result, error, created_at, finished_at "
+                "FROM opt_analyses WHERE status IN ('queued', 'running') ORDER BY created_at"
+            ).fetchall()
+        return [_analysis(r) for r in rows]
+
+
+@dataclass(slots=True)
+class AnalysisRow:
+    exp_id: str
+    kind: str
+    status: str
+    params: dict[str, Any]
+    result: dict[str, Any] | None
+    error: str | None
+    created_at: int
+    finished_at: int | None
+
+
+def _analysis(r: Any) -> AnalysisRow:
+    return AnalysisRow(
+        str(r[0]),
+        str(r[1]),
+        str(r[2]),
+        json.loads(r[3]),
+        json.loads(r[4]) if r[4] else None,
+        r[5],
+        int(r[6]),
+        r[7],
+    )
