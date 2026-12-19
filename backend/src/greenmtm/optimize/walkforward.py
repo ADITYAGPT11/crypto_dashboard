@@ -228,15 +228,19 @@ def matrix(
     closed: IntArray,
     days: IntArray,
     capital: float,
-    space: Space,
+    space: Space | None,
     fitness: Fitness = "sharpe",
     runs: tuple[int, ...] = RUNS,
     oos_pcts: tuple[int, ...] = OOS_PCTS,
     min_trades: int = MIN_IS_TRADES,
+    nb_table: IntArray | None = None,
 ) -> dict[str, Any]:
-    """Every (runs x OOS share) cell; ``eq`` / ``closed`` are configurations x days."""
+    """Every (runs x OOS share) cell; ``eq`` / ``closed`` are configurations x days. The plateau
+    fitness needs neighbours: ``nb_table`` (padded with -1) or else ``space``'s."""
     st = Stats(eq, closed, capital)
-    nb = neighbour_table(space) if fitness == "plateau" else None
+    nb = None
+    if fitness == "plateau":
+        nb = nb_table if nb_table is not None else neighbour_table(space) if space else None
     cells = [
         [cell(st, days, capital, n, p, fitness, nb, min_trades) for p in oos_pcts] for n in runs
     ]

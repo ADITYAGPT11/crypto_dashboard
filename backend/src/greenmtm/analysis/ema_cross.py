@@ -38,7 +38,8 @@ import numpy as np
 from greenmtm.common.series import FloatArray, Series
 
 StopModel = Literal["ref", "atr", "trail"]
-ExitReason = Literal["ref", "stop", "trail", "target", "end"]
+#: ``exit`` (a strategy's exit rule) and ``time`` (time stop) come from ``strategy/`` specs.
+ExitReason = Literal["ref", "stop", "trail", "target", "end", "exit", "time"]
 
 #: Candles after the crossing candle during which the angle may confirm.
 CONFIRM_WINDOW = 10

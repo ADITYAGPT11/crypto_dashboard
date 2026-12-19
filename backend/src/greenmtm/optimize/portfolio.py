@@ -31,6 +31,10 @@ Sizing = Literal["risk", "fraction", "notional"]
 SkipReason = Literal["coin_busy", "max_positions", "exposure", "open_risk", "margin", "ruined"]
 
 
+#: Exits that fill at a candle's open (decided on the close before).
+AT_OPEN = ("ref", "exit", "time")
+
+
 class AccountError(ValueError):
     pass
 
@@ -169,7 +173,7 @@ class _Open:
 
 def _exit_key(ex: Exit, open_time: IntArray, tf_ms: int) -> int:
     t = int(open_time[ex.bar])
-    if ex.reason == "ref":
+    if ex.reason in AT_OPEN:
         return t  # at the open
     if ex.reason == "end":
         return t + tf_ms
