@@ -99,6 +99,12 @@ export interface CheckOut {
   detail: string;
 }
 
+export interface Compare {
+  op: "gt" | "gte" | "lt" | "lte" | "crosses_above" | "crosses_below";
+  left: number | string;
+  right: number | string;
+}
+
 export interface ConfigOut {
   index: number;
   label: string;
@@ -177,6 +183,29 @@ export interface DepthOut {
   columns: DepthColumnOut[];
 }
 
+export interface DsrOut {
+  basis: string;
+  trials: number;
+  sr0: number;
+  dsr?: number | null;
+}
+
+export interface EntrySpec {
+  trigger: Compare | Trend | Group | Not;
+  confirm?: Compare | Trend | Group | Not | null;
+  cancel?: Compare | Trend | Group | Not | null;
+  window?: number | string;
+  level?: number | string | null;
+}
+
+export interface ExitSpec {
+  stop?: StopSpec;
+  target_r?: number | string | null;
+  invalidation?: boolean;
+  time_bars?: number | string | null;
+  exit_when?: Compare | Trend | Group | Not | null;
+}
+
 export interface ExperimentOut {
   id: string;
   name: string;
@@ -194,6 +223,28 @@ export interface ExperimentOut {
   rate?: number | null;
   etaS?: number | null;
   spec: SpecOut;
+}
+
+export interface FeatureArgOut {
+  name: string;
+  kind: "int" | "float" | "source" | "feature";
+  default?: number | string | null;
+  lo: number;
+  hi: number;
+}
+
+export interface FeatureSpec {
+  type: string;
+  args?: Record<string, number | string>;
+  on?: string | null;
+}
+
+export interface FeatureTypeOut {
+  type: string;
+  label: string;
+  args: FeatureArgOut[];
+  outputs: string[];
+  price: boolean;
 }
 
 export interface FlowFeedOut {
@@ -364,6 +415,11 @@ export interface GapCandleOut {
   delta: number | null;
 }
 
+export interface Group {
+  op: "all" | "any";
+  of: (Compare | Trend | Group | Not)[];
+}
+
 export interface GroupOut {
   name: string;
   trades: number;
@@ -378,6 +434,154 @@ export interface GroupOut {
 export interface HealthOut {
   ok: boolean;
   ruleset: string;
+}
+
+export interface LabConfigOut {
+  index: number;
+  label: string;
+  values: Record<string, string>;
+  figures: Record<string, number | null>;
+  stressed: Record<string, number>;
+  times: number[];
+  equity: number[];
+  drawdown: number[];
+  months: MonthOut[];
+  coins: GroupOut[];
+  sides: GroupOut[];
+  regimes: GroupOut[];
+  reasons: Record<string, number>;
+  skipped: Record<string, number>;
+  trades: TradeOut[];
+  tradesTotal: number;
+  split: number;
+  monteCarlo: McTestOut[];
+}
+
+export interface LabCountOut {
+  total: number;
+  valid: number;
+  distinct: number;
+  toRun: number;
+  params: LabParamOut[];
+  timeframes: string[];
+  ledgerTrials: number;
+  trialsAfter: number;
+  luckSharpe: number;
+  question: string;
+}
+
+export interface LabExperimentOut {
+  id: string;
+  name: string;
+  createdAt: number;
+  status: "queued" | "running" | "paused" | "cancelled" | "done" | "failed";
+  total: number;
+  done: number;
+  fingerprint?: string | null;
+  startedAt?: number | null;
+  finishedAt?: number | null;
+  seconds: number;
+  error?: string | null;
+  phase?: string | null;
+  message?: string | null;
+  rate?: number | null;
+  etaS?: number | null;
+  robustness?: "none" | "queued" | "running" | "done" | "failed";
+  strategy: string;
+  question: string;
+  method: string;
+  symbols: string[];
+  since: number;
+  until: number;
+  config: Record<string, unknown>;
+}
+
+export interface LabOut {
+  templates: TemplateOut[];
+  features: FeatureTypeOut[];
+  prices: string[];
+  universe: string[];
+  timeframes: string[];
+  defaults: AccountOut;
+  maxCombinations: number;
+  workers: number;
+  experiments: LabExperimentOut[];
+  questions: QuestionOut[];
+}
+
+export interface LabParamOut {
+  name: string;
+  label: string;
+  values: string[];
+  numeric: boolean;
+}
+
+export interface LabQuestionOut {
+  id: string;
+  trials: number;
+  experiments: number;
+  since?: number | null;
+}
+
+export interface LabResultsOut {
+  id: string;
+  total: number;
+  done: number;
+  tests: number;
+  params: LabParamOut[];
+  sort: string;
+  rows: LabRowOut[];
+}
+
+export interface LabRobustnessOut {
+  status: "none" | "queued" | "running" | "done" | "failed";
+  error?: string | null;
+  result?: RobustnessOut | null;
+}
+
+export interface LabRowOut {
+  index: number;
+  label: string;
+  values: string[];
+  copies: number;
+  sharpe: number;
+  netPct: number;
+  maxDdPct: number;
+  pf: number;
+  trades: number;
+  winRate: number;
+  oosNetPct: number;
+  plateau?: number | null;
+}
+
+export interface LabRunIn {
+  name?: string;
+  spec: StrategySpec;
+  account?: AccountIn;
+  symbols: string[];
+  days?: number;
+  since?: number | null;
+  until?: number | null;
+  isFraction?: number;
+  search?: SearchIn;
+  question?: string;
+}
+
+export interface LabSliceOut {
+  x: LabParamOut;
+  y: LabParamOut;
+  metric: string;
+  agg: "median" | "max" | "mean";
+  cells: (number | null)[][];
+  bestIndex?: number | null;
+}
+
+export interface LabWfOut {
+  passed: number;
+  tested: number;
+  fitness: string;
+  passWfePct: number;
+  passRunsPct: number;
 }
 
 export interface LineOut {
@@ -446,6 +650,11 @@ export interface NeighbourOut {
   pf?: number | null;
   trades?: number | null;
   robust?: number | null;
+}
+
+export interface Not {
+  op: "not";
+  cond: Compare | Trend | Group | Not;
 }
 
 export interface OccurrenceOut {
@@ -564,6 +773,12 @@ export interface OutcomeOut {
   bars: number;
 }
 
+export interface ParamDef {
+  values?: (number | string | number[] | null)[];
+  range?: RangeDef | null;
+  label?: string;
+}
+
 export interface PatternOut {
   id: string;
   label: string;
@@ -573,10 +788,38 @@ export interface PatternOut {
   summary: string;
 }
 
+export interface PboOut {
+  pbo: number;
+  blocks: number;
+  combinations: number;
+  configs: number;
+  medianRankPct: number;
+  oosLossPct: number;
+}
+
+export interface PlateauOut {
+  bestSharpe: number;
+  bestNeighbourMedian?: number | null;
+  plateauSharpe: number;
+  neighbours: number;
+  edges: string[];
+}
+
 export interface PointOut {
   time: number;
   price: number;
   label: string;
+}
+
+export interface QuestionOut {
+  id: string;
+  trials: number;
+}
+
+export interface RangeDef {
+  min: number;
+  max: number;
+  step: number;
 }
 
 export interface RecordOut {
@@ -635,6 +878,26 @@ export interface ResultsOut {
   luckSharpe: number;
 }
 
+export interface RobustnessOut {
+  bestIndex: number;
+  bestLabel: string;
+  plateauIndex: number;
+  plateauLabel: string;
+  best: Record<string, number>;
+  trials: TrialsOut;
+  dsr: DsrOut[];
+  pbo?: PboOut | null;
+  spaCash?: SpaOut | null;
+  spaBasket?: SpaOut | null;
+  walkforward: LabWfOut;
+  plateau: PlateauOut;
+  stress?: StressOut | null;
+  verdicts: VerdictOut[];
+  edge: boolean;
+  question: LabQuestionOut;
+  seconds: number;
+}
+
 export interface ScannerItemOut {
   symbol: string;
   occurrence: OccurrenceOut;
@@ -647,6 +910,12 @@ export interface ScannerOut {
   bars: number;
   items: ScannerItemOut[];
   failed: string[];
+}
+
+export interface SearchIn {
+  method?: "grid" | "random";
+  samples?: number;
+  seed?: number;
 }
 
 export interface SessionOut {
@@ -666,6 +935,15 @@ export interface SessionOut {
   state: "balance" | "imbalanceUp" | "imbalanceDown" | "unknown";
   reason: string;
   rows: [number, number][];
+}
+
+export interface SpaOut {
+  pValue: number;
+  statistic: number;
+  configs: number;
+  reps: number;
+  bestExcessAnnPct: number;
+  beating: number;
 }
 
 export interface SpecIn {
@@ -713,12 +991,46 @@ export interface StackOut {
   broken: number | null;
 }
 
+export interface StopSpec {
+  kind?: string;
+  mult?: number | string;
+  atr?: string;
+}
+
+export interface StrategySpec {
+  id: string;
+  version?: number;
+  name: string;
+  description?: string;
+  sides?: "both" | "long" | "short";
+  timeframe: string;
+  params?: Record<string, ParamDef>;
+  constraints?: string[];
+  features: Record<string, FeatureSpec>;
+  entry: EntrySpec;
+  exits?: ExitSpec;
+}
+
+export interface StressOut {
+  netPct: number;
+  sharpe: number;
+  maxDdPct: number;
+  trades: number;
+}
+
 export interface StructureOut {
   kind: "bos" | "choch";
   direction: "up" | "down";
   level: number;
   swingTime: number;
   time: number;
+}
+
+export interface TemplateOut {
+  id: string;
+  name: string;
+  description: string;
+  spec: Record<string, unknown>;
 }
 
 export interface TradeOut {
@@ -737,8 +1049,29 @@ export interface TradeOut {
   r: number;
   mfeR: number;
   maeR: number;
-  reason: "ref" | "stop" | "trail" | "target" | "end";
+  reason: "ref" | "stop" | "trail" | "target" | "end" | "exit" | "time";
   regime: string;
+}
+
+export interface Trend {
+  op: "rising" | "falling";
+  arg: number | string;
+  bars?: number | string;
+}
+
+export interface TrialsOut {
+  run: number;
+  ledger: number;
+  effective: number;
+  meanCorrelation: number;
+  sharpeVariance: number;
+}
+
+export interface VerdictOut {
+  key: string;
+  status: "pass" | "warn" | "fail" | "info";
+  title: string;
+  text: string;
 }
 
 export interface VerificationOut {

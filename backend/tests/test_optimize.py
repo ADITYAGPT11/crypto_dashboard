@@ -27,7 +27,7 @@ from greenmtm.optimize.data import Funding, OptData, parse_funding, resample
 from greenmtm.optimize.experiment import Spec
 from greenmtm.optimize.metrics import Window, regime_labels, summary
 from greenmtm.optimize.portfolio import Account, AccountError, Candidate, Coin, simulate
-from greenmtm.optimize.runner import OptimizerRunner
+from greenmtm.optimize.runner import OptimizerRunner, load_dataset
 from greenmtm.optimize.space import AXES, Space, SpaceError, neighbours
 from greenmtm.optimize.store import OptStore
 from greenmtm.store.sqlite import Store
@@ -384,7 +384,7 @@ def test_parse_funding_in_percent() -> None:
 # -- runner + API -------------------------------------------------------------------------------
 
 
-def _fill(store: Store, n: int = 24 * 200) -> tuple[int, int]:
+def fill_store(store: Store, n: int = 24 * 200) -> tuple[int, int]:
     """Two coins of synthetic 1h candles in the store; returns the window."""
     t0 = 1_700_000_000_000 // H * H
     for k, sym in enumerate(("AAA-USDT", "BBB-USDT")):
@@ -410,7 +410,7 @@ SMALL = Space(ema=((9, 21), (20, 50)), tf=("1h",), angle=(15.0, 30.0), angle_lb=
 def _runner(tmp_path: Path) -> tuple[OptimizerRunner, Spec]:
     db = tmp_path / "t.sqlite3"
     store = Store(db)
-    since, until = _fill(store)
+    since, until = fill_store(store)
     runner = OptimizerRunner(OptStore(store), FakeData(store), db, workers=2,
                              executor=lambda w: ThreadPoolExecutor(w))  # fmt: skip
     return runner, Spec(SMALL, Account(), ("AAA-USDT", "BBB-USDT"), since, until)
@@ -438,6 +438,19 @@ def test_runner_runs_every_configuration_and_copies_identical_tests(tmp_path: Pa
     g2 = runner.store.get(again.id)
     assert g2 is not None and g2.fingerprint == got.fingerprint
     assert np.array_equal(runner.store.results(again.id, SMALL.total)["net_pct"], cols["net_pct"])
+
+
+def test_cached_exits_never_leak_between_indicator_groups() -> None:
+    # Runs configs in two orders on one lab without resets: the figures must not depend on it.
+    store = Store(":memory:")
+    since, until = fill_store(store, n=24 * 120)
+    spec = Spec(Space(tf=("1h",), angle=(15.0,), rr=(None,), stop=("ref",), mult=(1.5,)),
+                Account(), ("AAA-USDT", "BBB-USDT"), since, until)  # fmt: skip
+    ds = load_dataset(FakeData(store), spec, "1h")
+    idx = list(range(spec.space.total))
+    one, two = Lab(ds, spec.account), Lab(ds, spec.account)
+    fwd = {i: one.run(spec.space.config(i)) for i in idx}
+    assert {i: two.run(spec.space.config(i)) for i in reversed(idx)} == fwd
 
 
 def test_window_starts_where_the_data_starts(tmp_path: Path) -> None:

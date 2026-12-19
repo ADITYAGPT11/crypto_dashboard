@@ -32,15 +32,16 @@ flowchart LR
 
 ## Modules
 
-| #   | Module                    | Status                                             | Where                                                  |
-| --- | ------------------------- | -------------------------------------------------- | ------------------------------------------------------ |
-| 1   | Market data               | ✅ 5 venues, candles, ticks, books, options OI     | engine `marketdata/ feeds/ depth/ options/`            |
-| 2   | Patterns + checklist      | ✅ r17                                             | engine `analysis/`, `patterns.md`                      |
-| 3   | Verification              | 🚧 per chart ✅; pooled, out-of-sample, costs next | engine `analysis/verify.py`                            |
-| 4   | Order flow & volume (M10) | ✅                                                 | [modules/M10-order-flow.md](modules/M10-order-flow.md) |
-| 5   | Forward record + alerts   | ⬜                                                 | `ROADMAP.md` Phase 4                                   |
-| 6   | Risk + confirmations      | ⬜                                                 | `ROADMAP.md` Phase 5                                   |
-| 7   | Strategy optimizer (M11)  | ✅ ema-cross-1                                     | [modules/M11-optimizer.md](modules/M11-optimizer.md)   |
+| #   | Module                    | Status                                             | Where                                                      |
+| --- | ------------------------- | -------------------------------------------------- | ---------------------------------------------------------- |
+| 1   | Market data               | ✅ 5 venues, candles, ticks, books, options OI     | engine `marketdata/ feeds/ depth/ options/`                |
+| 2   | Patterns + checklist      | ✅ r17                                             | engine `analysis/`, `patterns.md`                          |
+| 3   | Verification              | 🚧 per chart ✅; pooled, out-of-sample, costs next | engine `analysis/verify.py`                                |
+| 4   | Order flow & volume (M10) | ✅                                                 | [modules/M10-order-flow.md](modules/M10-order-flow.md)     |
+| 5   | Forward record + alerts   | ⬜                                                 | `ROADMAP.md` Phase 4                                       |
+| 6   | Risk + confirmations      | ⬜                                                 | `ROADMAP.md` Phase 5                                       |
+| 7   | Strategy optimizer (M11)  | ✅ ema-cross-1                                     | [modules/M11-optimizer.md](modules/M11-optimizer.md)       |
+| 8   | Strategy Lab (M12)        | ✅ lab-1                                           | [modules/M12-strategy-lab.md](modules/M12-strategy-lab.md) |
 
 Delivery order: [`../context/ROADMAP.md`](../context/ROADMAP.md).
 

@@ -163,7 +163,7 @@ class Lab:
         self, ci: int, m: Market, st: rule.Setup, r: float, cfg: Config
     ) -> Callable[[], rule.Exit]:
         mult = cfg.mult if cfg.stop != "ref" else 0.0
-        key = (ci, st.cross, st.entry_bar, cfg.atr, cfg.stop, mult, cfg.rr)
+        key = (ci, cfg.fast, cfg.slow, st.cross, st.entry_bar, cfg.atr, cfg.stop, mult, cfg.rr)
 
         def resolve() -> rule.Exit:
             got = self._exits.get(key)

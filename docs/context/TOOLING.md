@@ -77,6 +77,7 @@ Audited 2026-10-24 via the GitHub API (re-verify before adopting).
 | [ijl/orjson](https://github.com/ijl/orjson) (PyPI 3.13.0) | Apache-2.0 / MIT | **Reuse as dependency** (2026-11-30): JSON parse/serialise on the feed hot path and the push stream |
 | Docker official image `python:3.12-slim` + uv 0.11.32 from PyPI (2026-12-03) | PSF / Debian; uv MIT / Apache-2.0 | **Reuse** (Phase 4): the engine's 24/7 image (`backend/Dockerfile`). uv comes from PyPI, not `ghcr.io/astral-sh/uv`, so the build needs only Docker Hub + PyPI |
 | Telegram Bot API (HTTPS, no library) vs [python-telegram-bot](https://github.com/python-telegram-bot/python-telegram-bot) | LGPL-3.0 (library) | **Reject the library** (2026-12-03): one `sendMessage` POST via the existing httpx is enough. The API is free; the owner's bot token lives in the environment only (guardrail 4) |
+| Strategy Lab statistics: [bashtage/arch](https://github.com/bashtage/arch) (SPA, stationary bootstrap), pypbo, Numba (2026-12-19) | NCSA / MIT / BSD | **Reject for now** (M12): SPA, the stationary bootstrap, PBO / CSCV and effective N are ~150 lines of numpy here, tested on noise vs planted winners; Numba not needed (cached features + shared entries / exits keep the Lab within ~20% of M11). Re-check `arch` if more of its tests are wanted |
 
 Add a row here **before** adding any new dependency.
 

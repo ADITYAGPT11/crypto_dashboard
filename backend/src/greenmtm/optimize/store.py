@@ -16,21 +16,21 @@ from greenmtm.store.sqlite import Store
 Status = Literal["queued", "running", "paused", "cancelled", "done", "failed"]
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS opt_experiments (
+CREATE TABLE IF NOT EXISTS {p}_experiments (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, status TEXT NOT NULL,
   spec TEXT NOT NULL, total INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0,
   fingerprint TEXT, started_at INTEGER, finished_at INTEGER, seconds REAL NOT NULL DEFAULT 0,
   error TEXT
 );
-CREATE TABLE IF NOT EXISTS opt_results (
+CREATE TABLE IF NOT EXISTS {p}_results (
   exp_id TEXT NOT NULL, idx INTEGER NOT NULL, body TEXT NOT NULL,
   PRIMARY KEY (exp_id, idx)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS opt_curves (
+CREATE TABLE IF NOT EXISTS {p}_curves (
   exp_id TEXT NOT NULL, idx INTEGER NOT NULL, eq BLOB NOT NULL, closed BLOB NOT NULL,
   PRIMARY KEY (exp_id, idx)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS opt_analyses (
+CREATE TABLE IF NOT EXISTS {p}_analyses (
   exp_id TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL, params TEXT NOT NULL,
   result TEXT, error TEXT, created_at INTEGER NOT NULL, finished_at INTEGER,
   PRIMARY KEY (exp_id, kind)
@@ -75,17 +75,23 @@ COLS = "id, name, created_at, status, spec, total, done, fingerprint, started_at
 
 
 class OptStore:
-    def __init__(self, store: Store) -> None:
+    """``prefix`` names the tables: ``opt`` for the EMA-cross optimizer, ``lab`` for the
+    Strategy Lab (same shapes, separate experiments)."""
+
+    def __init__(self, store: Store, prefix: str = "opt") -> None:
+        if prefix not in ("opt", "lab"):
+            raise ValueError("table prefix: opt or lab")
         self.store = store
+        self.p = prefix
         with store.tx() as db:
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA.replace("{p}", prefix))
 
     def create(self, name: str, spec: dict[str, Any], total: int) -> ExperimentRow:
         eid = uuid.uuid4().hex[:12]
         now = int(time.time() * 1000)
         with self.store.tx() as db:
             db.execute(
-                "INSERT INTO opt_experiments (id, name, created_at, status, spec, total) "
+                f"INSERT INTO {self.p}_experiments (id, name, created_at, status, spec, total) "
                 "VALUES (?,?,?,?,?,?)",
                 (eid, name, now, "queued", json.dumps(spec), total),
             )
@@ -95,13 +101,15 @@ class OptStore:
 
     def get(self, eid: str) -> ExperimentRow | None:
         with self.store.tx() as db:
-            r = db.execute(f"SELECT {COLS} FROM opt_experiments WHERE id = ?", (eid,)).fetchone()
+            r = db.execute(
+                f"SELECT {COLS} FROM {self.p}_experiments WHERE id = ?", (eid,)
+            ).fetchone()
         return _row(r) if r else None
 
     def all(self) -> list[ExperimentRow]:
         with self.store.tx() as db:
             rows = db.execute(
-                f"SELECT {COLS} FROM opt_experiments ORDER BY created_at DESC"
+                f"SELECT {COLS} FROM {self.p}_experiments ORDER BY created_at DESC"
             ).fetchall()
         return [_row(r) for r in rows]
 
@@ -110,42 +118,44 @@ class OptStore:
             return
         sets = ", ".join(f"{k} = ?" for k in fields)
         with self.store.tx() as db:
-            db.execute(f"UPDATE opt_experiments SET {sets} WHERE id = ?", (*fields.values(), eid))
+            db.execute(
+                f"UPDATE {self.p}_experiments SET {sets} WHERE id = ?", (*fields.values(), eid)
+            )
 
     def delete(self, eid: str) -> None:
         with self.store.tx() as db:
-            db.execute("DELETE FROM opt_results WHERE exp_id = ?", (eid,))
-            db.execute("DELETE FROM opt_curves WHERE exp_id = ?", (eid,))
-            db.execute("DELETE FROM opt_analyses WHERE exp_id = ?", (eid,))
-            db.execute("DELETE FROM opt_experiments WHERE id = ?", (eid,))
+            db.execute(f"DELETE FROM {self.p}_results WHERE exp_id = ?", (eid,))
+            db.execute(f"DELETE FROM {self.p}_curves WHERE exp_id = ?", (eid,))
+            db.execute(f"DELETE FROM {self.p}_analyses WHERE exp_id = ?", (eid,))
+            db.execute(f"DELETE FROM {self.p}_experiments WHERE id = ?", (eid,))
 
     def put_results(self, eid: str, rows: list[tuple[int, dict[str, float]]]) -> int:
         """Store results; returns the number of configurations done now."""
         with self.store.tx() as db:
             db.executemany(
-                "INSERT OR REPLACE INTO opt_results VALUES (?,?,?)",
+                f"INSERT OR REPLACE INTO {self.p}_results VALUES (?,?,?)",
                 [(eid, i, json.dumps(m, separators=(",", ":"))) for i, m in rows],
             )
             n = int(
-                db.execute("SELECT COUNT(*) FROM opt_results WHERE exp_id = ?", (eid,)).fetchone()[
-                    0
-                ]
+                db.execute(
+                    f"SELECT COUNT(*) FROM {self.p}_results WHERE exp_id = ?", (eid,)
+                ).fetchone()[0]
             )
-            db.execute("UPDATE opt_experiments SET done = ? WHERE id = ?", (n, eid))
+            db.execute(f"UPDATE {self.p}_experiments SET done = ? WHERE id = ?", (n, eid))
         return n
 
     def done_indices(self, eid: str) -> set[int]:
         with self.store.tx() as db:
             return {
                 int(r[0])
-                for r in db.execute("SELECT idx FROM opt_results WHERE exp_id = ?", (eid,))
+                for r in db.execute(f"SELECT idx FROM {self.p}_results WHERE exp_id = ?", (eid,))
             }
 
     def results(self, eid: str, total: int) -> dict[str, FloatArray]:
         """Every metric as a column over the whole grid (NaN where not run yet)."""
         with self.store.tx() as db:
             rows = db.execute(
-                "SELECT idx, body FROM opt_results WHERE exp_id = ?", (eid,)
+                f"SELECT idx, body FROM {self.p}_results WHERE exp_id = ?", (eid,)
             ).fetchall()
         cols: dict[str, FloatArray] = {}
         for idx, body in rows:
@@ -161,14 +171,15 @@ class OptStore:
     def put_curves(self, eid: str, rows: list[tuple[int, bytes, bytes]]) -> None:
         with self.store.tx() as db:
             db.executemany(
-                "INSERT OR REPLACE INTO opt_curves VALUES (?,?,?,?)",
+                f"INSERT OR REPLACE INTO {self.p}_curves VALUES (?,?,?,?)",
                 [(eid, i, eq, closed) for i, eq, closed in rows],
             )
 
     def curve_indices(self, eid: str) -> set[int]:
         with self.store.tx() as db:
             return {
-                int(r[0]) for r in db.execute("SELECT idx FROM opt_curves WHERE exp_id = ?", (eid,))
+                int(r[0])
+                for r in db.execute(f"SELECT idx FROM {self.p}_curves WHERE exp_id = ?", (eid,))
             }
 
     def curves(self, eid: str) -> dict[int, tuple[bytes, bytes]]:
@@ -176,7 +187,7 @@ class OptStore:
             return {
                 int(r[0]): (bytes(r[1]), bytes(r[2]))
                 for r in db.execute(
-                    "SELECT idx, eq, closed FROM opt_curves WHERE exp_id = ?", (eid,)
+                    f"SELECT idx, eq, closed FROM {self.p}_curves WHERE exp_id = ?", (eid,)
                 )
             }
 
@@ -184,7 +195,7 @@ class OptStore:
     def put_analysis(self, eid: str, kind: str, status: str, params: dict[str, Any]) -> None:
         with self.store.tx() as db:
             db.execute(
-                "INSERT OR REPLACE INTO opt_analyses (exp_id, kind, status, params, created_at) "
+                f"INSERT OR REPLACE INTO {self.p}_analyses (exp_id, kind, status, params, created_at) "
                 "VALUES (?,?,?,?,?)",
                 (eid, kind, status, json.dumps(params), int(time.time() * 1000)),
             )
@@ -195,7 +206,7 @@ class OptStore:
         sets = ", ".join(f"{k} = ?" for k in fields)
         with self.store.tx() as db:
             db.execute(
-                f"UPDATE opt_analyses SET {sets} WHERE exp_id = ? AND kind = ?",
+                f"UPDATE {self.p}_analyses SET {sets} WHERE exp_id = ? AND kind = ?",
                 (*fields.values(), eid, kind),
             )
 
@@ -203,7 +214,7 @@ class OptStore:
         with self.store.tx() as db:
             r = db.execute(
                 "SELECT exp_id, kind, status, params, result, error, created_at, finished_at "
-                "FROM opt_analyses WHERE exp_id = ? AND kind = ?",
+                f"FROM {self.p}_analyses WHERE exp_id = ? AND kind = ?",
                 (eid, kind),
             ).fetchone()
         return None if r is None else _analysis(r)
@@ -212,7 +223,7 @@ class OptStore:
         with self.store.tx() as db:
             rows = db.execute(
                 "SELECT exp_id, kind, status, params, result, error, created_at, finished_at "
-                "FROM opt_analyses WHERE status IN ('queued', 'running') ORDER BY created_at"
+                f"FROM {self.p}_analyses WHERE status IN ('queued', 'running') ORDER BY created_at"
             ).fetchall()
         return [_analysis(r) for r in rows]
 

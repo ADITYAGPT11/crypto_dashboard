@@ -7,8 +7,10 @@ import logging
 from collections.abc import AsyncGenerator, Callable
 from typing import Annotated
 
+import orjson
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Response, WebSocket
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import StreamingResponse
 
 from greenmtm.analysis.catalog import RULESET_VERSION
 from greenmtm.analysis.options import Expiry
@@ -16,6 +18,7 @@ from greenmtm.analysis.orderflow import Params as FlowParams
 from greenmtm.api import (
     flow_service,
     forward_service,
+    lab_service,
     optimize_service,
     options_service,
     research_service,
@@ -34,6 +37,14 @@ from greenmtm.api.schemas import (
     FlowOut,
     ForwardOut,
     HealthOut,
+    LabConfigOut,
+    LabCountOut,
+    LabExperimentOut,
+    LabOut,
+    LabResultsOut,
+    LabRobustnessOut,
+    LabRunIn,
+    LabSliceOut,
     MonteCarloOut,
     OptimizerOut,
     OptionsOut,
@@ -72,6 +83,8 @@ from greenmtm.orderflow.recorder import TradeRecorder
 from greenmtm.orderflow.ticks import BinanceTickArchive
 from greenmtm.research.job import ResearchJob
 from greenmtm.research.store import ResearchStore
+from greenmtm.strategy.runner import StrategyRunner
+from greenmtm.strategy.spec import SpecError
 
 log = logging.getLogger(__name__)
 
@@ -101,6 +114,7 @@ def create_app(
     research: ResearchJob | None = None,
     forward_job: ForwardJob | None = None,
     optimizer: OptimizerRunner | None = None,
+    lab_runner: StrategyRunner | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     svc = service or Service(settings)
@@ -168,10 +182,19 @@ def create_app(
         settings.optimize_workers or None,
     )
 
+    lab = lab_runner or StrategyRunner(
+        OptStore(svc.store, "lab"),
+        OptData(svc.store, svc.history),
+        settings.db_path,
+        settings.optimize_workers or None,
+    )
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         if settings.optimize and optimizer is None:
             opt.start()
+        if settings.optimize and lab_runner is None:
+            lab.start()
         if job and research is None:
             job.start()
         if fwd and forward_job is None:
@@ -200,6 +223,7 @@ def create_app(
             if fwd:
                 fwd.stop()
             opt.stop()
+            lab.stop()
 
     app = FastAPI(
         title="GreenMTM analysis API",
@@ -438,6 +462,96 @@ def create_app(
             media_type=media,
             headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
+
+    # -- Strategy Lab --------------------------------------------------------------------------
+
+    def _lab_call[T](fn: Callable[[], T]) -> T:
+        try:
+            return fn()
+        except lab_service.NotFound as err:
+            raise HTTPException(404, str(err)) from err
+        except (SpecError, AccountError) as err:
+            raise HTTPException(422, str(err)) from err
+
+    @r.get("/lab")
+    def lab_overview() -> LabOut:
+        """Templates, the feature registry, defaults, experiments and research questions."""
+        return lab_service.overview(lab)
+
+    @r.post("/lab/count")
+    def lab_count(body: LabRunIn) -> LabCountOut:
+        """What a run would test, and the luck line its best result has to beat."""
+        return _lab_call(lambda: lab_service.count(lab, body))
+
+    @r.post("/lab/experiments", status_code=202)
+    def lab_create(body: LabRunIn) -> LabExperimentOut:
+        """Queue a strategy experiment (202: it runs in the background)."""
+        return _lab_call(lambda: lab_service.create(lab, body))
+
+    @r.get("/lab/experiments/{eid}")
+    def lab_get(eid: str) -> LabExperimentOut:
+        return _lab_call(lambda: lab_service.experiment_out(lab, lab_service.get_row(lab, eid)))
+
+    @r.get("/lab/experiments/{eid}/events")
+    def lab_events(eid: str) -> StreamingResponse:
+        """Progress as server-sent events (``progress`` on every change, then ``done``)."""
+        _lab_call(lambda: lab_service.get_row(lab, eid))
+        return StreamingResponse(
+            lab_service.events(lab, eid),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @r.get("/lab/experiments/{eid}/results")
+    def lab_results(
+        eid: str, sort: str = "sharpe", limit: int = 100, offset: int = 0
+    ) -> LabResultsOut:
+        """Distinct tests ranked (sharpe, net_pct, plateau, pf, max_dd_pct, oos_net_pct, trades)."""
+        return _lab_call(lambda: lab_service.results(lab, eid, sort, limit, offset))
+
+    @r.get("/lab/experiments/{eid}/slice")
+    def lab_slice(
+        eid: str, x: str, y: str, metric: str = "sharpe", agg: str = "median"
+    ) -> LabSliceOut:
+        """One metric over two parameters, the others reduced (median, max or mean)."""
+        return _lab_call(lambda: lab_service.slice_out(lab, eid, x, y, metric, agg))
+
+    @r.get("/lab/experiments/{eid}/robustness")
+    def lab_robustness(eid: str) -> LabRobustnessOut:
+        """The verdicts: luck line, PBO, SPA, walk-forward, plateau, cost stress."""
+        return _lab_call(lambda: lab_service.robustness_out(lab, eid))
+
+    @r.get("/lab/experiments/{eid}/config/{index}")
+    def lab_config(eid: str, index: int) -> LabConfigOut:
+        """One configuration re-run in full, with doubled costs and Monte Carlo tests."""
+        return _lab_call(lambda: lab_service.config(lab, eid, index))
+
+    @r.get("/lab/experiments/{eid}/export")
+    def lab_export(eid: str) -> Response:
+        body = _lab_call(lambda: lab_service.export(lab, eid))
+        return Response(
+            orjson.dumps(body, option=orjson.OPT_SERIALIZE_NUMPY),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="lab-{eid}.json"'},
+        )
+
+    @r.post("/lab/experiments/{eid}/{action}")
+    def lab_action(eid: str, action: str) -> LabExperimentOut:
+        """pause | resume | cancel | rerun (a new experiment with the identical spec)."""
+        if action == "rerun":
+            return _lab_call(lambda: lab_service.rerun(lab, eid))
+        if action not in ("pause", "resume", "cancel"):
+            raise HTTPException(422, "action must be pause, resume, cancel or rerun")
+        row = _lab_call(lambda: lab_service.get_row(lab, eid))
+        getattr(lab, action)(row.id)
+        return lab_service.experiment_out(lab, lab_service.get_row(lab, eid))
+
+    @r.delete("/lab/experiments/{eid}")
+    def lab_delete(eid: str) -> dict[str, bool]:
+        """Deletes the experiment; its trials stay in the ledger (they were tried)."""
+        _lab_call(lambda: lab_service.get_row(lab, eid))
+        lab.delete(eid)
+        return {"ok": True}
 
     app.include_router(r)
 

@@ -67,6 +67,15 @@ rate (10 coins) n 30 takes about 1 day on 15m, 4 days on 1h, 3 weeks on 4h, 5 mo
 - [x] Walk-forward matrix and Monte Carlo tests (2026-12-18)
 - [ ] Liquidation in the sim
 
+## M12 · Strategy Lab ✅ (2026-12-19, alongside Phase 4)
+
+- [x] Strategies as specs on M11's simulator, 12 features, 6 templates, grid / random search,
+      trial ledger, robustness suite + verdicts, SSE progress, rule builder
+      (`docs/product/modules/M12-strategy-lab.md`)
+- [ ] Owner: run the templates on 2+ years; only a spec that passes every verdict earns a forward log
+- [ ] Optuna (TPE) search behind the same ledger (counts every trial it asks for)
+- [ ] Rotation / selector stage (rank coins each period, hold the top k) and pairs
+
 ## Phase 5 · Risk + confirmations
 
 - [ ] Position sizing, exposure and loss limits (veto any setup)
@@ -85,3 +94,5 @@ rate (10 coins) n 30 takes about 1 day on 15m, 4 days on 1h, 3 weeks on 4h, 5 mo
 - ML as a _filter_ on rule-based signals, never a black box.
 - Auto-execution, only after Phase 4/5 evidence justifies it.
 - Verify Delta funding-rate units against the docs.
+- Strategy Lab: pyramiding and partial exits; CPCV (combinatorial purged CV) beside PBO; a
+  point-in-time coin universe (delisted coins) to remove survivorship; MTF features on 1d+ base.

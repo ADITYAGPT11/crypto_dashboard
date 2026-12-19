@@ -3,10 +3,12 @@ generated from the OpenAPI document these produce: ``npm run api:types``)."""
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
+
+from greenmtm.strategy.spec import StrategySpec
 
 
 class Out(BaseModel):
@@ -875,7 +877,7 @@ class TradeOut(Out):
     r: float
     mfe_r: float
     mae_r: float
-    reason: Literal["ref", "stop", "trail", "target", "end"]
+    reason: Literal["ref", "stop", "trail", "target", "end", "exit", "time"]
     regime: str
 
 
@@ -1013,3 +1015,275 @@ class MonteCarloOut(Out):
     #: Equity percentiles by trade number for the bootstrap (keys p5 … p95 and base).
     fan_x: list[int]
     fan: dict[str, list[float]]
+
+
+# -- Strategy Lab (strategy/) -------------------------------------------------------------------
+
+
+class SearchIn(In):
+    method: Literal["grid", "random"] = "grid"
+    samples: int = 500
+    seed: int = 7
+
+
+class LabRunIn(In):
+    """A strategy spec to run (``strategy/spec.py``: snake_case, as stored) with the account,
+    coins, window and search."""
+
+    name: str = ""
+    spec: StrategySpec
+    account: AccountIn = AccountIn()
+    symbols: list[str]
+    days: int = 365
+    since: int | None = None
+    until: int | None = None
+    is_fraction: float = 0.7
+    search: SearchIn = SearchIn()
+    #: The research question the trials count towards (default: the spec's id).
+    question: str = ""
+
+
+class FeatureArgOut(Out):
+    name: str
+    kind: Literal["int", "float", "source", "feature"]
+    default: float | str | None = None
+    lo: float
+    hi: float
+
+
+class FeatureTypeOut(Out):
+    type: str
+    label: str
+    args: list[FeatureArgOut]
+    outputs: list[str]
+    price: bool
+
+
+class TemplateOut(Out):
+    id: str
+    name: str
+    description: str
+    #: The template's StrategySpec (snake_case JSON).
+    spec: dict[str, Any]
+
+
+class LabParamOut(Out):
+    name: str
+    label: str
+    values: list[str]
+    numeric: bool
+
+
+class LabCountOut(Out):
+    total: int
+    valid: int
+    distinct: int
+    #: Distinct tests this search will run (all of them for a grid).
+    to_run: int
+    params: list[LabParamOut]
+    timeframes: list[str]
+    #: Tries already in the ledger for this question, and the count after this run.
+    ledger_trials: int
+    trials_after: int
+    #: Roughly the best annualised Sharpe luck alone gives after this many tries (an estimate
+    #: before running: Sharpe variance assumed 1 / days unless the ledger has a measured one).
+    luck_sharpe: float
+    question: str
+
+
+class LabExperimentOut(Out):
+    id: str
+    name: str
+    created_at: int
+    status: Literal["queued", "running", "paused", "cancelled", "done", "failed"]
+    total: int
+    done: int
+    fingerprint: str | None = None
+    started_at: int | None = None
+    finished_at: int | None = None
+    seconds: float
+    error: str | None = None
+    phase: str | None = None
+    message: str | None = None
+    rate: float | None = None
+    eta_s: float | None = None
+    robustness: Literal["none", "queued", "running", "done", "failed"] = "none"
+    strategy: str
+    question: str
+    method: str
+    symbols: list[str]
+    since: int
+    until: int
+    #: The experiment's StrategySpec, account and search (snake_case JSON, as stored).
+    config: dict[str, Any]
+
+
+class QuestionOut(Out):
+    id: str
+    trials: int
+
+
+class LabOut(Out):
+    templates: list[TemplateOut]
+    features: list[FeatureTypeOut]
+    prices: list[str]
+    universe: list[str]
+    timeframes: list[str]
+    defaults: AccountOut
+    max_combinations: int
+    workers: int
+    experiments: list[LabExperimentOut]
+    questions: list[QuestionOut]
+
+
+class LabRowOut(Out):
+    index: int
+    label: str
+    values: list[str]
+    #: Grid cells sharing this test (identical configurations).
+    copies: int
+    sharpe: float
+    net_pct: float
+    max_dd_pct: float
+    pf: float
+    trades: float
+    win_rate: float
+    oos_net_pct: float
+    plateau: float | None = None
+
+
+class LabResultsOut(Out):
+    id: str
+    total: int
+    done: int
+    tests: int
+    params: list[LabParamOut]
+    sort: str
+    rows: list[LabRowOut]
+
+
+class LabSliceOut(Out):
+    x: LabParamOut
+    y: LabParamOut
+    metric: str
+    agg: Literal["median", "max", "mean"]
+    #: cells[x][y]; null = not run (or invalid).
+    cells: list[list[float | None]]
+    best_index: int | None = None
+
+
+class VerdictOut(Out):
+    key: str
+    status: Literal["pass", "warn", "fail", "info"]
+    title: str
+    text: str
+
+
+class DsrOut(Out):
+    basis: str
+    trials: float
+    sr0: float
+    dsr: float | None = None
+
+
+class TrialsOut(Out):
+    run: int
+    ledger: int
+    effective: float
+    mean_correlation: float
+    sharpe_variance: float
+
+
+class PboOut(Out):
+    pbo: float
+    blocks: int
+    combinations: int
+    configs: int
+    median_rank_pct: float
+    oos_loss_pct: float
+
+
+class SpaOut(Out):
+    p_value: float
+    statistic: float
+    configs: int
+    reps: int
+    best_excess_ann_pct: float
+    beating: int
+
+
+class LabWfOut(Out):
+    passed: int
+    tested: int
+    fitness: str
+    pass_wfe_pct: float
+    pass_runs_pct: float
+
+
+class PlateauOut(Out):
+    best_sharpe: float
+    best_neighbour_median: float | None = None
+    plateau_sharpe: float
+    neighbours: int
+    edges: list[str]
+
+
+class StressOut(Out):
+    net_pct: float
+    sharpe: float
+    max_dd_pct: float
+    trades: float
+
+
+class LabQuestionOut(Out):
+    id: str
+    trials: int
+    experiments: int
+    since: int | None = None
+
+
+class RobustnessOut(Out):
+    best_index: int
+    best_label: str
+    plateau_index: int
+    plateau_label: str
+    best: dict[str, float]
+    trials: TrialsOut
+    dsr: list[DsrOut]
+    pbo: PboOut | None = None
+    spa_cash: SpaOut | None = None
+    spa_basket: SpaOut | None = None
+    walkforward: LabWfOut
+    plateau: PlateauOut
+    stress: StressOut | None = None
+    verdicts: list[VerdictOut]
+    edge: bool
+    question: LabQuestionOut
+    seconds: float
+
+
+class LabRobustnessOut(Out):
+    status: Literal["none", "queued", "running", "done", "failed"]
+    error: str | None = None
+    result: RobustnessOut | None = None
+
+
+class LabConfigOut(Out):
+    index: int
+    label: str
+    values: dict[str, str]
+    figures: dict[str, float | None]
+    stressed: dict[str, float]
+    times: list[int]
+    equity: list[float]
+    drawdown: list[float]
+    months: list[MonthOut]
+    coins: list[GroupOut]
+    sides: list[GroupOut]
+    regimes: list[GroupOut]
+    reasons: dict[str, int]
+    skipped: dict[str, int]
+    trades: list[TradeOut]
+    trades_total: int
+    split: int
+    monte_carlo: list[McTestOut]

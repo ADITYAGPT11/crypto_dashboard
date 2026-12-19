@@ -85,8 +85,7 @@ def run_chunk(
         cfg: Config = spec.space.config(i)
         if lab is None or cfg.group != group:
             lab = _lab(db_path, key, spec, cfg.tf)
-            if group is not None and cfg.group != group:
-                lab.reset_exits()
+            lab.reset_exits()  # the cached lab may hold another group's exits from the last chunk
             group = cfg.group
         out.append((i, lab.run(cfg)))
     return out
@@ -105,8 +104,7 @@ def run_curves_chunk(
         cfg: Config = spec.space.config(i)
         if lab is None or cfg.group != group:
             lab = _lab(db_path, key, spec, cfg.tf)
-            if group is not None and cfg.group != group:
-                lab.reset_exits()
+            lab.reset_exits()  # the cached lab may hold another group's exits from the last chunk
             group = cfg.group
         eq, closed = walkforward.day_curve(lab.book(cfg), spec.window.since, days)
         out.append((i, eq.astype(np.float32).tobytes(), closed.astype(np.int32).tobytes()))

@@ -13,7 +13,9 @@
 > a year split, FDR and costs (`research/`), and the **forward log** of every double confirmation
 > as it happens, with Telegram alerts (`forward/`; 24/7 via `docker compose`), and the **Strategy
 > Optimizer** (`/optimize`, M11: EMA-cross grid, portfolio sim, robustness, 3D/heatmap;
-> `optimize/`). No trade plan. Read `docs/context/STATUS.md` first.
+> `optimize/`) with the **Strategy Lab** on top of it (`/lab`, M12: any rule as a JSON spec,
+> trial ledger, luck line / PBO / SPA verdicts; `strategy/`). No trade plan. Read
+> `docs/context/STATUS.md` first.
 
 ## How to reply (owner's rule)
 
@@ -37,6 +39,7 @@ Query the code graph before grepping: `graphify query "<question>"`, `graphify e
 | `docs/product/README.md`        | product questions, principles                   | product principles or module list change              |
 | `docs/product/COMPETITORS.md`   | deciding what to build next vs paid tools       | a competitor, price or rebuild priority changes       |
 | `docs/product/modules/M10-*.md` | working on order flow                           | its scope, status or acceptance criteria change       |
+| `docs/product/modules/M12-*.md` | working on the Strategy Lab                     | its scope, status or acceptance criteria change       |
 | `docs/product/patterns.md`      | touching a detector, location or checklist rule | any rule or threshold changes (new `RULESET_VERSION`) |
 | `docs/context/TOOLING.md`       | adding a dependency, skill or MCP               | a tool is adopted, rejected or dropped                |
 

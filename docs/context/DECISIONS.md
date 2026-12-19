@@ -865,3 +865,27 @@ and net stay available. (4) Monte Carlo compounds trade returns on entry equity 
 (overlap ignored), seeded (7) so the same config gives the same figures. (5) Default experiment
 window now ends at yesterday 00:00 UTC: today's archive file appears a day late, and a window
 that includes it changes the data fingerprint after the run (walk-forward then refuses).
+
+### 2026-12-19 · Strategy Lab: specs compile onto M11's simulator; M11 stays the golden master
+
+**Context:** owner asked to build the design report "From EMA-Cross Optimizer to a Reusable
+Rule-Based Strategy Engine" in one go. **Decision:** (1) A strategy is data (a pydantic spec with a
+discriminated union of conditions), not code: the engine validates it, the UI edits it, and the
+spec hash + data fingerprint identify a trial. Specs are long rules; shorts run on the mirrored
+market, as `ema_cross.View` does, so no rule is written twice. (2) Everything after the entry
+(the portfolio sim, metrics, walk-forward curves, Monte Carlo, the store, the runner's queue)
+is M11's code, reused: `OptStore` got a table prefix (`opt` / `lab`), `simulate` learned two
+exit reasons that fill at the open (`exit`, `time`). (3) M11 is the golden master: the
+`ema_cross_angle` template must reproduce every one of its 4,608 configurations exactly; the
+parity run found two M11 bugs (exit cache keyed without the EMA pair; a worker chunk could start
+with another group's exits) that are fixed in M11 itself. (4) No Numba / JIT: feature arrays
+are cached by canonical arguments, entries are shared by every exit-only parameter and exits
+by every entry-only one, which already puts the Lab within ~20% of M11 while it also keeps
+every daily curve. (5) The trial ledger is per question (default: the strategy id) and survives
+deleting experiments: a try that was made stays counted. DSR is shown three ways (this run,
+ledger, effective N from mean pairwise correlation) because each answers a different question.
+(6) PBO (CSCV, 16 blocks), Hansen SPA (stationary bootstrap, 1,000 reps, block 10) and the
+effective-N estimate are written in numpy here rather than adding `arch` (one function each,
+tested on noise and planted winners). (7) Outputs carry the spec as a plain dict: FastAPI would
+otherwise split `StrategySpec` into input / output schemas with two TypeScript names.
+(8) Parameter order defines the grid index, so stored specs keep key order (never sort-keys).

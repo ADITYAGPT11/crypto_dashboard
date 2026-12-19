@@ -1,6 +1,6 @@
 # Project status
 
-_Last verified: 2026-12-18 · Phase 4 + M11 optimizer · rule set r18 · strategy ema-cross-1_
+_Last verified: 2026-12-19 · Phase 4 + M11 optimizer + M12 Strategy Lab · rule set r18 · strategy ema-cross-1 · lab-1_
 
 ## Phase
 
@@ -20,6 +20,13 @@ $1,000 multi-coin portfolio with limits, fees, slippage and funding, robustness 
 (neighbours, sensitivity, IS / OOS, regimes, deflated Sharpe), walk-forward matrix, Monte Carlo
 tests, 3D explorer, 2D heatmaps and a full config report. Spec: `docs/product/modules/M11-optimizer.md`.
 
+**M12 · Strategy Lab (2026-12-19, owner).** `/lab`: any rule-based strategy as a JSON spec
+(features, conditions, exits, parameter grid) run on M11's simulator; every try goes into an
+append-only trial ledger; a robustness suite (luck line / deflated Sharpe with raw, ledger and
+effective N, PBO, Hansen SPA vs cash and buy-and-hold, walk-forward, plateau, doubled costs)
+writes plain-language verdicts. The EMA-cross template reproduces all 4,608 optimizer
+configurations exactly. Spec: `docs/product/modules/M12-strategy-lab.md`.
+
 ## Next up (details in `ROADMAP.md`)
 
 0. Owner: run the engine 24/7 where Binance REST is reachable (`docker compose up -d`, README),
@@ -35,21 +42,25 @@ tests, 3D explorer, 2D heatmaps and a full config report. Spec: `docs/product/mo
 5. Verify Delta funding-rate units.
 6. Owner: review the optimizer (`/optimize`); run it on 2+ years and decide which robust region,
    if any, earns a forward log (Phase 4) before anything is called an edge.
+7. Owner: try the **Strategy Lab** (`/lab`): pick a template or write a rule; the meter shows the
+   luck line before running. Next: a rotation / selector stage and Optuna search (ROADMAP).
 
-## Health (2026-12-18)
+## Health (2026-12-19)
 
-| Check               | State                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------- |
-| `npm run check`     | ✅                                                                                          |
-| `npm test`          | ✅ 361 tests, 43 files                                                                      |
-| `npm run build`     | ✅                                                                                          |
-| `npm run api:check` | ✅ 360 tests                                                                                |
-| App in Chromium     | ✅ 🧭 Desk + Pooled table live (BTC 4h, 1440 px); 400 px no sideways scroll (Desk hidden)   |
-| Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX       |
-| Double-confirm      | ✅ rule in the engine (r17); `confirm.py` reads `/analysis` (BTC 4h)                        |
-| Docker              | ✅ image builds, runs healthy as non-root, forward passes on 4 tf; state survives a restart |
-| Optimizer           | ✅ 3 experiments in Chromium (4,608 configs in 24 s); pause / resume; 3D, heatmap, detail   |
-| Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`            |
+| Check               | State                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| `npm run check`     | ✅                                                                                             |
+| `npm test`          | ✅ 368 tests, 44 files                                                                         |
+| `npm run build`     | ✅                                                                                             |
+| `npm run api:check` | ✅ 387 tests                                                                                   |
+| App in Chromium     | ✅ 🧭 Desk + Pooled table live (BTC 4h, 1440 px); 400 px no sideways scroll (Desk hidden)      |
+| Order flow          | ✅ SOL 13 days in Chromium: 7 tools, Reads, Book, guide; 1440 px + 400 px; OI via OKX          |
+| Double-confirm      | ✅ rule in the engine (r17); `confirm.py` reads `/analysis` (BTC 4h)                           |
+| Docker              | ✅ image builds, runs healthy as non-root, forward passes on 4 tf; state survives a restart    |
+| Optimizer           | ✅ 3 experiments in Chromium (4,608 configs in 24 s); pause / resume; 3D, heatmap, detail      |
+| Strategy Lab        | ✅ 2 real runs in Chromium (Binance archive): SSE progress, verdicts, map, ranked, detail      |
+| Lab parity / speed  | ✅ 4,608 / 4,608 cells = M11 (synthetic 6 coins × 2 y, 4 workers): 5.8 s incl. curves vs 4.9 s |
+| Graphify            | ✅ `npm run graph` builds `graphify-out/graph.json`; hooks in `.claude/settings`               |
 
 ## What exists
 
@@ -94,6 +105,21 @@ tests, 3D explorer, 2D heatmaps and a full config report. Spec: `docs/product/mo
   combined: percentiles, loss and ruin odds, equity fan), **walk-forward matrix** card (runs ×
   OOS share; choose by Sharpe, net or plateau; pass rule; stitched OOS equity; chosen config
   per run). `/api/v1/optimize/…`, `greenmtm optimize`.
+- **Strategy Lab** (M12, `/lab`, engine `strategy/`): a strategy is a spec (`strategy/spec.py`:
+  params with values / ranges / linked pairs and constraints, features, entry trigger → confirm
+  within a window → cancel, entry level, exits: ref / ATR / trail / no stop, R target,
+  invalidation, time stop, exit rule; long rule + mirrored short). 12 feature types
+  (`features.py`: EMA, SMA, ATR, RSI, Bollinger, Donchian, z-score, slope angle, ROC, relative
+  volume, percentile rank, VWAP; any on a higher timeframe, read only after its candle closes),
+  cached by arguments. 6 templates (EMA cross + angle = M11, Donchian breakout, RSI reversion,
+  Bollinger reversion, regime-filtered trend, multi-timeframe trend). Runner: identical tests
+  once, grouped by signal, daily curves kept as it runs, every test into the **trial ledger**
+  (`lab_ledger`, append-only, per question), then the **robustness suite** by itself
+  (`robustness.py`). UI: template picker, rule builder (rows or JSON) with the spec read as a
+  sentence, coins / history / grid or random search, **search-cost meter** (tests, tries on the
+  question, luck-line Sharpe), experiment list with SSE progress, **Verdict** card, parameter
+  map (any two parameters, the rest median / best / mean), ranked tests, test detail (equity,
+  drawdown, 2× costs, Monte Carlo). `/api/v1/lab/…`.
 - **24/7**: `docker-compose.yml` + `backend/Dockerfile` (engine only, restarts by itself, data
   in a volume); `.env.example` for Telegram.
 - **Dashboard** (`/`), top to bottom: market overview for the 10 research coins (search ⌘K
@@ -195,7 +221,19 @@ tests, 3D explorer, 2D heatmaps and a full config report. Spec: `docs/product/mo
    by Sharpe, 0 / 16 by net, 2 / 16 by plateau. Walk-forward and Monte Carlo are approximations
    (daily curves; trades compounded in sequence), labelled in the UI.
 
+9. **Strategy Lab: no measured edge yet.** Donchian breakout (BTC, ETH, SOL, XRP · 365 d · 48
+   tries): best Sharpe 1.55 vs luck line 2.07, deflated Sharpe 28%, PBO 7%, SPA p 0.34 vs cash,
+   walk-forward 2 / 10. RSI reversion (6 coins · 72 tries): best 0.58 vs 1.63, PBO 53%, SPA p 0.80.
+   The luck line assumes independent tries (the effective-N line is shown beside it); PBO and SPA
+   use daily returns; survivorship is not handled (coins picked today).
+
 ## History
+
+- 2026-12-19 · **M12 Strategy Lab** (owner, from the design report): `strategy/` (spec, features,
+  rules, exits, engine, experiment, ledger, robustness, runner, templates), `api/lab_service.py`,
+  11 routes incl. SSE, `LabPage` + `LabApi` + `useLab` + `utils/strategySpec.ts`. M11 fixes found
+  by the parity run: the exit cache now keys on the EMA pair (two pairs could share an exit on
+  rare bars: 6 / 4,608 cells moved, ≤ 0.3% relative) and each worker chunk starts clean.
 
 - 2026-12-18 · **Walk-forward matrix + Monte Carlo** (owner): `optimize/walkforward.py` (runs ×
   OOS share, fitness Sharpe / net / plateau, pass rule, stitched OOS equity, chosen config per
