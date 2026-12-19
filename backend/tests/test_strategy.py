@@ -391,8 +391,8 @@ def test_lab_api_end_to_end(tmp_path: Path) -> None:
         assert "event: done" in text and '"status":"done"' in text
         r = client.get(f"/api/v1/lab/experiments/{eid}/results?sort=plateau").json()
         assert r["rows"] and r["rows"][0]["plateau"] is not None
-        sl = client.get(f"/api/v1/lab/experiments/{eid}/slice?x=len&y=mult").json()
-        assert len(sl["cells"]) == 2 and len(sl["cells"][0]) == 2
+        sl = client.get(f"/api/v1/lab/experiments/{eid}/slice?x=len&y=rr").json()
+        assert len(sl["cells"]) == 3 and len(sl["cells"][0]) == 2  # rows are y
         rb = client.get(f"/api/v1/lab/experiments/{eid}/robustness").json()
         assert rb["status"] == "done" and rb["result"]["verdicts"]
         i = rb["result"]["bestIndex"]

@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import threading
 import time
+import warnings
 from collections import OrderedDict
 from collections.abc import Iterator
 from typing import Any
@@ -330,13 +331,11 @@ def slice_out(
         raise SpecError("agg: median, max or mean")
     grid = cols[metric].reshape(sp.shape)
     kx, ky = sp.names.index(x), sp.names.index(y)
-    g = np.moveaxis(grid, (kx, ky), (0, 1)).reshape(sp.shape[kx], sp.shape[ky], -1)
-    with np.errstate(all="ignore"):
-        import warnings
-
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)
-            red = {"median": np.nanmedian, "max": np.nanmax, "mean": np.nanmean}[agg](g, axis=2)
+    # Rows are y, columns x.
+    g = np.moveaxis(grid, (ky, kx), (0, 1)).reshape(sp.shape[ky], sp.shape[kx], -1)
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        red = {"median": np.nanmedian, "max": np.nanmax, "mean": np.nanmean}[agg](g, axis=2)
     params = {p.name: p for p in _params(sp)}
     best = None
     if np.isfinite(cols[metric]).any():

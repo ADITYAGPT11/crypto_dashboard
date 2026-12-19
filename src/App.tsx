@@ -9,6 +9,7 @@ import DashboardPage from "./components/DashboardPage";
 const ChartPage = lazy(() => import("./components/ChartPage"));
 const OrderFlowPage = lazy(() => import("./components/OrderFlowPage"));
 const OptimizePage = lazy(() => import("./components/OptimizePage"));
+const LabPage = lazy(() => import("./components/LabPage"));
 
 function App() {
   return (
@@ -23,6 +24,8 @@ function App() {
           <Route path="/orderflow/:symbol" element={<OrderFlowPage />} />
           <Route path="/optimize" element={<OptimizePage />} />
           <Route path="/optimize/:id" element={<OptimizePage />} />
+          <Route path="/lab" element={<LabPage />} />
+          <Route path="/lab/:id" element={<LabPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

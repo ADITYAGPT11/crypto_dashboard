@@ -15,17 +15,20 @@ flowchart LR
     FEEDS["feeds/ · depth/ · options/<br/>24/7 collectors"]
     AN["analysis/<br/>every rule + verification"]
     JOBS["research/ · forward/<br/>pooled study · forward log"]
+    OPT["optimize/ · strategy/<br/>runners + process pools (M11, M12)"]
     DB[("SQLite (WAL)<br/>data/greenmtm.sqlite3")]
-    API["api/ REST + WebSocket"]
+    API["api/ REST + WebSocket + SSE"]
   end
   subgraph WEB["Browser · React 19 + Vite+ :3000"]
-    PAGES["Dashboard · Chart + 🧭 Desk · Order Flow"]
+    PAGES["Dashboard · Chart + 🧭 Desk · Order Flow · Optimizer · Strategy Lab"]
     WS["exchange sockets<br/>(live prices only)"]
   end
   EX --> MD --> DB
   EX --> FEEDS --> DB
   DB --> AN --> API --> PAGES
   AN --> JOBS --> DB
+  DB --> OPT --> DB
+  OPT --> API
   JOBS -- alerts --> TG["Telegram (owner's bot)"]
   FEEDS -- push --> API
   EX --> WS --> PAGES

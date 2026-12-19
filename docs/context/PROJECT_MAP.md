@@ -15,6 +15,7 @@ FastAPI, numpy, TA-Lib, httpx, SQLite** (`backend/src/greenmtm/`).
 | `/orderflow/:symbol` | `OrderFlowPage/` | ATAS-style footprint, profiles, signals, Confirm / Signals / Tape / DOM, replay              |
 | `/chart/:symbol`     | `ChartPage/`     | Chart + **one** pattern drawn, zones, heatmap; right column 🧭 Desk · ⚡ Flow · ☰ Watchlist |
 | `/optimize/:id?`     | `OptimizePage/`  | M11 optimizer: setup form, experiments, 3D explorer, heatmap, rankings, config report        |
+| `/lab/:id?`          | `LabPage/`       | M12 Strategy Lab: rule builder, search-cost meter, verdicts, parameter map, ranked, detail   |
 | anything else        | redirect to `/`  |                                                                                              |
 
 Both pages share the **symbol search** (`common-components/SymbolSearch/`).
@@ -56,6 +57,19 @@ One rule set; the chart calls `analysis/engine.py::analyze` through the API.
   `GREENMTM_OPTIMIZE_WORKERS`); rule in `analysis/ema_cross.py`; API `api/optimize_service.py`:
   `/api/v1/optimize[/count|/experiments[/{id}[/results|/config/{i}|/walkforward|/montecarlo/{i}|/export|/pause|…]]]`; CLI
   `greenmtm optimize`
+- `strategy/` (M12, on M11's `Dataset` / `simulate` / `metrics`): `spec.py` (pydantic
+  `StrategySpec`, conditions, `ParamSpace`: values / ranges / `$p[k]` refs, safe constraints,
+  effective-key dedupe, signal key, neighbours), `features.py` (12 types, `FeatureBook`: cache by
+  canonical args, mirrored side, `on` higher timeframe mapped to closed candles), `rules.py`
+  (`Evaluator`: trigger → confirm window → cancel, entry level), `exits.py` (`walk`: stop / trail
+  / target / invalidation / exit rule / time stop), `engine.py` (`StrategyLab`: candidates →
+  `simulate`, curves, 2× costs), `templates.py` (6 specs; `ema_cross_angle` = M11 grid),
+  `experiment.py` (`Experiment`, `Search` grid / random, `check`, `plan`), `ledger.py`
+  (`lab_ledger`, append-only by trigger, per question × data fingerprint), `robustness.py`
+  (effective N, DSR, PBO / CSCV, Hansen SPA + stationary bootstrap, plateau, `suite`,
+  `verdicts`), `runner.py` (`StrategyRunner` on `OptimizerRunner`; tables `lab_*` via
+  `OptStore(prefix="lab")`); API `api/lab_service.py`:
+  `/api/v1/lab[/count|/experiments[/{id}[/events|/results|/slice|/robustness|/config/{i}|/export|/pause|…]]]`
 - `marketdata/`: `binance.py` (REST klines + `data.binance.vision` zips), `history.py`
 - `depth/`: `books.py` (sequence-checked sync: Binance, OKX, Bybit, Coinbase; Delta snapshots),
   `sampler.py`, `recorder.py` (order-book recorder for the heatmap; `live()` = all books added
@@ -119,15 +133,16 @@ books), `HistoryService` (closed candles: Binance perp → engine archive → OK
 `MarketOverviewService` (Dashboard market data: tickers, funding, OI, long/short, Fear &
 Greed, dominance, liquidations; polls only while subscribed), `FlowService` (Order Flow: every venue's flow for one coin from
 the engine: REST history, then its push stream; reloads history on reconnect; hook `useFlow`),
-`OptimizerApi` (optimizer resources + actions; hook `useOptimizer`), `SymbolService` (every USDT instrument: Binance spot + perp, OKX spot + swap, Delta perps; each
+`OptimizerApi` (optimizer resources + actions; hook `useOptimizer`), `LabApi` (Strategy Lab
+resources + actions + `watchLab` SSE; hook `useLab`), `SymbolService` (every USDT instrument: Binance spot + perp, OKX spot + swap, Delta perps; each
 source fails on its own).
 
 **Hooks** (`custom-hooks/`): `useAnalysisApi` (`useCatalog`, `useAnalysis`, `useScanner`, `useOptions`, `useResearch`, `useForward`), `useMarketOverview`, `useSymbolListings`, `useUniverseCandles`,
 `useHistories`, `useLiveCandle`, `useLivePrice`, `useLiveFundingRate`, `useDataFreshness`,
 `useTickerStats`, `useConnectionSummary`, `useLiquidity`, `useDepthHistory`, `useFlow`, `useFootprint`,
-`useBigTrades`, `useNow`, `useOptimizer`.
+`useBigTrades`, `useNow`, `useOptimizer`, `useLab` (incl. `useLabStream`).
 
-**Pure utils** (tests in `utils/__tests__/`): `optimizer` (axis parsing, grid count / index, neighbours, heatmap slices, colour scales, 3D projection), `robustTests` (walk-forward default cell + verdict, fan bands), `cubeStack` (all-configs cube: sides, nested offsets, grid ↔ config index, shared cube geometry), `setupDesk` (Desk wording: verdicts, evidence rows, pooled rows / sample / state, forward rows / cases / check, levels, flow, walls, data check), `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
+**Pure utils** (tests in `utils/__tests__/`): `strategySpec` (spec as a sentence, parameter value text, grid size, used params, operands), `optimizer` (axis parsing, grid count / index, neighbours, heatmap slices, colour scales, 3D projection), `robustTests` (walk-forward default cell + verdict, fan bands), `cubeStack` (all-configs cube: sides, nested offsets, grid ↔ config index, shared cube geometry), `setupDesk` (Desk wording: verdicts, evidence rows, pooled rows / sample / state, forward rows / cases / check, levels, flow, walls, data check), `orderflowView` (CVD candles, cluster stats, live bar, replay slice, tape), `orderflowGuide` (plain-English wording, Now summary, gap-candle merge), `orderflowReads` (the seven standard uses as one observation each; wording only), `derivatives` (OI / liquidation per-bar alignment, totals), `optionWalls` (wall snapshots → chart segments, strike ladder), `flowFeed` (engine flow frames → state; all-venue perp / spot CVD per bar, total OI, per-venue last hour), `marketStats`, `marketOverview`, `marketRows`,
 `indicators`, `symbolSearch` (query parsing, ranking, filters),
 `patternList` (10 newest patterns with 3+ checks, one per row), `patternGeometry`,
 `timeframeMapping`, `overlaySettings`, `detectionConfig`, `labelPlacement`, `volumeProfile`,
@@ -135,7 +150,7 @@ source fails on its own).
 `chartDisplay`, `softCandles` (3D candle geometry), `candleUtils`, `liveCandle`, `symbolUtils`, `connectionState`, `tickerStats`,
 `priceUtils`, `format`, `patternLabels`, `watchlistStorage`.
 
-**UI**: `OptimizePage/` (`SetupForm`, `Experiments`, `Explorer` → `CubeStack` (every config, canvas) / `Explorer3D` (canvas) / `Heatmap` / rankings, `ConfigDetail` → `MonteCarlo`, `WalkForward`, `LineChart`), `SetupDesk/` (🧭 the one tool: setup, double confirmation, verified record, levels,
+**UI**: `LabPage/` (`Builder` (rows or JSON, recursive condition editor), `RunPanel` (search-cost meter), `Experiments`, `Verdicts`, `Results` (`Slice` map, `Ranked`), `ConfigPanel` (reuses `OptimizePage/LineChart`)), `OptimizePage/` (`SetupForm`, `Experiments`, `Explorer` → `CubeStack` (every config, canvas) / `Explorer3D` (canvas) / `Heatmap` / rankings, `ConfigDetail` → `MonteCarlo`, `WalkForward`, `LineChart`), `SetupDesk/` (🧭 the one tool: setup, double confirmation, verified record, levels,
 flow, options, data check; wording in `utils/setupDesk.ts`), `FlowPanel/` (⚡ Order Flow panel on the Chart page: engine order flow, Tools modal), `OrderFlowPage/` (tool chips + side tabs; `FootprintChart` (price, CVD, all-venue CVD, OI and stats panes), `VenuesPanel/` (every exchange side by side, latency), `OptionsPanel/` (call / put walls, OI by strike, venues), `drawOrderflow` (cells, levels, options walls, signals, big trades, liquidations), `SidePanel` (Book / Tape / Signals / 4/4 tabs, also used by `FlowPanel`; `DomLadder` draws any combined book), `BookShares/` (resting within 1% per exchange), `ReadsPanel/`, `OrderFlowGuide/` ("What is order flow" + pictures), `Guide` (Flow panel cards), `ChartLegend`), `TopNav/`, `DashboardPage/` (+ `MarketOverview/`: strip, `CoinSearch` (opens the
 symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Correlation`,
 `Liquidations`, `Regime`, `Movers`, `DataHealth`; `MarketTable/`), `dashboard/` (`PriceTable` → `PriceRow` → `PriceCell`,
@@ -155,4 +170,5 @@ symbol search), `Connections`, `BubbleMap`, `Sentiment`, `MarketMonitor`, `Corre
 - Delta India WS `public-socket.india.delta.exchange`, `socket.india.delta.exchange`; REST
   `api.india.delta.exchange/v2/products`
 - Engine (Python): Binance `fapi…/klines`, `data.binance.vision`
+- Browser → engine SSE: `/api/v1/lab/experiments/{id}/events` (`progress`, `done`)
 - Browser → engine: dev proxy `/api/v1/*` → `http://localhost:8000` (`vite.config.ts`)
