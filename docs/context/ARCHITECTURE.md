@@ -48,6 +48,8 @@ flowchart LR
 `greenmtm-data` volume). The page keeps running with `npm run dev` on the same machine (it
 proxies `/api/v1` to `localhost:8000`). Telegram settings go in `.env` (git-ignored). Any
 always-on machine works (a home PC, a small VPS); the engine needs only public exchange APIs.
+On a server, `deploy/docker-compose.prod.yml` adds the page (Caddy: HTTPS, password, `/api/v1`
+proxy); the free target is an Oracle Always Free VM outside the US (`deploy/README.md`).
 
 ## Stack
 

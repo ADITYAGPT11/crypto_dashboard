@@ -123,6 +123,9 @@ flowchart LR
 `scripts/start.mjs` (`npm start`: engine + web); `src/styles/tokens.css`, `_page.scss`.
 **24/7**: `docker-compose.yml` (engine only, `restart: unless-stopped`, volume `greenmtm-data`) →
 `backend/Dockerfile` (non-root, healthcheck); `.env.example` (Telegram settings; `.env` is git-ignored).
+**Server**: `deploy/` → `docker-compose.prod.yml` (adds `web`), `web.Dockerfile` (build + Caddy),
+`Caddyfile` (HTTPS, password, `/api/v1` proxy, SPA fallback), `oracle-setup.sh`, `env.prod.example`,
+`README.md` (Oracle Always Free steps); root `.dockerignore` is for the web image.
 
 **Exchange connectivity**: `websocket/BaseWebSocketClient.ts`; `adapters/{Binance,Okx,DeltaExchange}Adapter.ts`.
 
