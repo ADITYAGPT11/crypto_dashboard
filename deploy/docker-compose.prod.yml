@@ -1,0 +1,31 @@
+# The whole product on one always-on server (e.g. an Oracle Cloud Always Free VM).
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+# Adds the web page (Caddy on :80/:443, HTTPS + password) in front of the engine.
+# Settings go in .env next to docker-compose.yml (see deploy/README.md).
+services:
+  engine:
+    environment:
+      # 2 OCPUs on the free VM: one optimizer worker keeps the API responsive.
+      GREENMTM_OPTIMIZE_WORKERS: "1"
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - engine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    env_file:
+      - path: .env
+        required: true
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

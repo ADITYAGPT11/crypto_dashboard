@@ -229,6 +229,9 @@ configurations exactly. Spec: `docs/product/modules/M12-strategy-lab.md`.
 
 ## History
 
+- 2026-12-19 · **Deploy draft** (owner asked for free hosting): `deploy/` runs the engine plus
+  the built page behind Caddy (HTTPS, password, `/api/v1` proxy) on an Oracle Always Free VM
+  (`deploy/README.md`). Caddyfile checked locally (auth, SPA routes, API proxy); not yet run on Oracle.
 - 2026-12-19 · **M12 Strategy Lab** (owner, from the design report): `strategy/` (spec, features,
   rules, exits, engine, experiment, ledger, robustness, runner, templates), `api/lab_service.py`,
   11 routes incl. SSE, `LabPage` + `LabApi` + `useLab` + `utils/strategySpec.ts`. M11 fixes found

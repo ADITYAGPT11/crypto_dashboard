@@ -889,3 +889,15 @@ effective-N estimate are written in numpy here rather than adding `arch` (one fu
 tested on noise and planted winners). (7) Outputs carry the spec as a plain dict: FastAPI would
 otherwise split `StrategySpec` into input / output schemas with two TypeScript names.
 (8) Parameter order defines the grid index, so stored specs keep key order (never sort-keys).
+
+### 2026-12-19 · Free hosting: one Oracle Always Free VM, Caddy in front of the engine
+
+Why: the engine must run 24/7 (forward log, collectors) with a disk that survives restarts
+(SQLite) and room for two years of candles and tick caches. Free PaaS tiers fail one of these:
+Render's free web services sleep after 15 minutes, lose their disk and allow no workers;
+Hugging Face Spaces and Koyeb sleep or have no free disk. Oracle's Always Free A1 VM (2 OCPU,
+12 GB, 200 GB) keeps everything as it runs on a PC today. Binance refuses US IPs, so the region
+must be outside the US. Caddy serves the built page and proxies `/api/v1`, keeping the browser
+same-origin as in dev, and adds HTTPS and a password because the app has no login.
+Consequence: `deploy/` (web image, Caddyfile, prod compose override, VM setup, guide); the
+engine image is unchanged. Fallback: the owner's own PC with a free Cloudflare Tunnel.

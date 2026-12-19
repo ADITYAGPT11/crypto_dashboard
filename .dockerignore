@@ -1,0 +1,9 @@
+# Context for deploy/web.Dockerfile (repo root). The engine builds from backend/ on its own.
+node_modules
+dist
+backend
+data
+graphify-out
+.git
+.env
+.env.*

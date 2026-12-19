@@ -1,0 +1,24 @@
+# SITE_ADDRESS: a hostname pointing at this server (e.g. 140-238-1-2.sslip.io or a DuckDNS
+# name) for automatic HTTPS, or ":80" for plain HTTP while testing.
+# The app has no login of its own, so every request needs the password from .env.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	basic_auth {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+
+	# The engine: REST, WebSocket (flow push) and SSE (Strategy Lab progress).
+	handle /api/v1/* {
+		reverse_proxy engine:8000 {
+			flush_interval -1
+		}
+	}
+
+	# The single-page app: unknown paths fall back to index.html (/chart, /lab, ...).
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
